@@ -1962,6 +1962,7 @@ for op in ops:
     elif k == "aviso":
         t = "3-tier-memory: trabajaste despues del checkpoint [3t-aviso-trabajo-posterior]"
         u("Stop hook feedback: " + t, meta=True); resumen([t])
+    elif k == "metamarca": u([{"type": "text", "text": "# Memory Checkpoint ... [3t-aviso-trabajo-posterior] ..."}], meta=True)
     elif k == "tm": u("Another Claude session sent a message: <teammate-message teammate_id=\"x\">hola</teammate-message>")
     elif k == "tn": u([{"type": "text", "text": "<task-notification>\n<task-id>b1</task-id>\n</task-notification>"}])
     elif k == "prompt": u(v)
@@ -2043,16 +2044,49 @@ chk "ficha actualizada y despues mas trabajo: avisa" "1" "$(caso_h6 edit:"$F" ed
 chk "journal-emit tras el checkpoint (memoria): no es trabajo" "0" "$(caso_h6 bash:"python3 \$J/journal-emit.py --type pendiente.add >> memory/journal/x.log")"
 
 echo "== F2/H6: la marca solo vale en el bloqueo propio =="
+# La expansion del skill (isMeta) cita la marca DESPUES de la invocacion, como la plantilla de 2.71
+# citaba la vieja en df696497 (revisor de 2.73.0: insertada antes del Skill, la prueba no probaba nada).
 cp "$T/h0.jsonl" "$T/h.jsonl"
-python3 - "$T/h.jsonl" <<'PYM'
-import json, sys
-p = sys.argv[1]; L = open(p, encoding="utf-8").read().splitlines()
-# la expansion del skill (isMeta) cita la marca, como la plantilla de 2.71 citaba la vieja
-L.insert(1, json.dumps({"type": "user", "isMeta": True, "message": {"role": "user", "content": [{"type": "text", "text": "# Memory Checkpoint ... [3t-aviso-trabajo-posterior] ..."}]}}))
-open(p, "w", encoding="utf-8").write("\n".join(L) + "\n")
-PYM
-ext "$T/h.jsonl" fin prompt:sigue edit:/repo/a.py txt:ok
+ext "$T/h.jsonl" metamarca fin prompt:sigue edit:/repo/a.py txt:ok
 chk "la marca citada en un isMeta que no es el bloqueo no tapa el aviso" "1" "$(h6 "$(corre "$T/h.jsonl" false -)")"
+
+echo "== F2/H6: hallazgos del revisor de 2.73.0 =="
+# (2) El Stop reentrante tras el propio aviso no repite la queja del checkpoint viejo.
+armar "$M" "$FX/snippet-1813.txt" "$FX/calendario-1880.txt"
+tx "$T/h.jsonl" skill "$F" "$FX/respuesta-turno-1813.txt" -
+ext "$T/h.jsonl" finbloq txt:"REVISION DEL CIERRE: nada" fin tn edit:/repo/a.py txt:ok
+O=$(corre "$T/h.jsonl" false -)
+chk "trabajo continuado por una task-notification: avisa H6" "1" "$(h6 "$O")"
+ext "$T/h.jsonl" aviso txt:"falta en la ficha; lo anoto al terminar"
+chk "reentrante tras el aviso H6: no repite la queja del checkpoint" "" "$(corre "$T/h.jsonl" true -)"
+# (3) Cerrar despues un pendiente ajeno no vuelve a revisar el checkpoint ya cerrado.
+tx "$T/h.jsonl" skill "$F" "$FX/respuesta-turno-1813.txt" -
+ext "$T/h.jsonl" write:"$F" bash:"python3 \$J/journal-emit.py --type pendiente.block --id p-a4439fa8fd" finbloq txt:"REVISION DEL CIERRE: nada" fin tm bash:"python3 \$J/journal-emit.py --type pendiente.resolve --id p-1111111111" txt:hecho
+chk "pendiente ajeno cerrado tras el cierre: calla" "" "$(corre "$T/h.jsonl" false -)"
+ext "$T/h.jsonl" fin tm bash:"python3 \$J/journal-emit.py --type pendiente.resolve --id p-a4439fa8fd" txt:hecho
+chk "un pendiente que cita el snippet, cerrado tras el cierre: revisa" "1" "$(bloquea "$(corre "$T/h.jsonl" false -)")"
+# (4) El aviso pide NO correr /checkpoint-3t en la continuacion reentrante.
+cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue edit:/repo/a.py txt:ok
+chk "el aviso dice que ahora no se corra /checkpoint-3t" "1" "$(corre "$T/h.jsonl" false - | grep -c 'AHORA no actualices la ficha')"
+# (5) Que cuenta como trabajo, formas que el revisor rompio.
+chk "una comparacion > dentro de un SQL entre comillas: no es trabajo" "0" "$(caso_h6 bash:"bash scripts/db-query.sh \"select 1 where created_at > now() - interval '1 day'\"")"
+chk "grep de una etiqueta <title> entre comillas: no es trabajo" "0" "$(caso_h6 bash:"grep -n '<title>' index.html")"
+chk "awk y jq con > entre comillas: no es trabajo" "0" "$(caso_h6 bash:"awk 'NR>620' a.log; jq 'select(.n > 3)' b.json")"
+chk "leer un script de deploy: no es trabajo" "0" "$(caso_h6 bash:"cat scripts/deploy.sh")"
+chk "heredoc con la redireccion en la linea de apertura: avisa" "1" "$(caso_h6 bash:"cat <<'EOF' > src/config.js
+export const x = 1
+EOF")"
+chk "heredoc con tee en la linea de apertura: avisa" "1" "$(caso_h6 bash:"python3 - <<'PY' | tee handoffs/x.txt
+print(1)
+PY")"
+chk "curl con -d (POST implicito): avisa" "1" "$(caso_h6 bash:"curl -s https://api/x -d @body.json")"
+chk "un UPDATE por ssh: avisa" "1" "$(caso_h6 bash:"ssh h 'psql -c \"UPDATE t SET a=1\"'")"
+chk "reiniciar un servicio por ssh: avisa" "1" "$(caso_h6 bash:"ssh h 'systemctl restart app'")"
+chk "un Edit en .claude/ del proyecto: avisa" "1" "$(caso_h6 edit:/repo/.claude/clickhouse-ro.sh)"
+chk "un Edit en src/memory/ de un proyecto: avisa" "1" "$(caso_h6 edit:/repo/src/memory/cache.py)"
+chk "un commit cuyo mensaje nombra journal-compact: avisa" "1" "$(caso_h6 bash:"git commit -am 'arregla journal-compact'")"
+chk "un git push solo (publica el commit del checkpoint): no es trabajo" "0" "$(caso_h6 bash:"git push origin main 2>&1 | tail -3")"
+chk "un Edit del .claude de la HOME: no es trabajo" "0" "$(caso_h6 edit:"$HOME/.claude/projects/x/memory/MEMORY.md")"
 
 echo "== F2/H6: una vez por checkpoint; sin checkpoint, nada =="
 cp "$T/h0.jsonl" "$T/h.jsonl"

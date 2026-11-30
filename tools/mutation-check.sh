@@ -233,9 +233,14 @@ caso "H6 tool fallida no cuenta" checkpoint-close-guard.sh m_guard_una_vez.py te
 caso "H6 ficha tapa trabajo previo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "trabajo y despues la ficha actualizada por su cuenta: calla" ficha-no-tapa
 caso "H6 heredoc no es shell" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "una comparacion dentro de un heredoc de python no es una redireccion" heredoc-sin-quitar
 caso "H6 codigo del heredoc" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un heredoc de python que reescribe un archivo: avisa" codigo-sin-mirar
-caso "H6 memoria no es trabajo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "journal-emit tras el checkpoint (memoria): no es trabajo" memoria-cuenta
+caso "H6 memoria no es trabajo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "journal-emit tras el checkpoint .memoria.: no es trabajo" memoria-cuenta
 caso "H6 goalspec no es trabajo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un Edit en .goalspec/: no es trabajo" goalspec-cuenta
 caso "H6 checkpoint nuevo reinicia" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un checkpoint nuevo reinicia el aviso" primer-checkpoint
+caso "H6 apertura del heredoc" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "heredoc con la redireccion en la linea de apertura: avisa" heredoc-come-apertura
+caso "H6 comillas no son shell" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "una comparacion > dentro de un SQL entre comillas: no es trabajo" comillas-sin-quitar
+caso "H6 mensaje de commit" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un commit cuyo mensaje nombra journal-compact: avisa" mensaje-git-excluye
+caso "H6 frontera de pendientes" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "pendiente ajeno cerrado tras el cierre: calla" frontera-pendientes
+caso "H6 reentrante tras el aviso" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "reentrante tras el aviso H6: no repite la queja del checkpoint" reentrante-repite
 echo
 echo "Capas y emojis del cierre (2.44.0): cada pieza, apagada, tumba su aserto"
 caso "➕ ya no sale (2.70.0)" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "un vencido: nada" capa3-vuelve

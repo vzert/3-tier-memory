@@ -8,7 +8,7 @@ import io, sys
 # Cada sustitucion tiene que calzar EXACTAMENTE una vez; si no, imprime 0 -> SIN PROBAR.
 M = {
     "sin-corte": [
-        ("if disparo and not reentrante and any(stop_final(r) for r in recs[ult_disparo + 1:]):", "if False:")],
+        ("if disparo and any(stop_final(r) for r in recs[ult_disparo + 1:]):", "if False:")],
     "final-con-errores": [
         ('return r.get("type") == "system" and r.get("subtype") == "stop_hook_summary" and not r.get("hookErrors")',
          'return r.get("type") == "system" and r.get("subtype") == "stop_hook_summary"')],
@@ -24,13 +24,24 @@ M = {
     "ficha-no-tapa": [
         ("for tid in aplicados[ultima_ficha + 1:] if es_trabajo", "for tid in aplicados if es_trabajo")],
     "heredoc-sin-quitar": [
-        ('_CAMBIO_SHELL.search(_HEREDOC.sub("\\n", cmd))', "_CAMBIO_SHELL.search(cmd)")],
+        ("shell = _COMILLAS.sub(\"''\", _HEREDOC.sub(lambda m: m.group(1), cmd))", "shell = _COMILLAS.sub(\"''\", cmd)")],
+    "heredoc-come-apertura": [
+        ("_HEREDOC.sub(lambda m: m.group(1), cmd)", '_HEREDOC.sub("\\n", cmd)')],
+    "comillas-sin-quitar": [
+        ("shell = _COMILLAS.sub(\"''\", _HEREDOC.sub(lambda m: m.group(1), cmd))", "shell = _HEREDOC.sub(lambda m: m.group(1), cmd)")],
     "codigo-sin-mirar": [
         ("or _CAMBIO_CODIGO.search(cmd))", ")")],
     "memoria-cuenta": [
-        ('if "memory/" in cmd or "journal-" in cmd:', "if False:")],
+        ("""if re.search(r"journal-(?:emit|compact)\\.py|(?:^|[\\s/\\"'=])memory/", sin_msg):""", "if False:")],
+    "mensaje-git-excluye": [
+        ("sin_msg = _MENSAJE_GIT.sub(\" \", cmd)", "sin_msg = cmd.replace(\"journal-compact\", \"journal-compact.py\")")],
     "goalspec-cuenta": [
-        (r"(?:memory|\.goalspec|\.claude|scratchpad)", r"(?:memory|\.claude|scratchpad)")],
+        (r"(?:\.goalspec|scratchpad)(?:", r"(?:scratchpad)(?:")],
+    "frontera-pendientes": [
+        ("            if inicio + _k <= FRONTERA:", "            if False:")],
+    "reentrante-repite": [
+        ("if disparo and any(stop_final(r) for r in recs[ult_disparo + 1:]):",
+         "if disparo and not reentrante and any(stop_final(r) for r in recs[ult_disparo + 1:]):")],
     "primer-checkpoint": [
         ("    ck = cks[-1]", "    ck = cks[0]")],
 }

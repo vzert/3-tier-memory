@@ -10,46 +10,67 @@ callo en los 6 cierres de turno siguientes, con cambios en produccion por medio 
 editado y aplicado). El usuario tuvo que preguntar «¿falta algo de tu checkpoint?». El fallo
 contrario: tras el checkpoint, un mensaje de teammate, de otra sesion o del supervisor de lookout no
 abre turno, asi que cada Stop volvia a ver la invocacion de `/checkpoint-3t` y pedia la revision del
-cierre otra vez (fa871b0c: 3 veces seguidas; 5ba4a6a1: 3).
+cierre otra vez (fa871b0c: 3 veces seguidas; 5ba4a6a1: 2).
 
 ### Changed
 - El guard lee la frontera que deja cada Stop en el transcript: `system/stop_hook_summary`, con
   `hookErrors` vacio si el turno termino y con el `reason` si un hook bloqueo. Si despues del ultimo
-  disparo ya hubo un Stop que dejo terminar el turno, ese checkpoint ya se miro y el guard calla. El
-  Stop reentrante no cambia. Un transcript sin esos registros tampoco.
+  disparo ya hubo un Stop que dejo terminar el turno, ese checkpoint ya se miro y el guard calla,
+  tambien en un Stop reentrante (el que sigue a otro bloqueo posterior repetia la queja vieja). El
+  Stop reentrante de su propio checkpoint no cambia: su Stop anterior bloqueo. Un transcript sin
+  esos registros (Claude Code viejo) tampoco cambia.
+- El disparo por pendientes cerrados (`journal-emit`, `expire-pendientes --apply`) solo cuenta los
+  cambios posteriores a esa frontera. Antes, cerrar tras el cierre un pendiente ajeno volvia a
+  revisar el checkpoint entero, porque el turno acumulaba los ids de antes del cierre.
 
 ### Added
 - Aviso de trabajo posterior. Si despues del cierre del ultimo checkpoint hay trabajo, el primer Stop
-  no reentrante bloquea una vez: nombra la ficha y pide actualizarla, o decir en una linea por que no
-  hace falta. Trabajo es un Edit/Write aplicado fuera de `memory/`, `.goalspec/`, `.claude/`, el
-  scratchpad y `/tmp`, o un Bash aplicado que cambia algo (rm/mv/cp, `sed -i`, git commit/push/reset,
-  `tee`, una redireccion fuera de un heredoc, un deploy, POST/PUT/PATCH/DELETE, o `open(…, 'w')`,
-  `write_text(`, `method='PUT'` en el codigo de un heredoc). Un tool_use sin `tool_result` o con
-  error no cuenta. Una escritura de la ficha o una reimpresion del snippet tapa el trabajo anterior.
-  La marca `3t-aviso-trabajo-posterior` en el `hookErrors` del bloqueo hace callar a los Stop
-  siguientes; un checkpoint nuevo reinicia la cuenta.
-- `test-checkpoint-close-guard.sh`: 32 comprobaciones nuevas (fixture sintetico con las formas
-  reales de df696497). Sobre el guard de 2.72.1 fallan 13. `tools/mutaciones/m_guard_una_vez.py`: 12
-  mutaciones.
+  no reentrante bloquea una vez: nombra la ficha, pide decir al usuario en una linea que ese trabajo
+  falta en la ficha, y actualizarla en un turno propio al cerrar el trabajo. Pide expresamente NO
+  correr `/checkpoint-3t` en esa continuacion: ahi el guard ya no podria bloquear su cierre.
+  La marca `3t-aviso-trabajo-posterior` en el `hookErrors` del bloqueo (o en su «Stop hook
+  feedback») hace callar a los Stop siguientes; un checkpoint nuevo reinicia la cuenta.
+- Que es trabajo (`es_trabajo`):
+  - Edit/Write/MultiEdit/NotebookEdit aplicado, salvo en la memoria del plugin
+    (`memory/sessions/`, `memory/_*.md`, `pendientes/`, `learnings/`…), `.goalspec/`, el
+    scratchpad, `/tmp` y el `.claude` de la HOME. Un `.claude/` o un `src/memory/` del proyecto si
+    cuenta.
+  - Bash aplicado que cambia algo: rm/mv/cp/mkdir, `sed -i`, git commit/merge/reset/pull/stash… (no
+    `git push`: publica commits, y uno hecho tras el checkpoint ya cuenta por su commit),
+    `tee`, una redireccion (fuera de comillas y del cuerpo de un heredoc; la de su linea de apertura
+    si cuenta), curl con POST/PUT/PATCH/DELETE o con `-d`/`--data`/`-F`, `scp`/`rsync`, un deploy
+    con wrangler/vercel/…, `npm install|publish`, `gh pr create|merge`, `gh api -f`. En cualquier
+    parte del comando, tambien entre comillas: `open(…, 'w')`, `write_text(`, `method='PUT'`,
+    `requests.post(`, SQL que escribe en mayusculas (`UPDATE … SET`, `INSERT INTO`, `DELETE FROM`,
+    `ALTER/DROP/CREATE TABLE`), `systemctl restart`, `kubectl apply`, `docker compose up`.
+  - No cuenta: un tool_use sin `tool_result` o con error; un Bash que invoca
+    `journal-emit.py`/`journal-compact.py` o nombra `memory/` fuera del mensaje de un commit.
+  - Una escritura de la ficha o una reimpresion del snippet tapa el trabajo anterior.
+- `test-checkpoint-close-guard.sh`: comprobaciones nuevas con fixture sintetico (formas reales de
+  df696497) para la repeticion, el aviso unico y que cuenta como trabajo.
+  `tools/mutaciones/m_guard_una_vez.py`: 17 mutaciones.
 
 ### Medicion
-- Definicion de trabajo elegida sobre 284 sesiones de cloudflare-expert con checkpoint: avisaria en
-  11. Con «cualquier Bash» serian 32, casi todas consultas de solo lectura. Con solo Edit/Write
-  serian 4, y df696497 quedaba fuera: cambio produccion con heredocs de python.
 - Reproduccion de cada Stop de las transcripciones reales con el guard nuevo: df696497 avisa en el
   primer turno con trabajo (Stop de la linea 2981) y calla en los 5 siguientes. En fa871b0c y
   5ba4a6a1 callan los 5 Stops que repetian la revision; los que siguen bloqueando reimprimen el
   snippet o cambian pendientes (disparo nuevo).
+- Sesiones que avisarian, contadas Stop por Stop con el `es_trabajo` del guard: 8 de 284 con
+  checkpoint en cloudflare-expert (entre ellas df696497 y da89e718, dos de las tres donde el usuario
+  pregunto «¿falta algo?»; la tercera solo leyo) y 0 de 119 en n8n-ops-expert.
 
 ### Limites
-- Un script que escribe sin esas formas (`python3 aplicar.py`) no cuenta como trabajo. Una
-  redireccion a un archivo del scratchpad nombrado con variable si cuenta (un aviso de mas).
-- Un Bash que nombra `memory/` o `journal-` se toma como mantenimiento de la memoria y no cuenta,
-  aunque ademas cambie otra cosa.
-- El aviso sale en el primer turno con trabajo, no al final del trabajo. Si el trabajo sigue, el
-  aviso no se repite: lo que pase despues depende de que el agente cumpla lo que el aviso pidio.
+- Un script que escribe sin esas formas (`python3 aplicar.py`), un `ssh` que cambia algo sin ellas o
+  un POST de una libreria distinta no cuentan como trabajo. Una redireccion a un archivo del
+  scratchpad nombrado con variable (`> $S/x.json`) si cuenta: un aviso de mas.
+- El aviso sale en el primer turno con trabajo, no al final del trabajo, y no se repite: si el agente
+  no actualiza la ficha luego, nadie lo vuelve a pedir en esta version.
+- Si el agente desoye el aviso y corre `/checkpoint-3t` en la misma continuacion reentrante, ese
+  cierre no recibe la revision que bloquea (solo un `systemMessage`).
 - Si el turno del checkpoint termina antes de cerrar (un Stop que deja terminar a mitad del
   checkpoint), lo que siga se mide como posterior.
+- `failedHookErrorIndexes` (un hook que falla sin bloquear) no se lee: si un hook que falla dejara
+  su error en `hookErrors`, esa frontera no se veria. En los transcripts locales no aparece.
 
 ## [2.72.1] - 2026-11-28
 Solo pruebas. `test-fecha-ficha.sh` fallaba en Windows en 2 casos (D3 y D4), medido en el workflow
