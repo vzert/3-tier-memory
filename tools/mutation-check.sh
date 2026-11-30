@@ -224,6 +224,18 @@ caso "cierre diferido" checkpoint-close-guard.sh m_cierre_final.py test-checkpoi
 caso "orden tras la revision" checkpoint-close-guard.sh m_cierre_final.py test-checkpoint-close-guard.sh "avisa que el snippet no esta despues de la revision" orden-apagado
 caso "anexo al usuario" checkpoint-close-guard.sh m_cierre_final.py test-checkpoint-close-guard.sh "y le ensena el cierre al usuario" sin-anexo
 caso "cola tras el cierre" checkpoint-close-guard.sh m_cierre_final.py test-checkpoint-close-guard.sh "reclama la cola" sin-cola
+caso "H6 checkpoint ya mirado" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "teammate tras el cierre y solo un SendMessage: calla" sin-corte
+caso "H6 Stop que bloqueo no cierra" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un mensaje inyectado tras un bloqueo, sin Stop que dejara terminar: sigue revisando" final-con-errores
+caso "H6 avisa del trabajo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "primer turno con un cambio: bloquea una vez" sin-aviso
+caso "H6 aviso una vez" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "turnos siguientes con mas cambios: no repite" aviso-repite
+caso "H6 marca solo en el bloqueo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "la marca citada en un isMeta que no es el bloqueo no tapa el aviso" marca-en-skill
+caso "H6 tool fallida no cuenta" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un Edit rechazado o fallido: no es trabajo" fallido-cuenta
+caso "H6 ficha tapa trabajo previo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "trabajo y despues la ficha actualizada por su cuenta: calla" ficha-no-tapa
+caso "H6 heredoc no es shell" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "una comparacion dentro de un heredoc de python no es una redireccion" heredoc-sin-quitar
+caso "H6 codigo del heredoc" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un heredoc de python que reescribe un archivo: avisa" codigo-sin-mirar
+caso "H6 memoria no es trabajo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "journal-emit tras el checkpoint (memoria): no es trabajo" memoria-cuenta
+caso "H6 goalspec no es trabajo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un Edit en .goalspec/: no es trabajo" goalspec-cuenta
+caso "H6 checkpoint nuevo reinicia" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un checkpoint nuevo reinicia el aviso" primer-checkpoint
 echo
 echo "Capas y emojis del cierre (2.44.0): cada pieza, apagada, tumba su aserto"
 caso "➕ ya no sale (2.70.0)" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "un vencido: nada" capa3-vuelve

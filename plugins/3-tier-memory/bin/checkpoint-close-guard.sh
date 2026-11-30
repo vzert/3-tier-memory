@@ -30,6 +30,14 @@
 #     cuyos ids se leen de su linea final `EXPIRE ids:` (2.36.0).
 # En cualquier otro turno se calla: un Stop que habla en cada turno se aprende a ignorar. Un
 # `Write` de ficha NO dispara por si solo (lo hace /backfill-3t con decenas de fichas).
+# Desde 2.73.0 (F2 del plan de hilos) mira cada checkpoint UNA vez: si despues del ultimo disparo
+# ya hubo un Stop que dejo terminar el turno (`stop_hook_summary` sin `hookErrors`), calla. Antes,
+# tras un mensaje de teammate o del supervisor (que no abre turno) volvia a pedir la revision en
+# cada Stop (p-c42ead8e3d, p-66dd0052b6).
+# Y una excepcion a «se calla» (H6, 2.73.0): si despues de ese cierre hay TRABAJO (Edit/Write fuera
+# de memory/, o un Bash que cambia algo; ver `es_trabajo`) bloquea una sola vez por checkpoint
+# pidiendo actualizar la ficha. La marca MARCA_H6 en `hookErrors` de su propio bloqueo es lo que
+# hace que los Stop siguientes callen; un checkpoint nuevo reinicia la cuenta.
 #
 # QUE CUENTA COMO "EN LA RESPUESTA". Los bloques `text` del assistant desde el ultimo mensaje real
 # del usuario, mas `last_assistant_message` (el transcript puede no traer aun el ultimo). NUNCA un
@@ -482,7 +490,24 @@ def registrar_pregunta(b):
         if isinstance(qs, list) else []
 
 
-for r in turno:
+def es_checkpoint(r):
+    """La invocacion de /checkpoint-3t: la llamada `Skill` o el comando tecleado."""
+    c = (r.get("message") or {}).get("content")
+    if r.get("type") == "user":
+        txt = c if isinstance(c, str) else " ".join(
+            b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text")
+        return bool(TAG_CHECKPOINT.search(txt))
+    if r.get("type") == "assistant" and isinstance(c, list):
+        return any(isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Skill"
+                   and str((b.get("input") or {}).get("skill", "")).split(":")[-1] == "checkpoint-3t"
+                   for b in c)
+    return False
+
+
+# Indice (en `recs`) del ultimo registro del turno que disparo la revision (F2/H6, 2.73.0).
+ult_disparo = -1
+idx_cambio = -1        # el ultimo journal-emit / expire-pendientes que cambia pendientes
+for _k, r in enumerate(turno):
     msg = r.get("message") or {}
     c = msg.get("content")
     if r.get("type") == "user":
@@ -499,6 +524,7 @@ for r in turno:
             b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text")
         if TAG_CHECKPOINT.search(txt):
             disparo = por_checkpoint = True
+            ult_disparo = inicio + _k
         continue
     if r.get("type") != "assistant" or not isinstance(c, list):
         continue
@@ -514,6 +540,7 @@ for r in turno:
         inp = b.get("input") or {}
         if nombre == "Skill" and str(inp.get("skill", "")).split(":")[-1] == "checkpoint-3t":
             disparo = por_checkpoint = True
+            ult_disparo = inicio + _k
         elif nombre == "AskUserQuestion":
             registrar_pregunta(b)
         elif nombre == "SendMessage" and b.get("id") not in n_preg:
@@ -532,6 +559,7 @@ for r in turno:
             # pide revisar el snippet — un aviso de mas, nunca uno de menos.
             if "journal-emit.py" in cmd and re.search(r"--type[\s=]+[\"']?pendiente\.(?:resolve|expire|block)\b", cmd):
                 ids_cambiados.update(re.findall(r"\b(p-[0-9a-f]{10})\b", cmd))
+                idx_cambio = inicio + _k
             # expire-pendientes.py --apply caduca llamando a journal-emit.py POR DENTRO: ni el
             # script ni los ids aparecen en el comando (2.36.0, p-2dc733a7c3). Los ids salen de la
             # ultima linea que imprime, `EXPIRE ids: …`, leida del tool_result: es salida del
@@ -544,10 +572,12 @@ for r in turno:
                           if re.search(r"--apply\b", s) and "--revertir" not in s)
             if n_apply:
                 expiraciones.append((b.get("id"), n_apply))
+                idx_cambio = inicio + _k
             args_retomar = invocaciones_retomar(cmd)
             if not args_retomar:
                 continue
             disparo = True
+            ult_disparo = inicio + _k
             base = cwd
             m_cd = _RE_CD.search(cmd)
             if m_cd:
@@ -583,6 +613,7 @@ for r in turno:
                     escritas.append(resolver(ruta, cwd))
             elif any(mk in nuevo for mk in MARCAS_EDIT):
                 disparo = True
+                ult_disparo = inicio + _k
                 fichas.append(resolver(ruta, cwd))
 
 # Si la linea `EXPIRE ids:` no esta (salida cortada con `| tail`, mandada a /dev/null, el script
@@ -639,6 +670,7 @@ if ids_cambiados or ids_a_ciegas:
             continue
         if any(i in sec for i in ids_cambiados) or (ids_a_ciegas and re.search(r"p-[0-9a-f]{10}", sec)):
             disparo = True
+            ult_disparo = max(ult_disparo, idx_cambio)
             fichas.append(f)
 fichas = [f for f in fichas if f and os.path.isfile(f)]
 # Step 8b real (p-e1799cd04c): `python3 "$JBIN/print-como-retomar.py" "$SESSION_FILE"`. resolver() no
@@ -666,7 +698,136 @@ if con_variable:
         fichas.append(f)
 if not fichas:
     fichas = [f for f in escritas[-1:] if f and os.path.isfile(f)]
+# ---- F2 del plan de hilos (H6, 2.73.0) ----------------------------------------------------------
+# Un Stop deja en el transcript `system/stop_hook_summary`. Si el hook bloqueo, trae el reason en
+# `hookErrors`; si dejo terminar el turno, `hookErrors` va vacio (df696497, lineas 2794 y 2836). Ese
+# resumen vacio es la frontera que usa todo este bloque: «el turno termino y el usuario lo vio».
+def stop_final(r):
+    return r.get("type") == "system" and r.get("subtype") == "stop_hook_summary" and not r.get("hookErrors")
+
+
+# (1) Una vez por checkpoint (p-c42ead8e3d, p-66dd0052b6). Un mensaje inyectado (teammate,
+# task-notification, supervisor de lookout) no abre turno (INYECTADO), asi que tras el checkpoint
+# cada Stop volvia a ver la invocacion en `turno` y pedia la revision otra vez. Si despues del ultimo
+# disparo ya hubo un Stop que dejo terminar el turno, ese checkpoint ya se miro: se calla. El Stop
+# reentrante no entra: su Stop anterior es el que bloqueo (hookErrors con el reason). Un transcript
+# sin `stop_hook_summary` (Claude Code viejo) no cambia: no hay frontera que leer.
+if disparo and not reentrante and any(stop_final(r) for r in recs[ult_disparo + 1:]):
+    disparo = False
+
+# (2) Trabajo despues del checkpoint (H6). En df696497 el guard bloqueo una vez en el checkpoint y
+# callo en los 6 cierres de turno siguientes, con cambios en produccion por medio; Victor tuvo que
+# preguntar «¿falta algo de tu checkpoint?». Avisa UNA vez por checkpoint: el primer Stop no
+# reentrante con trabajo despues de que el turno del checkpoint termino. Bloquea (no `systemMessage`)
+# porque el bloqueo deja rastro en el transcript (`hookErrors` con MARCA_H6) y es lo que hace que el
+# siguiente Stop calle; ademas el que tiene que actualizar la ficha es el agente, no el usuario.
+#
+# QUE ES TRABAJO (medido el 2026-11-30 sobre 284 sesiones de cloudflare-expert con checkpoint:
+# avisaria en 11; con «cualquier Bash» serian 32, casi todas consultas; con solo Edit/Write, 4, y
+# df696497 quedaba fuera porque cambio produccion con heredocs de python):
+#   - Edit/Write/MultiEdit/NotebookEdit aplicado (tool_result sin is_error) fuera de `memory/`,
+#     `.goalspec/`, `.claude/`, el scratchpad y /tmp;
+#   - Bash aplicado que cambia algo: rm/mv/cp/mkdir, `sed -i`, git commit/push/merge/reset…, `tee`,
+#     una redireccion `>` fuera de los heredocs, un deploy, `gh pr create|merge`, curl con
+#     POST/PUT/PATCH/DELETE, o en el codigo de un heredoc `open(…, 'w')`, `write_text(`,
+#     `method='PUT'`, `requests.post(`. Un comando que nombra `memory/` o `journal-` es
+#     mantenimiento de la memoria y no cuenta.
+# Limites declarados: un script que escribe sin esas formas (un `python3 aplicar.py`) no cuenta; una
+# redireccion a un archivo del scratchpad nombrado con variable si cuenta (un aviso de mas).
+MARCA_H6 = "3t-aviso-trabajo-posterior"  # unica: «trabajo-tras-checkpoint» ya sale en la plantilla del checkpoint
+_EXCL_RUTA = re.compile(r"(?:^|[/\\])(?:memory|\.goalspec|\.claude|scratchpad)(?:[/\\]|$)|^(?:/private)?/tmp/")
+_HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?^[ \t]*\2[ \t]*$", re.S | re.M)
+_CAMBIO_SHELL = re.compile(
+    r"(?:^|[;&|(]\s*|\b(?:do|then|sudo|xargs)\s+)(?:rm|mv|cp|mkdir|rmdir|ln|truncate|touch|chmod|chown)\s"
+    r"|\bsed\s+(?:-[A-Za-z]+\s+)*-i"
+    r"|\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|merge|rebase|reset|tag|am|cherry-pick|revert|rm|mv|restore|apply)\b"
+    r"|\btee\b"
+    r"|(?<![0-9&>=<-])>>?\s*(?!/dev/null|&|\s*[\"']?(?:/private)?/tmp/)[^\s>&|;]"
+    r"|-X\s*[\"']?(?:POST|PUT|PATCH|DELETE)\b|--request[\s=]+[\"']?(?:POST|PUT|PATCH|DELETE)\b"
+    r"|\bdeploy\b|\bgh\s+(?:pr\s+(?:create|merge|close|edit)|release\s+create)\b|\bnpm\s+publish\b",
+    re.M)
+_CAMBIO_CODIGO = re.compile(
+    r"open\([^)\n]*,\s*['\"][wax]|\.write_(?:text|bytes)\(|method\s*=\s*['\"](?:POST|PUT|PATCH|DELETE)"
+    r"|requests\.(?:post|put|patch|delete)\(|\bos\.(?:remove|rename|replace|unlink)\(|shutil\.(?:move|copy\w*|rmtree)\(")
+
+
+def es_trabajo(nombre, inp):
+    if nombre in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        ruta = str(inp.get("file_path") or inp.get("notebook_path") or "")
+        return bool(ruta) and not _EXCL_RUTA.search(ruta)
+    if nombre == "Bash":
+        cmd = str(inp.get("command") or "")
+        if "memory/" in cmd or "journal-" in cmd:
+            return False
+        return bool(_CAMBIO_SHELL.search(_HEREDOC.sub("\n", cmd)) or _CAMBIO_CODIGO.search(cmd))
+    return False
+
+
+def _avisado(r):
+    if r.get("type") == "system" and r.get("subtype") == "stop_hook_summary":
+        return any(MARCA_H6 in str(e) for e in (r.get("hookErrors") or []))
+    if r.get("type") == "user" and r.get("isMeta"):
+        c = (r.get("message") or {}).get("content")
+        txt = c if isinstance(c, str) else " ".join(
+            b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text")
+        # Solo el bloqueo propio (`Stop hook feedback: …`): la expansion del skill es `isMeta` y puede
+        # citar cualquier texto (en df696497 la plantilla llevaba la marca vieja y el aviso no salia).
+        return txt.lstrip().startswith("Stop hook feedback") and MARCA_H6 in txt
+    return False
+
+
+def aviso_trabajo_posterior():
+    cks = [i for i, r in enumerate(recs) if es_checkpoint(r)]
+    if not cks:
+        return
+    ck = cks[-1]
+    cierre = next((i for i in range(ck + 1, len(recs)) if stop_final(recs[i])), None)
+    if cierre is None or any(_avisado(r) for r in recs[ck + 1:]):
+        return
+    usos, fallidos = {}, set()
+    for r in recs[cierre + 1:]:
+        c = (r.get("message") or {}).get("content")
+        for b in c if isinstance(c, list) else []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use" and r.get("type") == "assistant":
+                usos[b.get("id")] = (b.get("name") or "", b.get("input") or {})
+            elif b.get("type") == "tool_result" and b.get("is_error"):
+                fallidos.add(b.get("tool_use_id"))
+    # Solo con tool_result sin error (regla de F1): un tool_use rechazado o fallido no cambio nada. Uno
+    # sin tool_result aun (el ultimo del turno) tampoco cuenta.
+    con_result = set()
+    for r in recs[cierre + 1:]:
+        c = (r.get("message") or {}).get("content")
+        for b in c if isinstance(c, list) else []:
+            if isinstance(b, dict) and b.get("type") == "tool_result":
+                con_result.add(b.get("tool_use_id"))
+    # La ficha ya actualizada tapa el trabajo anterior: solo cuenta el trabajo posterior a la ULTIMA
+    # escritura aplicada de una ficha (Edit/Write a memory/sessions/) o reimpresion del snippet. Sin
+    # esto, un agente que anota el trabajo por su cuenta recibia el aviso en el Stop siguiente.
+    aplicados = [tid for tid in usos if tid in con_result and tid not in fallidos]
+    ultima_ficha = max((k for k, tid in enumerate(aplicados)
+                        if (usos[tid][0] in ("Edit", "Write", "MultiEdit")
+                            and SESION_RE_G.search(str(usos[tid][1].get("file_path") or "")))
+                        or (usos[tid][0] == "Bash" and invocaciones_retomar(str(usos[tid][1].get("command") or "")))),
+                       default=-1)
+    hecho = [usos[tid][0] for tid in aplicados[ultima_ficha + 1:] if es_trabajo(*usos[tid])]
+    if not hecho:
+        return
+    propias = [f for f in (resolver(x, cwd) for x in reversed(fichas_sesion)) if f and os.path.isfile(f)]
+    ficha = next((f for f in propias if de_esta_sesion(f)), None) or (propias[0] if propias else None)
+    nombre = f"`{os.path.basename(ficha)}`" if ficha else "la ficha de esta sesion"
+    reason = ("3-tier-memory: hubo trabajo despues del checkpoint (" + ", ".join(dict.fromkeys(hecho))
+              + ") y " + nombre + " puede no recogerlo [" + MARCA_H6 + "]. Cuando cierres ese trabajo, "
+              "actualiza la ficha (`## Cambios realizados`, `## Bugs fixed`, `## Como retomar`) con "
+              "/checkpoint-3t o editandola, o dile al usuario en una linea por que no hace falta. "
+              "Este aviso sale una sola vez por checkpoint.")
+    print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+
+
 if not disparo or not fichas:
+    if not reentrante and not disparo:
+        aviso_trabajo_posterior()
     sys.exit(0)
 fichas = list(dict.fromkeys(fichas))
 
@@ -785,20 +946,6 @@ cierre_nuevo = False  # alguna ficha del turno es del corte de capas y va en el 
 _todo = "\n".join(textos)
 _j = inicio_revision(_todo)
 visto_tras_revision = plano(_todo[_j:]) if _j >= 0 else ""
-
-
-def es_checkpoint(r):
-    """La invocacion de /checkpoint-3t: la llamada `Skill` o el comando tecleado."""
-    c = (r.get("message") or {}).get("content")
-    if r.get("type") == "user":
-        txt = c if isinstance(c, str) else " ".join(
-            b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text")
-        return bool(TAG_CHECKPOINT.search(txt))
-    if r.get("type") == "assistant" and isinstance(c, list):
-        return any(isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Skill"
-                   and str((b.get("input") or {}).get("skill", "")).split(":")[-1] == "checkpoint-3t"
-                   for b in c)
-    return False
 
 
 # `[main 83e6926] asunto` o `[main (root-commit) 83e6926] asunto`: la primera linea de `git commit`.
