@@ -241,6 +241,8 @@ caso "H6 comillas no son shell" checkpoint-close-guard.sh m_guard_una_vez.py tes
 caso "H6 mensaje de commit" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un commit cuyo mensaje nombra journal-compact: avisa" mensaje-git-excluye
 caso "H6 frontera de pendientes" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "pendiente ajeno cerrado tras el cierre: calla" frontera-pendientes
 caso "H6 reentrante tras el aviso" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "reentrante tras el aviso H6: no repite la queja del checkpoint" reentrante-repite
+caso "H6 tmp entre comillas" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "redireccion a /tmp entre comillas: no es trabajo" comillas-sin-tmp
+caso "H6 curl y tuberias" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "curl de solo lectura con tr -d en la tuberia: no es trabajo" curl-cruza-tuberia
 echo
 echo "Capas y emojis del cierre (2.44.0): cada pieza, apagada, tumba su aserto"
 caso "➕ ya no sale (2.70.0)" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "un vencido: nada" capa3-vuelve

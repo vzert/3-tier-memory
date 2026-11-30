@@ -24,11 +24,16 @@ M = {
     "ficha-no-tapa": [
         ("for tid in aplicados[ultima_ficha + 1:] if es_trabajo", "for tid in aplicados if es_trabajo")],
     "heredoc-sin-quitar": [
-        ("shell = _COMILLAS.sub(\"''\", _HEREDOC.sub(lambda m: m.group(1), cmd))", "shell = _COMILLAS.sub(\"''\", cmd)")],
+        ("                              _HEREDOC.sub(lambda m: m.group(1), cmd))", "                              cmd)")],
     "heredoc-come-apertura": [
         ("_HEREDOC.sub(lambda m: m.group(1), cmd)", '_HEREDOC.sub("\\n", cmd)')],
     "comillas-sin-quitar": [
-        ("shell = _COMILLAS.sub(\"''\", _HEREDOC.sub(lambda m: m.group(1), cmd))", "shell = _HEREDOC.sub(lambda m: m.group(1), cmd)")],
+        ("""        shell = _COMILLAS.sub(lambda m: "/tmp/x" if re.match(r"['\\"](?:/private)?/tmp/", m.group(0)) else "''",""",
+         "        shell = (lambda f, t: t)(None,")],
+    "comillas-sin-tmp": [
+        ("""lambda m: "/tmp/x" if re.match(r"['\\"](?:/private)?/tmp/", m.group(0)) else "''",""", """"''",""")],
+    "curl-cruza-tuberia": [
+        (r"\bcurl\b[^\n|;&]*\s(?:-d", r"\bcurl\b[^\n]*\s(?:-d")],
     "codigo-sin-mirar": [
         ("or _CAMBIO_CODIGO.search(cmd))", ")")],
     "memoria-cuenta": [

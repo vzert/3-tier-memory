@@ -767,7 +767,7 @@ _CAMBIO_SHELL = re.compile(
     r"|\bgh\s+(?:pr\s+(?:create|merge|close|edit)|release\s+create|api\s+.*(?:-f|-F|--method|-X)\s)"
     r"|\b(?:npm|pnpm|yarn)\s+(?:publish|install|i|add)\b|\bpip3?\s+install\b"
     r"|\bgit\s+(?:-C\s+\S+\s+)?(?:pull|stash|checkout\s+-b|switch\s+-c|branch\s+-[dDm])\b"
-    r"|\bcurl\b[^\n]*\s(?:-d|--data(?:-\w+)?|-F|--form|-T)\s"
+    r"|\bcurl\b[^\n|;&]*\s(?:-d|--data(?:-\w+)?|-F|--form|-T)\s"
     r"|\b(?:scp|rsync)\s",
     re.M)
 _CAMBIO_CODIGO = re.compile(
@@ -791,7 +791,10 @@ def es_trabajo(nombre, inp):
         sin_msg = _MENSAJE_GIT.sub(" ", cmd)
         if re.search(r"journal-(?:emit|compact)\.py|(?:^|[\s/\"'=])memory/", sin_msg):
             return False
-        shell = _COMILLAS.sub("''", _HEREDOC.sub(lambda m: m.group(1), cmd))
+        # Una cadena entre comillas que empieza por /tmp conserva el prefijo: la redireccion a
+        # `"/tmp/x"` sigue fuera (revisor de 2.73.0, ronda 2).
+        shell = _COMILLAS.sub(lambda m: "/tmp/x" if re.match(r"['\"](?:/private)?/tmp/", m.group(0)) else "''",
+                              _HEREDOC.sub(lambda m: m.group(1), cmd))
         return bool(_CAMBIO_SHELL.search(shell) or _CAMBIO_CODIGO.search(cmd))
     return False
 

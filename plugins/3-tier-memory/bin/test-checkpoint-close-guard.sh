@@ -2086,6 +2086,8 @@ chk "un Edit en .claude/ del proyecto: avisa" "1" "$(caso_h6 edit:/repo/.claude/
 chk "un Edit en src/memory/ de un proyecto: avisa" "1" "$(caso_h6 edit:/repo/src/memory/cache.py)"
 chk "un commit cuyo mensaje nombra journal-compact: avisa" "1" "$(caso_h6 bash:"git commit -am 'arregla journal-compact'")"
 chk "un git push solo (publica el commit del checkpoint): no es trabajo" "0" "$(caso_h6 bash:"git push origin main 2>&1 | tail -3")"
+chk "curl de solo lectura con tr -d en la tuberia: no es trabajo" "0" "$(caso_h6 bash:"curl -s https://x/a | tr -d '\\n' | cut -d ' ' -f2")"
+chk "redireccion a /tmp entre comillas: no es trabajo" "0" "$(caso_h6 bash:"echo x > \"/tmp/x\"")"
 chk "un Edit del .claude de la HOME: no es trabajo" "0" "$(caso_h6 edit:"$HOME/.claude/projects/x/memory/MEMORY.md")"
 
 echo "== F2/H6: una vez por checkpoint; sin checkpoint, nada =="

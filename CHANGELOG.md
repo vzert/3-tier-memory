@@ -33,8 +33,9 @@ cierre otra vez (fa871b0c: 3 veces seguidas; 5ba4a6a1: 2).
 - Que es trabajo (`es_trabajo`):
   - Edit/Write/MultiEdit/NotebookEdit aplicado, salvo en la memoria del plugin
     (`memory/sessions/`, `memory/_*.md`, `pendientes/`, `learnings/`…), `.goalspec/`, el
-    scratchpad, `/tmp` y el `.claude` de la HOME. Un `.claude/` o un `src/memory/` del proyecto si
-    cuenta.
+    scratchpad, `/tmp` y el `.claude` de la HOME. Un `.claude/` del proyecto si cuenta, y un
+    `src/memory/x.py` editado con Edit tambien (no si la ruta sigue con `sessions`, `plans`, `_`…,
+    que se toma por la memoria del plugin).
   - Bash aplicado que cambia algo: rm/mv/cp/mkdir, `sed -i`, git commit/merge/reset/pull/stash… (no
     `git push`: publica commits, y uno hecho tras el checkpoint ya cuenta por su commit),
     `tee`, una redireccion (fuera de comillas y del cuerpo de un heredoc; la de su linea de apertura
@@ -63,6 +64,15 @@ cierre otra vez (fa871b0c: 3 veces seguidas; 5ba4a6a1: 2).
 - Un script que escribe sin esas formas (`python3 aplicar.py`), un `ssh` que cambia algo sin ellas o
   un POST de una libreria distinta no cuentan como trabajo. Una redireccion a un archivo del
   scratchpad nombrado con variable (`> $S/x.json`) si cuenta: un aviso de mas.
+- Formas que se cuentan mal (revisor de 2.73.0, ronda 2; ninguna rompe el criterio y un falso
+  positivo cuesta como mucho un bloqueo por checkpoint). De mas: `grep 'INSERT INTO'` o
+  `grep 'systemctl restart'` (esas formas se miran tambien entre comillas), `git stash list`,
+  `docker run --rm … cat`, `rsync --dry-run`, `(( n > 3 ))`, una consulta GraphQL de solo lectura
+  con `curl -d`. De menos: `rm`/`cp`/`mv` dentro de `ssh '…'`, `bash -c '…'` o `sh -c '…'`;
+  `curl -d@f` sin espacio y `curl --json`; SQL en minusculas; un Bash que nombra `memory/` aunque
+  tambien toque otra cosa (`sed -i … src/memory/x.py`, `git add memory/ src/a.py`).
+- `~/.claude` se compara con la HOME del proceso del hook: si las rutas de la sesion usan otra
+  HOME, un Edit ahi cuenta como trabajo.
 - El aviso sale en el primer turno con trabajo, no al final del trabajo, y no se repite: si el agente
   no actualiza la ficha luego, nadie lo vuelve a pedir en esta version.
 - Si el agente desoye el aviso y corre `/checkpoint-3t` en la misma continuacion reentrante, ese
