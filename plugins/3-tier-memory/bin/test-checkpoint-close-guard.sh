@@ -1927,5 +1927,183 @@ txforma "$T/f.jsonl" write "$RB"
 chk "forma barras invertidas: el Write se toma y bloquea" "1" "$(bloquea "$(corre_sid "$T/f.jsonl")")"
 command -v cygpath >/dev/null 2>&1 && rm -r "$CWV/memory" || rm "$CWV/$RB"
 
+# ---------------------------------------------------------------------------------------------------
+# F2 del plan de hilos (H6, 2.73.0): el guard mira el checkpoint UNA vez y avisa UNA vez del trabajo
+# posterior. Formas reales: un Stop deja en el transcript `system/stop_hook_summary`; si el hook
+# bloqueo, trae el reason en `hookErrors` y antes un `user` isMeta «Stop hook feedback: …»
+# (df696497, lineas 2792-2794); si dejo terminar el turno, `hookErrors` vacio (2836).
+# `ext` anade registros al final del transcript: fin (Stop que dejo terminar), finbloq (Stop que
+# bloqueo), tm/tn (teammate, task-notification), prompt:<t>, txt:<t>, send, skill, aviso (el bloqueo
+# propio de H6), edit:<ruta>, editerr:<ruta>, write:<ruta>, bash:<cmd>, basherr:<cmd>.
+ext() {
+  python3 - "$@" <<'PYX'
+import json, sys
+p, ops = sys.argv[1], sys.argv[2:]
+L = open(p, encoding="utf-8").read().splitlines()
+n = [0]
+def add(r): L.append(json.dumps(r, ensure_ascii=False))
+def u(c, meta=False):
+    r = {"type": "user", "message": {"role": "user", "content": c}}
+    if meta: r["isMeta"] = True
+    add(r)
+def a(bl): add({"type": "assistant", "message": {"role": "assistant", "content": bl}})
+def tool(nombre, inp, err=False):
+    n[0] += 1; tid = f"x{n[0]}"
+    a([{"type": "tool_use", "id": tid, "name": nombre, "input": inp}])
+    b = {"type": "tool_result", "tool_use_id": tid, "content": "Error" if err else "ok"}
+    if err: b["is_error"] = True
+    u([b])
+def resumen(errs): add({"type": "system", "subtype": "stop_hook_summary", "hookCount": 1, "hookErrors": errs, "hasOutput": bool(errs)})
+for op in ops:
+    k, _, v = op.partition(":")
+    if k == "fin": resumen([])
+    elif k == "finbloq":
+        u("Stop hook feedback: /checkpoint-3t: falta la revision del cierre.", meta=True); resumen(["/checkpoint-3t: falta la revision del cierre."])
+    elif k == "aviso":
+        t = "3-tier-memory: trabajaste despues del checkpoint [3t-aviso-trabajo-posterior]"
+        u("Stop hook feedback: " + t, meta=True); resumen([t])
+    elif k == "metamarca": u([{"type": "text", "text": "# Memory Checkpoint ... [3t-aviso-trabajo-posterior] ..."}], meta=True)
+    elif k == "tm": u("Another Claude session sent a message: <teammate-message teammate_id=\"x\">hola</teammate-message>")
+    elif k == "tn": u([{"type": "text", "text": "<task-notification>\n<task-id>b1</task-id>\n</task-notification>"}])
+    elif k == "prompt": u(v)
+    elif k == "txt": a([{"type": "text", "text": v}])
+    elif k == "send": tool("SendMessage", {"to": "lookout", "message": "listo"})
+    elif k == "skill": tool("Skill", {"skill": "checkpoint-3t"})
+    elif k == "edit": tool("Edit", {"file_path": v, "old_string": "a", "new_string": "b"})
+    elif k == "editerr": tool("Edit", {"file_path": v, "old_string": "a", "new_string": "b"}, err=True)
+    elif k == "write": tool("Write", {"file_path": v, "content": "x"})
+    elif k == "bash": tool("Bash", {"command": v})
+    elif k == "basherr": tool("Bash", {"command": v}, err=True)
+open(p, "w", encoding="utf-8").write("\n".join(L) + "\n")
+PYX
+}
+h6() { printf '%s' "$1" | grep -c '3t-aviso-trabajo-posterior' || true; }
+
+echo "== F2/H6: el checkpoint ya cerrado no se vuelve a revisar en los turnos siguientes (p-c42ead8e3d, p-66dd0052b6) =="
+armar "$M" "$FX/snippet-1813.txt" "$FX/calendario-1880.txt"
+tx "$T/h.jsonl" skill "$F" "$FX/respuesta-turno-1813.txt" -
+chk "control: el turno del checkpoint bloquea" "1" "$(bloquea "$(corre "$T/h.jsonl" false -)")"
+ext "$T/h.jsonl" finbloq txt:arreglado fin tm send
+chk "teammate tras el cierre y solo un SendMessage: calla" "" "$(corre "$T/h.jsonl" false -)"
+tx "$T/h.jsonl" skill "$F" "$FX/respuesta-turno-1813.txt" -
+ext "$T/h.jsonl" fin tn txt:visto fin tm txt:recibido
+chk "mensajes del supervisor uno tras otro: calla" "" "$(corre "$T/h.jsonl" false -)"
+tx "$T/h.jsonl" skill "$F" "$FX/respuesta-turno-1813.txt" -
+ext "$T/h.jsonl" finbloq txt:arreglado
+chk "el Stop reentrante tras el bloqueo sigue mirando el checkpoint" "1" "$(corre "$T/h.jsonl" true - | grep -c 'systemMessage')"
+tx "$T/h.jsonl" skill "$F" "$FX/respuesta-turno-1813.txt" -
+ext "$T/h.jsonl" finbloq tn txt:sigo
+chk "un mensaje inyectado tras un bloqueo, sin Stop que dejara terminar: sigue revisando" "1" "$(bloquea "$(corre "$T/h.jsonl" false -)")"
+tx "$T/h.jsonl" skill "$F" "$FX/respuesta-turno-1813.txt" -
+ext "$T/h.jsonl" fin tm bash:"python3 x/print-como-retomar.py \"$F\""
+chk "reimprimir el snippet tras el cierre es un disparo nuevo: revisa" "1" "$(bloquea "$(corre "$T/h.jsonl" false -)")"
+
+echo "== F2/H6: trabajo despues del checkpoint (forma de df696497) =="
+armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"
+python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+printf 'Resumen.\n\n%s\n\n%s\n' "$(cat "$T/salida-script.txt")" "$(cat "$FX/calendario-2129.txt")" > "$T/bien.txt"
+tx "$T/h.jsonl" skill "$F" "$T/bien.txt" "$T/salida-script.txt"
+ext "$T/h.jsonl" write:"$F"
+chk "control: el cierre bien pegado calla" "" "$(corre "$T/h.jsonl" false -)"
+cp "$T/h.jsonl" "$T/h0.jsonl"
+ext "$T/h.jsonl" fin prompt:"entro un pago, mira clickhouse" bash:"clickhouse-client -q 'select 1'" txt:"hay 3 filas"
+chk "(b) turno de solo lectura tras el checkpoint: calla" "" "$(corre "$T/h.jsonl" false -)"
+ext "$T/h.jsonl" fin prompt:"si vamos a agregarlo" edit:/repo/flujo/preparar_stripe.js txt:hecho
+O=$(corre "$T/h.jsonl" false -)
+chk "(a) primer turno con un cambio: bloquea una vez" "1" "$(bloquea "$O")"
+chk "...con el aviso de trabajo posterior" "1" "$(h6 "$O")"
+chk "...y nombra la ficha" "1" "$(printf '%s' "$O" | grep -c '2026-09-22-demo.md')"
+chk "...y no pide la revision del checkpoint" "0" "$(printf '%s' "$O" | grep -c 'REVISION DEL CIERRE')"
+ext "$T/h.jsonl" aviso txt:"apunto en la ficha al terminar"
+chk "el Stop reentrante tras el aviso: calla" "" "$(corre "$T/h.jsonl" true -)"
+ext "$T/h.jsonl" fin prompt:"aplicalo en vivo" bash:"curl -s -X PUT https://n8n/api/workflows/1 -d @f.json" txt:aplicado
+chk "(a) turnos siguientes con mas cambios: no repite" "" "$(corre "$T/h.jsonl" false -)"
+ext "$T/h.jsonl" fin tm send
+chk "(b) solo SendMessage tras un teammate: calla" "" "$(corre "$T/h.jsonl" false -)"
+
+echo "== F2/H6: que cuenta como trabajo =="
+caso_h6() { cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue "$@" txt:ok; h6 "$(corre "$T/h.jsonl" false -)"; }
+chk "un Edit fuera de memory/: avisa" "1" "$(caso_h6 edit:/repo/src/a.py)"
+chk "un Write de un archivo nuevo: avisa" "1" "$(caso_h6 write:/repo/nuevo.md)"
+chk "un Bash con git commit: avisa" "1" "$(caso_h6 bash:"git commit -qm arreglo")"
+chk "un heredoc de python que reescribe un archivo: avisa" "1" "$(caso_h6 bash:"python3 - <<'PY'
+p='a.js'; s=open(p).read(); open(p,'w').write(s.replace('x','y'))
+PY")"
+chk "un PUT con urllib: avisa" "1" "$(caso_h6 bash:"python3 - <<'PY'
+import urllib.request; urllib.request.Request(u, data=b, method='PUT')
+PY")"
+chk "un Edit de la propia ficha (responder al aviso): no es trabajo" "0" "$(caso_h6 edit:"$F")"
+chk "un Edit en .goalspec/: no es trabajo" "0" "$(caso_h6 edit:/repo/.goalspec/checkpoint-x.md)"
+chk "un Edit rechazado o fallido: no es trabajo" "0" "$(caso_h6 editerr:/repo/src/a.py)"
+chk "un Bash que solo lee: no es trabajo" "0" "$(caso_h6 bash:"grep -n x a.py | head -3")"
+chk "una comparacion dentro de un heredoc de python no es una redireccion" "0" "$(caso_h6 bash:"python3 - <<'PY'
+print(len(x) > 3)
+PY")"
+chk "trabajo y despues la ficha actualizada por su cuenta: calla" "0" "$(caso_h6 edit:/repo/src/a.py edit:"$F")"
+chk "ficha actualizada y despues mas trabajo: avisa" "1" "$(caso_h6 edit:"$F" edit:/repo/src/a.py)"
+chk "journal-emit tras el checkpoint (memoria): no es trabajo" "0" "$(caso_h6 bash:"python3 \$J/journal-emit.py --type pendiente.add >> memory/journal/x.log")"
+
+echo "== F2/H6: la marca solo vale en el bloqueo propio =="
+# La expansion del skill (isMeta) cita la marca DESPUES de la invocacion, como la plantilla de 2.71
+# citaba la vieja en df696497 (revisor de 2.73.0: insertada antes del Skill, la prueba no probaba nada).
+cp "$T/h0.jsonl" "$T/h.jsonl"
+ext "$T/h.jsonl" metamarca fin prompt:sigue edit:/repo/a.py txt:ok
+chk "la marca citada en un isMeta que no es el bloqueo no tapa el aviso" "1" "$(h6 "$(corre "$T/h.jsonl" false -)")"
+
+echo "== F2/H6: hallazgos del revisor de 2.73.0 =="
+# (2) El Stop reentrante tras el propio aviso no repite la queja del checkpoint viejo.
+armar "$M" "$FX/snippet-1813.txt" "$FX/calendario-1880.txt"
+tx "$T/h.jsonl" skill "$F" "$FX/respuesta-turno-1813.txt" -
+ext "$T/h.jsonl" finbloq txt:"REVISION DEL CIERRE: nada" fin tn edit:/repo/a.py txt:ok
+O=$(corre "$T/h.jsonl" false -)
+chk "trabajo continuado por una task-notification: avisa H6" "1" "$(h6 "$O")"
+ext "$T/h.jsonl" aviso txt:"falta en la ficha; lo anoto al terminar"
+chk "reentrante tras el aviso H6: no repite la queja del checkpoint" "" "$(corre "$T/h.jsonl" true -)"
+# (3) Cerrar despues un pendiente ajeno no vuelve a revisar el checkpoint ya cerrado.
+tx "$T/h.jsonl" skill "$F" "$FX/respuesta-turno-1813.txt" -
+ext "$T/h.jsonl" write:"$F" bash:"python3 \$J/journal-emit.py --type pendiente.block --id p-a4439fa8fd" finbloq txt:"REVISION DEL CIERRE: nada" fin tm bash:"python3 \$J/journal-emit.py --type pendiente.resolve --id p-1111111111" txt:hecho
+chk "pendiente ajeno cerrado tras el cierre: calla" "" "$(corre "$T/h.jsonl" false -)"
+ext "$T/h.jsonl" fin tm bash:"python3 \$J/journal-emit.py --type pendiente.resolve --id p-a4439fa8fd" txt:hecho
+chk "un pendiente que cita el snippet, cerrado tras el cierre: revisa" "1" "$(bloquea "$(corre "$T/h.jsonl" false -)")"
+# (4) El aviso pide NO correr /checkpoint-3t en la continuacion reentrante.
+cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue edit:/repo/a.py txt:ok
+chk "el aviso dice que ahora no se corra /checkpoint-3t" "1" "$(corre "$T/h.jsonl" false - | grep -c 'AHORA no actualices la ficha')"
+# (5) Que cuenta como trabajo, formas que el revisor rompio.
+chk "una comparacion > dentro de un SQL entre comillas: no es trabajo" "0" "$(caso_h6 bash:"bash scripts/db-query.sh \"select 1 where created_at > now() - interval '1 day'\"")"
+chk "grep de una etiqueta <title> entre comillas: no es trabajo" "0" "$(caso_h6 bash:"grep -n '<title>' index.html")"
+chk "awk y jq con > entre comillas: no es trabajo" "0" "$(caso_h6 bash:"awk 'NR>620' a.log; jq 'select(.n > 3)' b.json")"
+chk "leer un script de deploy: no es trabajo" "0" "$(caso_h6 bash:"cat scripts/deploy.sh")"
+chk "heredoc con la redireccion en la linea de apertura: avisa" "1" "$(caso_h6 bash:"cat <<'EOF' > src/config.js
+export const x = 1
+EOF")"
+chk "heredoc con tee en la linea de apertura: avisa" "1" "$(caso_h6 bash:"python3 - <<'PY' | tee handoffs/x.txt
+print(1)
+PY")"
+chk "curl con -d (POST implicito): avisa" "1" "$(caso_h6 bash:"curl -s https://api/x -d @body.json")"
+chk "un UPDATE por ssh: avisa" "1" "$(caso_h6 bash:"ssh h 'psql -c \"UPDATE t SET a=1\"'")"
+chk "reiniciar un servicio por ssh: avisa" "1" "$(caso_h6 bash:"ssh h 'systemctl restart app'")"
+chk "un Edit en .claude/ del proyecto: avisa" "1" "$(caso_h6 edit:/repo/.claude/clickhouse-ro.sh)"
+chk "un Edit en src/memory/ de un proyecto: avisa" "1" "$(caso_h6 edit:/repo/src/memory/cache.py)"
+chk "un commit cuyo mensaje nombra journal-compact: avisa" "1" "$(caso_h6 bash:"git commit -am 'arregla journal-compact'")"
+chk "un git push solo (publica el commit del checkpoint): no es trabajo" "0" "$(caso_h6 bash:"git push origin main 2>&1 | tail -3")"
+chk "curl de solo lectura con tr -d en la tuberia: no es trabajo" "0" "$(caso_h6 bash:"curl -s https://x/a | tr -d '\\n' | cut -d ' ' -f2")"
+chk "redireccion a /tmp entre comillas: no es trabajo" "0" "$(caso_h6 bash:"echo x > \"/tmp/x\"")"
+chk "un Edit del .claude de la HOME: no es trabajo" "0" "$(caso_h6 edit:"$HOME/.claude/projects/x/memory/MEMORY.md")"
+
+echo "== F2/H6: una vez por checkpoint; sin checkpoint, nada =="
+cp "$T/h0.jsonl" "$T/h.jsonl"
+ext "$T/h.jsonl" fin prompt:sigue edit:/repo/a.py aviso fin prompt:"otro checkpoint" skill txt:cerrado fin prompt:mas edit:/repo/b.py txt:ok
+chk "un checkpoint nuevo reinicia el aviso" "1" "$(h6 "$(corre "$T/h.jsonl" false -)")"
+python3 - "$T/h.jsonl" <<'PYS'
+import json, sys
+R = [{"type": "user", "message": {"role": "user", "content": "arregla esto"}}]
+open(sys.argv[1], "w", encoding="utf-8").write("\n".join(json.dumps(r) for r in R) + "\n")
+PYS
+ext "$T/h.jsonl" edit:/repo/a.py txt:ok fin prompt:otra edit:/repo/b.py txt:ok
+chk "sesion sin checkpoint: calla" "" "$(corre "$T/h.jsonl" false -)"
+cp "$T/h0.jsonl" "$T/h.jsonl"
+ext "$T/h.jsonl" tn edit:/repo/a.py txt:ok
+chk "trabajo antes de que el checkpoint termine su turno: calla" "0" "$(h6 "$(corre "$T/h.jsonl" false -)")"
+
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]
