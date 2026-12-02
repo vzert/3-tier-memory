@@ -88,6 +88,18 @@ M = {
     # p-c0e7c422cb: un articulo entre de/del y el tercero no lo vuelve el usuario.
     "articulo-tercero": [('r"|\\bdecidir\\s+con\\s+(?!(?:el\\s+)?usuario\\b(?!\\s*-|\\s+(?:extern|final\\b|ajen|client|del?\\s+(?:(?:la|el|los|las)\\s+)?(?:client|proveedor|tercer|otr))))\\S+"', 'r"|\\bdecidir\\s+con\\s+(?!(?:el\\s+)?usuario\\b(?!\\s*-|\\s+(?:extern|final\\b|ajen|client|del?\\s+(?:client|proveedor|tercer|otr))))\\S+"')],
     "guard-sin-bloqueo": [("        if avisos_bloqueo:", "        if False:")],
+    # F4 del plan de hilos (p-50866d76cb): `hilo_objetivo`, la primera orden (test-hilo-objetivo.sh).
+    "objetivo-pisa": [('        if "hilo_objetivo" not in af.frontmatter(contenido):', "        if True:")],
+    "objetivo-sin-peer": [('        if origen.get("kind") == "peer":', "        if False:")],
+    "objetivo-handback-cuenta": [('            if origen.get("handback"):', "            if False:")],
+    "objetivo-local-cuenta": [('            if local or "<local-command-caveat>" in crudo:', "            if False:")],
+    "objetivo-comando-entero": [('                return ("comando", args)', '                return ("comando", m_cmd.group(1) + " " + args)')],
+    "objetivo-sin-saltar-comando": [('            if m_cmd.group(1).endswith("-3t"):', "            if True:")],
+    "objetivo-sin-proyecto": [("or PROYECTO_RETOMAMOS.match(texto):", "or False:")],
+    "objetivo-bandeja-sin-tema": [("    tema = _tema_bandeja(resto, m.group(1))", "    tema = None")],
+    "objetivo-bandeja-sin-enlace": [('("bandeja" in texto.lower() or URL_BANDEJA.search(texto))', '("bandeja" in texto.lower())')],
+    "objetivo-varias-lineas": [('    linea = " ".join(texto.split())', "    linea = texto")],
+    "objetivo-sin-recorte": [("    if len(linea) > LARGO_OBJETIVO:", "    if False:")],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""

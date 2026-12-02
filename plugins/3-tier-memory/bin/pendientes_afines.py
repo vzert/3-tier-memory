@@ -551,6 +551,145 @@ def snippet_de_transcripcion(ruta):
     return None
 
 
+# F4 del plan de hilos (p-50866d76cb): la primera orden de la sesion, para `hilo_objetivo`.
+COMANDO = re.compile(r"<command-name>\s*(/[^<\s]+)\s*</command-name>")
+PEER = re.compile(r"<cross-session-message\b[^>]*>(.*?)(?:</cross-session-message>|\Z)", re.S)
+# El id de un mensaje de bandeja: AAAA-MM-DD-<cuenta>-<8 hex> (memory/comms/<id>.md).
+ID_BANDEJA = re.compile(r"\b(\d{4}-\d\d-\d\d-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0-9a-f]{8})\b")
+# El enlace a un mensaje de bandeja termina en `/m/<id>` (sin fijar el dominio).
+URL_BANDEJA = re.compile(r"/m/\d{4}-\d\d-\d\d-[A-Za-z0-9_-]+-[0-9a-f]{8}\b")
+PROYECTO_RETOMAMOS = re.compile(r"Proyecto:[^\n]*\n\s*Retomamos:")
+TEMA_BANDEJA = re.compile(r"^bandeja_tema:\s*(\S.*?)\s*$", re.M)
+LARGO_OBJETIVO = 200
+
+
+def _tema_bandeja(lineas, ident):
+    """El `bandeja_tema` del mensaje `ident`, si la sesion leyo su archivo (un tool_result con
+    `<ident>.md` y un frontmatter detras). Mejor esfuerzo: None si no lo leyo."""
+    import json
+    for linea in lineas:
+        if ident + ".md" not in linea or "bandeja_tema" not in linea:
+            continue
+        try:
+            d = json.loads(linea)
+        except ValueError:
+            continue
+        msg = d.get("message") if isinstance(d, dict) else None
+        c = msg.get("content") if isinstance(msg, dict) else None
+        for b in c if isinstance(c, list) else []:
+            if not (isinstance(b, dict) and b.get("type") == "tool_result"):
+                continue
+            txt = b.get("content")
+            if isinstance(txt, list):
+                txt = "\n".join(x.get("text", "") for x in txt if isinstance(x, dict))
+            if not isinstance(txt, str):
+                continue
+            i = txt.find(ident + ".md")
+            if i == -1:
+                continue
+            m = TEMA_BANDEJA.search(txt, i)
+            if m:
+                return m.group(1)
+    return None
+
+
+def _forma_bandeja(texto, resto):
+    m = ID_BANDEJA.search(texto)
+    if not m:
+        return ("bandeja", "bandeja: " + texto)
+    tema = _tema_bandeja(resto, m.group(1))
+    return ("bandeja", f"bandeja: {tema} ({m.group(1)})" if tema else f"bandeja: {m.group(1)}")
+
+
+def primera_orden(ruta):
+    """La primera orden de la sesion como (forma, texto), o None si arranco con `Retomamos:` (ahi
+    manda `hilo_paso`) o no hay orden. Tabla de §5 del diseno de F3 (aprobada 2026-12-02):
+
+      libre          el primer mensaje del humano (sin avisos del harness ni envoltorio de pegado)
+      comando        `/x <texto>`: el texto del argumento
+      mantenimiento  `/x-3t` sin argumento: el comando. Otro comando sin argumento se salta (la
+                     orden viene detras); si no hay mas, queda el comando
+      bandeja        un mensaje con el id de un mensaje de bandeja y la palabra o su enlace
+                     (`/m/<id>`), o `/bandeja`:
+                     «bandeja: <tema> (<id>)», «bandeja: <id>» o «bandeja: <orden>»
+      agente         un mensaje de otra sesion (`origin.kind == "peer"`, que llega con `isMeta`):
+                     «de <remitente>: <pedido>». Un hand-back de subagente no cuenta.
+
+    Se saltan: `isMeta` que no es de otra sesion, resultados de herramientas, `task-notification`
+    y los comandos locales (`/clear`, `/mcp`): Claude Code los anota tras un `local-command-caveat`
+    (medido en cloudflare-expert: los 8 locales lo traen, los 154 del plugin no)."""
+    import json
+    try:
+        with open(ruta, encoding="utf-8", errors="replace") as fh:
+            lineas = fh.readlines()
+    except OSError:
+        return None
+    caveat, respaldo = False, None
+    for n, linea in enumerate(lineas):
+        try:
+            d = json.loads(linea)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or d.get("type") != "user" or not isinstance(d.get("message"), dict):
+            continue
+        crudo = _texto_usuario(d["message"].get("content"))
+        origen = d.get("origin") if isinstance(d.get("origin"), dict) else {}
+        if origen.get("kind") == "peer":
+            if origen.get("handback"):
+                continue
+            m = PEER.search(crudo)
+            cuerpo = m.group(1) if m else (origen.get("body") or "")
+            de = origen.get("name") or origen.get("from") or "otra sesion"
+            return ("agente", f"de {de}: {cuerpo}") if cuerpo.strip() else None
+        if d.get("isMeta"):
+            caveat = caveat or "<local-command-caveat>" in crudo
+            continue
+        if not crudo.strip() or origen.get("kind") == "task-notification" or "<task-notification>" in crudo:
+            continue
+        local, caveat = caveat, False
+        m_cmd = COMANDO.search(crudo)
+        if m_cmd:
+            if local or "<local-command-caveat>" in crudo:
+                continue
+            m_args = ARGS_COMANDO.search(crudo)
+            args = PASTED.sub("", m_args.group(1)).strip() if m_args else ""
+            if args.startswith("Retomamos:"):
+                return None
+            if m_cmd.group(1).lstrip("/").split(":")[0] == "bandeja":
+                return _forma_bandeja(args or m_cmd.group(1), lineas[n + 1:])
+            if args:
+                return ("comando", args)
+            # Sin texto: un comando de mantenimiento del plugin (`/triage-3t`) es la orden. Otro
+            # (`/goalspec:interview` solo) espera la orden en el mensaje siguiente; si no llega,
+            # queda el comando.
+            if m_cmd.group(1).endswith("-3t"):
+                return ("mantenimiento", m_cmd.group(1))
+            respaldo = respaldo or ("mantenimiento", m_cmd.group(1))
+            continue
+        texto = PASTED.sub("", RUIDO.sub("", crudo)).strip()
+        if not texto:
+            continue
+        # Un snippet con una linea `Proyecto: …` delante sigue siendo un `Retomamos:` (manda el
+        # sello; que hoy no lo selle es otro hueco, no de esta funcion).
+        if texto.startswith("Retomamos:") or PROYECTO_RETOMAMOS.match(texto):
+            return None
+        if ID_BANDEJA.search(texto) and ("bandeja" in texto.lower() or URL_BANDEJA.search(texto)):
+            return _forma_bandeja(texto, lineas[n + 1:])
+        return ("libre", texto)
+    return respaldo
+
+
+def valor_objetivo(texto):
+    """`texto` como valor de `hilo_objetivo`: una linea, espacios colapsados, recortado a
+    LARGO_OBJETIVO y entre comillas dobles (JSON, que YAML lee igual). Una linea `---` del mensaje
+    no puede cortar el frontmatter, y `: ` o `#` no lo rompen para un lector YAML."""
+    import json
+    linea = " ".join(texto.split())
+    if len(linea) > LARGO_OBJETIVO:
+        linea = linea[:LARGO_OBJETIVO - 1].rstrip() + "…"
+    return json.dumps(linea, ensure_ascii=False)
+
+
 def transcripcion_de(session_id, dirs_proyecto=(), projects_root=None):
     """La ruta del `.jsonl` de `session_id`, o None. Mira primero el directorio de cada proyecto
     (codificado como Claude Code: todo lo que no es alfanumerico pasa a `-`) y luego
