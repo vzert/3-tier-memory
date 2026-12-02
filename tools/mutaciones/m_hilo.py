@@ -98,7 +98,8 @@ M = {
     "objetivo-sin-proyecto": [("or PROYECTO_RETOMAMOS.match(texto):", "or False:")],
     "objetivo-bandeja-sin-tema": [("    tema = _tema_bandeja(resto, m.group(1))", "    tema = None")],
     "objetivo-bandeja-sin-enlace": [('("bandeja" in texto.lower() or URL_BANDEJA.search(texto))', '("bandeja" in texto.lower())')],
-    "objetivo-varias-lineas": [('    linea = " ".join(texto.split())', "    linea = texto")],
+    "objetivo-varias-lineas": [('    linea = " ".join(texto.encode("utf-8", "replace").decode("utf-8").split())', "    linea = texto")],
+    "objetivo-surrogate": [('    linea = " ".join(texto.encode("utf-8", "replace").decode("utf-8").split())', '    linea = " ".join(texto.split())')],
     "objetivo-sin-recorte": [("    if len(linea) > LARGO_OBJETIVO:", "    if False:")],
 }
 

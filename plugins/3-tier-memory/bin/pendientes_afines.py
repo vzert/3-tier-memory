@@ -640,7 +640,9 @@ def primera_orden(ruta):
             m = PEER.search(crudo)
             cuerpo = m.group(1) if m else (origen.get("body") or "")
             de = origen.get("name") or origen.get("from") or "otra sesion"
-            return ("agente", f"de {de}: {cuerpo}") if cuerpo.strip() else None
+            if cuerpo.strip():
+                return ("agente", f"de {de}: {cuerpo}")
+            continue
         if d.get("isMeta"):
             caveat = caveat or "<local-command-caveat>" in crudo
             continue
@@ -684,7 +686,8 @@ def valor_objetivo(texto):
     LARGO_OBJETIVO y entre comillas dobles (JSON, que YAML lee igual). Una linea `---` del mensaje
     no puede cortar el frontmatter, y `: ` o `#` no lo rompen para un lector YAML."""
     import json
-    linea = " ".join(texto.split())
+    # Un surrogate suelto (`\ud800`) tumbaba la escritura de la ficha y, con ella, `hilo_trabajados`.
+    linea = " ".join(texto.encode("utf-8", "replace").decode("utf-8").split())
     if len(linea) > LARGO_OBJETIVO:
         linea = linea[:LARGO_OBJETIVO - 1].rstrip() + "…"
     return json.dumps(linea, ensure_ascii=False)

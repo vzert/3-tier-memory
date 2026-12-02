@@ -49,7 +49,7 @@ import json, sys
 ruta, msgs = sys.argv[1], json.loads(sys.argv[2])
 ts = "2026-10-14T15:00:00Z"
 with open(ruta, "w", encoding="utf-8") as fh:
-    w = lambda d: fh.write(json.dumps(d, ensure_ascii=False) + "\n")
+    w = lambda d: fh.write(json.dumps(d) + "\n")
     w({"type": "permission-mode", "permissionMode": "auto"})
     for m in msgs:
         if "t" in m:
@@ -180,6 +180,12 @@ PY
 ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "x" * 500}]))')"
 stamp >/dev/null
 chk "recortado a 200 caracteres con …" "200|…" "$(obj | python3 -c 'import sys; v=sys.stdin.read().rstrip("\n"); print(f"{len(v)}|{v[-1]}")')"
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "orden \ud800 rara"}]))')"
+OUT=$(python3 "$BIN/stamp-hilo.py" "$FICHA" --transcript "$T/t.jsonl" 2>&1 | tail -1)
+chk "un surrogate suelto no tumba el sello" "sellado=0 motivo=la-sesion-no-arranco-con-Retomamos|1|0" "$OUT|$(nobj)|$(ls "$M/sessions" | grep -c stamp-tmp)"
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"peer": ["sesion-demo", "   "]}, {"t": "la orden de verdad"}]))')"
+stamp >/dev/null
+chk "un mensaje de otra sesion vacio no corta la busqueda" "la orden de verdad" "$(obj)"
 
 echo
 echo "pass=$pass fail=$fail"

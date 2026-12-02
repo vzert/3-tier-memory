@@ -28,9 +28,11 @@ transcripcion, que desaparece a los ~30 dias. F5 usara este campo como tarea pri
 - `valor_objetivo()`: una linea con los espacios colapsados, recortada a 200 caracteres, entre
   comillas dobles (JSON, que YAML lee igual). Un primer mensaje con una linea `---`, `: ` o `#` no
   corta ni rompe el frontmatter.
-- `test-hilo-objetivo.sh` (24 asertos): rojo contra 2.73.0 (17 fallos; los 7 que pasan son lo que no
-  cambia: la salida, el sello de `Retomamos:` y no pisar) y verde despues. 11 mutaciones nuevas en
+- `test-hilo-objetivo.sh` (26 asertos): rojo contra 2.73.0 (19 fallos; los 7 que pasan son lo que no
+  cambia: la salida, el sello de `Retomamos:` y no pisar) y verde despues. 12 mutaciones nuevas en
   `m_hilo.py`, todas caen.
+- Un surrogate suelto en el mensaje no tumba la escritura de la ficha (se reemplaza), y un mensaje
+  de otra sesion sin cuerpo no corta la busqueda (notas del revisor).
 
 ### Medido (copias de las fichas de un proyecto real desde el 12-nov, con sus transcripciones)
 - 133 fichas: 65 con paso recibido con id, 68 sin el. De las 68, 63 reciben `hilo_objetivo`

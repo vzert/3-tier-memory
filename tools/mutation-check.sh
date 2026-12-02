@@ -309,6 +309,7 @@ caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "con 
 caso "objetivo: tema de bandeja" pendientes_afines.py m_hilo.py $TO "bandeja con tema e id" objetivo-bandeja-sin-tema
 caso "objetivo: enlace de bandeja" pendientes_afines.py m_hilo.py $TO "el enlace /m/<id>" objetivo-bandeja-sin-enlace
 caso "objetivo: una linea" pendientes_afines.py m_hilo.py $TO "valor en una linea" objetivo-varias-lineas
+caso "objetivo: surrogate suelto" pendientes_afines.py m_hilo.py $TO "un surrogate suelto no tumba el sello" objetivo-surrogate
 caso "objetivo: recorte" pendientes_afines.py m_hilo.py $TO "recortado a 200" objetivo-sin-recorte
 caso "hilo: --transcript con guardia" journal-emit.py m_hilo.py $T "--transcript a mano pasa por la misma guardia de fecha" liga-sin-guardia
 caso "sid: lee CLAUDE_CODE_SESSION_ID" journal-emit.py m_hilo.py $T "solo CLAUDE_CODE_SESSION_ID: el evento lleva ese id" sid-sin-claude-code
