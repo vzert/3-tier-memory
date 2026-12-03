@@ -34,7 +34,9 @@ import os
 import re
 import sys
 
-for _flujo in (sys.stdout, sys.stderr):
+# stdin tambien: el hook nos llama con `python3 -I`, que ignora PYTHONUTF8/PYTHONIOENCODING, y en
+# Windows stdin se leia en cp1252: `Próximo paso:` con la tilde tal cual no casaba (2.73.1).
+for _flujo in (sys.stdin, sys.stdout, sys.stderr):
     if hasattr(_flujo, "reconfigure"):
         _flujo.reconfigure(encoding="utf-8")
 

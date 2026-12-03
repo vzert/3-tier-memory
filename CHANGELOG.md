@@ -23,21 +23,29 @@ metia el plan en el hilo de la sesion siguiente.
 - `tools/mutaciones/m_plan_destino.py`: 4 mutaciones, las 4 caen.
 
 ## [2.73.1] - 2026-12-03
-Solo pruebas. `platforms` seguia en rojo en Windows desde el 2026-10-29 por dos suites
-(`test-learning-patch`: 6 fallos, `test-snippet-vigente`: 1), la ultima vez en la corrida de 2.73.0.
-El producto no cambia (`p-7e33fb0d71`).
+`platforms` seguia en rojo en Windows desde el 2026-10-29 por dos suites (`test-learning-patch`: 6
+fallos, `test-snippet-vigente`: 1). Una era solo de la prueba; la otra escondia un fallo real del hook
+en Windows (`p-7e33fb0d71`).
 
 ### Fixed
-- Las dos suites: un `python3` del propio test (`difiere` en `test-learning-patch.sh`, `tilde` en
-  `test-snippet-vigente.sh`) escribia texto no ASCII a una tuberia sin fijar la codificacion. En
-  Windows esa salida va en cp1252: la raya `—` llegaba como `�` y la `ó` de `Próximo paso` como
-  un byte suelto que el filtro rapido de `snippet-vigente.sh` no ve. Los hooks ya fijan UTF-8; las
-  pruebas no. Ahora los dos helpers corren con `PYTHONUTF8=1 PYTHONIOENCODING=utf-8`.
-  Reproducido en Linux con `PYTHONIOENCODING=cp1252`: antes 6 y 1 fallos, los mismos asertos que
-  en Windows; ahora 114/114 y 33/33. La mutacion `vigente sh sin tilde` sigue cayendo.
+- `snippet-vigente.py` lee stdin en UTF-8. El hook lo llama con `python3 -I`, que ignora
+  `PYTHONUTF8`/`PYTHONIOENCODING`, y en Windows stdin se leia en cp1252: un snippet con
+  `Próximo paso:` con la tilde tal cual (sin escapar en el JSON) no se revisaba. Diagnostico en el
+  runner de Windows: el filtro rapido del `.sh` si casaba (`CASE-OK`) y la entrada llegaba en UTF-8;
+  el que fallaba era python. Antes reconfiguraba solo stdout y stderr.
+- `test-learning-patch.sh` (`difiere`) y `test-snippet-vigente.sh` (`tilde`): su `python3` escribia
+  texto no ASCII a una tuberia sin fijar la codificacion. En Windows sale en cp1252 y la raya `—`
+  llegaba como `�`. Ahora corren con `PYTHONUTF8=1 PYTHONIOENCODING=utf-8`.
+
+### Tests
+- `test-snippet-vigente.sh` 13b: aserto nuevo que lee el JSON con `LC_ALL=C python3 -I -X utf8=0`
+  (stdin en ascii en cualquier sistema); falla sin el arreglo. Mutacion `vigente stdin sin utf8`.
+- Corrida `platforms` 47137242043 (solo el arreglo de las pruebas): `test-learning-patch` 114/114 en
+  Windows; `test-snippet-vigente` seguia en rojo, de ahi el arreglo del hook.
 
 ### Limites
-- Confirmado en Windows solo cuando salga el workflow `platforms` de esta version.
+- Forzar `PYTHONIOENCODING=cp1252` en Linux no es Windows: ademas tumba 3 suites que en Windows
+  pasan (`test-learning-disparadores`, `test-self-repo-command-sync`, `test-session-start-json`).
 
 ## [2.73.0] - 2026-11-30
 El guard de cierre (`checkpoint-close-guard.sh`) mira cada checkpoint una sola vez y avisa una sola
