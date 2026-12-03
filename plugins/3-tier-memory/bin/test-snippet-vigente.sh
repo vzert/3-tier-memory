@@ -138,9 +138,10 @@ chk "por el hook de verdad (snippet-vigente.sh)" "1" "$(printf '%s' "$O" | grep 
 echo "== 13b. la marca _retomar y la tilde (p-c711eabb05) =="
 chk "marca a una ficha mas vieja que la pegada: nada" "" "$(hook "$(snippet "seguir ($MARCA_VIEJA)")")"
 # La tilde se escribe dentro de python, no por argv: en Git Bash el argv no ASCII puede llegar
-# convertido (25423b1).
+# convertido (25423b1). Y la escribe en UTF-8: en Windows el stdout de python a una tuberia sale
+# en cp1252, la ó llega como un byte suelto y el filtro rapido del hook no la ve (p-7e33fb0d71).
 tilde() {  # tilde ensure_ascii -> JSON del hook con `Próximo paso:`
-  python3 -c 'import json,sys; print(json.dumps({"prompt": "Próximo paso: terminar (" + sys.argv[1] + ")", "cwd": sys.argv[2]}, ensure_ascii=(sys.argv[3] == "1")))' "$CERRADO" "$P" "$1"
+  PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python3 -c 'import json,sys; print(json.dumps({"prompt": "Próximo paso: terminar (" + sys.argv[1] + ")", "cwd": sys.argv[2]}, ensure_ascii=(sys.argv[3] == "1")))' "$CERRADO" "$P" "$1"
 }
 O=$(tilde 0 | CLAUDE_PROJECT_DIR="$P" bash "$BIN/snippet-vigente.sh")
 chk "Próximo paso con tilde tal cual pasa el filtro rapido" "1" "$(printf '%s' "$O" | grep -c "$CERRADO ya esta cerrado")"

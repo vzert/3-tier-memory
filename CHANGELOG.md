@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.73.1] - 2026-12-03
+Solo pruebas. `platforms` seguia en rojo en Windows desde el 2026-10-29 por dos suites
+(`test-learning-patch`: 6 fallos, `test-snippet-vigente`: 1), la ultima vez en la corrida de 2.73.0.
+El producto no cambia (`p-7e33fb0d71`).
+
+### Fixed
+- Las dos suites: un `python3` del propio test (`difiere` en `test-learning-patch.sh`, `tilde` en
+  `test-snippet-vigente.sh`) escribia texto no ASCII a una tuberia sin fijar la codificacion. En
+  Windows esa salida va en cp1252: la raya `—` llegaba como `�` y la `ó` de `Próximo paso` como
+  un byte suelto que el filtro rapido de `snippet-vigente.sh` no ve. Los hooks ya fijan UTF-8; las
+  pruebas no. Ahora los dos helpers corren con `PYTHONUTF8=1 PYTHONIOENCODING=utf-8`.
+  Reproducido en Linux con `PYTHONIOENCODING=cp1252`: antes 6 y 1 fallos, los mismos asertos que
+  en Windows; ahora 114/114 y 33/33. La mutacion `vigente sh sin tilde` sigue cayendo.
+
+### Limites
+- Confirmado en Windows solo cuando salga el workflow `platforms` de esta version.
+
 ## [2.73.0] - 2026-11-30
 El guard de cierre (`checkpoint-close-guard.sh`) mira cada checkpoint una sola vez y avisa una sola
 vez del trabajo hecho despues. Segunda fase (F2) del plan de hilos, hueco H6, y los dos pendientes
