@@ -147,6 +147,11 @@ O=$(tilde 0 | CLAUDE_PROJECT_DIR="$P" bash "$BIN/snippet-vigente.sh")
 chk "Próximo paso con tilde tal cual pasa el filtro rapido" "1" "$(printf '%s' "$O" | grep -c "$CERRADO ya esta cerrado")"
 O=$(tilde 1 | CLAUDE_PROJECT_DIR="$P" bash "$BIN/snippet-vigente.sh")
 chk "tilde escapada como \\u00f3 tambien" "1" "$(printf '%s' "$O" | grep -c "$CERRADO ya esta cerrado")"
+# El hook llama `python3 -I`, que ignora PYTHONUTF8/PYTHONIOENCODING: en Windows stdin se leia en
+# cp1252 y la ó tal cual no casaba (platforms 2026-12-03, p-7e33fb0d71). `-X utf8=0` con LC_ALL=C
+# deja stdin en ascii en cualquier sistema; el script tiene que leerlo como UTF-8 igual.
+O=$(tilde 0 | LC_ALL=C python3 -I -X utf8=0 "$BIN/snippet-vigente.py" --memory-dir "$P/memory" 2>&1)
+chk "stdin no UTF-8 (python -I): la tilde tal cual se lee" "1" "$(printf '%s' "$O" | grep -c "$CERRADO ya esta cerrado")"
 
 echo "== 14. hooks.json lo registra en UserPromptSubmit =="
 if [ ! -f "$BIN/../hooks/hooks.json" ]; then
