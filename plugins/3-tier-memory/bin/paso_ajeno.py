@@ -290,8 +290,9 @@ ID_PEND = re.compile(r"\bp-[0-9a-f]{10}(?![0-9a-f])")
 
 def planes_editados(transcript):
     """Los planes (`plan-…`, el nombre del archivo sin `.md`) cuyo archivo `memory/plans/<plan>.md`
-    esta sesion edito con Edit/Write/MultiEdit o con un Bash que lo escribe (la misma heuristica de
-    `hilos_sin_reconciliar`), en cualquier turno. Es "el plan que la sesion ejecuto" del hilo
+    esta sesion edito con Edit/Write/MultiEdit o con un Bash que lo escribe (la heuristica de
+    `hilos_sin_reconciliar`, y desde 2.73.2 con `>`/`>>`/`tee` solo si el plan es el destino: ver
+    `_bash_escribe_plan`), en cualquier turno. Es "el plan que la sesion ejecuto" del hilo
     (2.70.0, decision de Victor del 2026-11-11): trabajar una pieza ligada a un plan, o citar el
     plan en `## Plans`, no lo vuelve del hilo; editarlo si. `plan.upsert` no cuenta: el cierre lo
     emite para la fila del indice aunque el plan no cambie. None sin transcript legible."""
@@ -313,8 +314,30 @@ def planes_editados(transcript):
             elif b.get("name") == "Bash":
                 cmd = str(inp.get("command", ""))
                 if ESCRIBE.search(cmd):
-                    out |= set(BASH_PLAN.findall(cmd))
+                    out |= {pl for pl in BASH_PLAN.findall(cmd) if _bash_escribe_plan(cmd, pl)}
     return out
+
+
+# Formas de escritura cuyo destino no se lee del comando: la ruta puede ir en una variable
+# (`p="memory/plans/x.md"; open(p, "w")`) o lejos del verbo. Con ellas el plan nombrado cuenta.
+ESCRIBE_SIN_DESTINO = re.compile(r"sed\s+-i|\bopen\(|\.write")
+
+
+def _bash_escribe_plan(cmd, plan):
+    """True si el Bash `cmd` escribe `memory/plans/<plan>.md` (2.73.2, p-c5754b857b). Con `>`, `>>`,
+    `tee`, o como ultimo argumento de `cp`/`mv`/`scp`/`rsync`, el destino se lee: el plan cuenta solo
+    si es ese destino, y `cat plan > /tmp/x` o `grep … plan | tee /tmp/y` (leer el plan) ya no lo
+    meten en el hilo. Con `sed -i`, `open(` o `.write` sigue contando si el comando lo nombra (de
+    mas, nunca de menos)."""
+    if ESCRIBE_SIN_DESTINO.search(cmd):
+        return True
+    ruta = r"""['"]?[^\s'"|;&<>]*memory/plans/""" + re.escape(plan) + r"\.md"
+    return bool(re.search(r"(?<![\d&>])>>?\s*" + ruta, cmd)
+                or re.search(r"\btee\b[^|;&\n]*?\s" + ruta, cmd)
+                # copia AL plan: el destino es el ultimo argumento (replay: un `scp` al plan del VPS
+                # en un comando que escribia otra cosa con `>`).
+                or re.search(r"\b(?:cp|mv|scp|rsync|install)\b[^|;&\n]*?\s" + ruta
+                             + r"""['"]?\s*(?:$|[|;&\n])""", cmd))
 
 
 def hilos_sin_reconciliar(transcript, pendientes, ficha_propia=None):
