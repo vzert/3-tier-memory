@@ -10,6 +10,7 @@ M = {
                                 "out |= set(BASH_PLAN.findall(cmd))")],
     "plan-sin-tee": [(r'or re.search(r"\btee\b', r'or re.search(r"\bNADA\b')],
     "plan-sin-copia": [(r'r"\b(?:cp|mv|scp|rsync|install)\b', r'r"\b(?:NADA)\b')],
+    "plan-sin-variable": [("    if variables:", "    if False:")],
     "plan-sin-destino-no-cuenta": [("    if ESCRIBE_SIN_DESTINO.search(cmd):", "    if False:")],
 }
 

@@ -332,6 +332,12 @@ def _bash_escribe_plan(cmd, plan):
     if ESCRIBE_SIN_DESTINO.search(cmd):
         return True
     ruta = r"""['"]?[^\s'"|;&<>]*memory/plans/""" + re.escape(plan) + r"\.md"
+    # La ruta guardada en una variable de shell (`P=memory/plans/x.md; echo >> "$P"`): el destino
+    # tambien vale como `$P` o `${P}`.
+    variables = re.findall(r"\b([A-Za-z_]\w*)=" + ruta, cmd)
+    if variables:
+        ruta = "(?:" + ruta + "|" + "|".join(
+            r"""['"]?\$\{?""" + v + r"\b\}?" for v in variables) + ")"
     return bool(re.search(r"(?<![\d&>])>>?\s*" + ruta, cmd)
                 or re.search(r"\btee\b[^|;&\n]*?\s" + ruta, cmd)
                 # copia AL plan: el destino es el ultimo argumento (replay: un `scp` al plan del VPS

@@ -192,6 +192,8 @@ chk ">> plan: cuenta" "plan-consolidacion" "$(planes "echo fila >> /p/$PL")"
 chk "lee el plan y luego escribe en el: cuenta" "plan-consolidacion" "$(planes "cat $PL > /tmp/y; echo z >> $PL")"
 chk "tee -a plan: cuenta" "plan-consolidacion" "$(planes "printf 'a\\n' | tee -a \"/p/$PL\"")"
 chk "scp al plan (con > en otra parte): cuenta" "plan-consolidacion" "$(planes "echo x > /tmp/m; scp -q /tmp/p h:ws/$PL && ssh h ls")"
+chk "ruta en variable de shell y >> \"\$P\": cuenta" "plan-consolidacion" "$(planes "P=$PL; echo fila >> \"\$P\"")"
+chk "ruta en variable de shell que solo se lee: nada" "" "$(planes "P=$PL; cat \"\$P\" > /tmp/x")"
 chk "sed -i sobre el plan: cuenta" "plan-consolidacion" "$(planes "sed -i s/a/b/ $PL")"
 chk "python con la ruta en una variable: cuenta" "plan-consolidacion" "$(planes "python3 - <<'EOF'
 p = '$PL'

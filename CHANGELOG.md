@@ -8,7 +8,8 @@ metia el plan en el hilo de la sesion siguiente.
 
 ### Fixed
 - `paso_ajeno._bash_escribe_plan`: con `>`, `>>`, `tee`, o como ultimo argumento de `cp`/`mv`/`scp`/
-  `rsync`, el plan cuenta solo si es el destino. Con `sed -i`, `open(` o `.write` el destino no se
+  `rsync`, el plan cuenta solo si es el destino, escrito tal cual o como `$P`/`${P}` cuando el
+  comando guarda la ruta en una variable de shell (`P=memory/plans/x.md; echo >> "$P"`). Con `sed -i`, `open(` o `.write` el destino no se
   lee del comando (la ruta puede ir en una variable), y nombrar el plan sigue bastando: de mas,
   nunca de menos. `hilos_sin_reconciliar` no cambia (su aviso de mas con `cat plan > otro` ya
   estaba declarado).
@@ -18,9 +19,11 @@ metia el plan en el hilo de la sesion siguiente.
   `scp` al plan del VPS); de ahi la forma de copia.
 
 ### Tests
-- `test-hilo-propio.sh` seccion 3b (10 asertos, por `stamp-hilo.py` -> `hilo_planes`): 4 lecturas
-  que no cuentan, 6 escrituras que si. Con el codigo anterior caen las 4 lecturas.
-- `tools/mutaciones/m_plan_destino.py`: 4 mutaciones, las 4 caen.
+- `test-hilo-propio.sh` seccion 3b (12 asertos, por `stamp-hilo.py` -> `hilo_planes`): 5 lecturas
+  que no cuentan, 7 escrituras que si. Con el codigo anterior caen las lecturas.
+- `tools/mutaciones/m_plan_destino.py`: 5 mutaciones, las 5 caen.
+- Repetido el replay con 485 transcripciones (sesiones que siguieron abiertas): los casos nuevos que
+  dejan de contar tambien son `git add` o citas.
 
 ## [2.73.1] - 2026-12-03
 `platforms` seguia en rojo en Windows desde el 2026-10-29 por dos suites (`test-learning-patch`: 6

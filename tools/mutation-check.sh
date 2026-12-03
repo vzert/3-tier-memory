@@ -524,6 +524,7 @@ caso "emit calla con revisar"     journal-emit.py m_espera_uso.py test-espera-us
 caso "plan: cualquier mencion"     paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "cat plan > /tmp/x: nada" plan-cualquier-mencion
 caso "plan: sin tee"               paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "tee -a plan: cuenta" plan-sin-tee
 caso "plan: sin copia"             paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "scp al plan" plan-sin-copia
+caso "plan: sin variable"          paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "ruta en variable de shell y >>" plan-sin-variable
 caso "plan: sin destino no cuenta" paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "python con la ruta en una variable: cuenta" plan-sin-destino-no-cuenta
 
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
