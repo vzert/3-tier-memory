@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.73.1] - 2026-12-03
+## [2.74.1] - 2026-12-03
 `platforms` seguia en rojo en Windows desde el 2026-10-29 por dos suites (`test-learning-patch`: 6
 fallos, `test-snippet-vigente`: 1). Una era solo de la prueba; la otra escondia un fallo real del hook
 en Windows (`p-7e33fb0d71`).
@@ -24,6 +24,54 @@ en Windows (`p-7e33fb0d71`).
 ### Limites
 - Forzar `PYTHONIOENCODING=cp1252` en Linux no es Windows: ademas tumba 3 suites que en Windows
   pasan (`test-learning-disparadores`, `test-self-repo-command-sync`, `test-session-start-json`).
+
+## [2.74.0] - 2026-12-02
+La ficha guarda la primera orden de una sesion que no arranco con `Retomamos:`, en el campo
+`hilo_objetivo` del frontmatter. Cuarta fase (F4) del plan de hilos, hueco H3 etapa 1
+(`p-50866d76cb`), segun la tabla de primera orden aprobada el 2026-12-02 (diseno de F3, §5).
+
+Por que: la auditoria de hilos de un proyecto real midio que la mitad de las sesiones no reciben un
+paso con id. De esas, la ficha no decia cual era la tarea de la sesion: solo lo sabia la
+transcripcion, que desaparece a los ~30 dias. F5 usara este campo como tarea principal del cierre.
+
+### Added
+- `stamp-hilo.py` escribe `hilo_objetivo: "<texto>"` cuando la sesion no arranco con `Retomamos:`.
+  Una sola vez: si la ficha ya lo trae no se pisa, y un re-checkpoint no lo duplica. La linea de
+  stdout no cambia; stderr dice `objetivo=<forma>`.
+- `pendientes_afines.primera_orden()` lee la primera orden de la transcripcion:
+  - orden libre: el primer mensaje del humano, sin avisos del harness ni envoltorio de pegado;
+  - `/comando <texto>`: el texto; `/comando Retomamos: …`: nada (manda `hilo_paso`, como hoy);
+  - `/x-3t` sin texto: el comando (sesion de mantenimiento). Otro comando sin texto
+    (`/goalspec:interview` solo) se salta y cuenta la orden siguiente; si no hay, queda el comando;
+  - un comando local (`/clear`, `/model opus`) se salta: Claude Code lo anota tras un
+    `local-command-caveat` (en el proyecto medido, 8 de 8 locales lo traen y 0 de 154 del plugin);
+  - bandeja: un mensaje con el id de un mensaje de bandeja y la palabra o el enlace `/m/<id>`, o
+    `/bandeja`: «bandeja: <tema> (<id>)» si la sesion leyo el archivo del mensaje, si no «bandeja: <id>»;
+  - mensaje de otra sesion (`origin.kind == "peer"`, que llega con `isMeta` y el lector del sello
+    salta): «de <remitente>: <pedido>». Un hand-back de subagente o un `task-notification` no cuenta;
+  - un `Retomamos:` con una linea `Proyecto: …` delante: nada (es un snippet; ver Limites).
+- `valor_objetivo()`: una linea con los espacios colapsados, recortada a 200 caracteres, entre
+  comillas dobles (JSON, que YAML lee igual). Un primer mensaje con una linea `---`, `: ` o `#` no
+  corta ni rompe el frontmatter.
+- `test-hilo-objetivo.sh` (26 asertos): rojo contra 2.73.0 (19 fallos; los 7 que pasan son lo que no
+  cambia: la salida, el sello de `Retomamos:` y no pisar) y verde despues. 12 mutaciones nuevas en
+  `m_hilo.py`, todas caen.
+- Un surrogate suelto en el mensaje no tumba la escritura de la ficha (se reemplaza), y un mensaje
+  de otra sesion sin cuerpo no corta la busqueda (notas del revisor).
+
+### Medido (copias de las fichas de un proyecto real desde el 12-nov, con sus transcripciones)
+- 133 fichas: 65 con paso recibido con id, 68 sin el. De las 68, 63 reciben `hilo_objetivo`
+  (28 orden libre, 13 comando con texto, 14 bandeja —10 con tema—, 8 mensaje de otra sesion).
+- Las 5 que no lo reciben abrieron con `Retomamos:`: 2 con una linea `Proyecto:` delante (el sello
+  tampoco las reconoce), 2 cuya ficha escribio Bash y no Write (el sello las rechaza, exit 3) y 1 con
+  un paso que solo cita un plan.
+
+### Limites
+- Un snippet con una linea `Proyecto: …` delante no se sella (`snippet_de_transcripcion` exige
+  que el mensaje empiece por `Retomamos:`). F4 no lo cambia: es el sello, no la primera orden.
+- Un prompt de recordatorio de calendario que empieza por `p-…: texto` (sin `Retomamos:`) queda
+  como orden libre con el id dentro. F5 le pone `Tarea principal:` y el sello la leera de ahi.
+- El tema de bandeja es de mejor esfuerzo: sale del `tool_result` que leyo el archivo del mensaje.
 
 ## [2.73.0] - 2026-11-30
 El guard de cierre (`checkpoint-close-guard.sh`) mira cada checkpoint una sola vez y avisa una sola
