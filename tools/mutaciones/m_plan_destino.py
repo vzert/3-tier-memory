@@ -1,5 +1,5 @@
 import io, sys
-# hilo_planes: un Bash que solo LEE el plan no lo mete (2.73.2, p-c5754b857b). Cada mutacion apaga una
+# hilo_planes: un Bash que solo LEE el plan no lo mete (2.74.2, p-c5754b857b). Cada mutacion apaga una
 # pieza de paso_ajeno._bash_escribe_plan y su aserto de test-hilo-propio.sh (seccion 3b) tiene que caer.
 #
 # Uso: m_plan_destino.py <fichero> <mutacion>

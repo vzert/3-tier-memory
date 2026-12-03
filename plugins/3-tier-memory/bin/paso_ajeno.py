@@ -291,7 +291,7 @@ ID_PEND = re.compile(r"\bp-[0-9a-f]{10}(?![0-9a-f])")
 def planes_editados(transcript):
     """Los planes (`plan-…`, el nombre del archivo sin `.md`) cuyo archivo `memory/plans/<plan>.md`
     esta sesion edito con Edit/Write/MultiEdit o con un Bash que lo escribe (la heuristica de
-    `hilos_sin_reconciliar`, y desde 2.73.2 con `>`/`>>`/`tee` solo si el plan es el destino: ver
+    `hilos_sin_reconciliar`, y desde 2.74.2 con `>`/`>>`/`tee` solo si el plan es el destino: ver
     `_bash_escribe_plan`), en cualquier turno. Es "el plan que la sesion ejecuto" del hilo
     (2.70.0, decision de Victor del 2026-11-11): trabajar una pieza ligada a un plan, o citar el
     plan en `## Plans`, no lo vuelve del hilo; editarlo si. `plan.upsert` no cuenta: el cierre lo
@@ -324,7 +324,7 @@ ESCRIBE_SIN_DESTINO = re.compile(r"sed\s+-i|\bopen\(|\.write")
 
 
 def _bash_escribe_plan(cmd, plan):
-    """True si el Bash `cmd` escribe `memory/plans/<plan>.md` (2.73.2, p-c5754b857b). Con `>`, `>>`,
+    """True si el Bash `cmd` escribe `memory/plans/<plan>.md` (2.74.2, p-c5754b857b). Con `>`, `>>`,
     `tee`, o como ultimo argumento de `cp`/`mv`/`scp`/`rsync`, el destino se lee: el plan cuenta solo
     si es ese destino, y `cat plan > /tmp/x` o `grep … plan | tee /tmp/y` (leer el plan) ya no lo
     meten en el hilo. Con `sed -i`, `open(` o `.write` sigue contando si el comando lo nombra (de

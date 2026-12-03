@@ -1,0 +1,192 @@
+#!/bin/bash
+# Prueba de F4 del plan de hilos (H3 etapa 1, p-50866d76cb): `stamp-hilo.py` escribe en la ficha
+# `hilo_objetivo`, la primera orden de una sesion que NO arranco con `Retomamos:`, segun la tabla
+# de primera orden aprobada por Victor el 2026-12-02 (research diseno-cierre-hilos-f3, §5):
+#
+#   orden libre                    -> el primer mensaje del humano, en una linea y recortado
+#   /comando <texto>               -> el texto del argumento, no el comando
+#   /comando Retomamos: …          -> nada: manda `hilo_paso` (el sello de siempre)
+#   mensaje de bandeja con su id   -> «bandeja: <tema> (<id>)», o «bandeja: <id>» sin tema
+#   comando de mantenimiento solo  -> el comando (`/triage-3t`)
+#   comando local (`/clear`)       -> se salta; cuenta el siguiente mensaje
+#   mensaje de otra sesion         -> «de <remitente>: <pedido>»
+#
+# No pisa un valor ya puesto, y un re-checkpoint no lo duplica. El valor va entre comillas dobles
+# en UNA linea: un primer mensaje con una linea `---` no puede cortar el frontmatter.
+# Fixtures sinteticos: sin ids de sesion, pendientes, dominios ni nombres reales (p-1125570a31).
+#
+# Uso: test-hilo-objetivo.sh   (exit 0 = todo verde)
+set -u
+BIN="$(cd "$(dirname "$0")" && pwd)"
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+pass=0; fail=0
+chk() { if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok  $1"; else fail=$((fail+1)); echo "  FALLA $1: esperaba '$2', salio '$3'"; fi; }
+unset CLAUDE_CODE_SESSION_ID CLAUDE_PROJECT_DIR
+
+M="$T/memory"
+FICHA="$M/sessions/2026-10-14-hoy.md"
+
+# ficha [FRONTMATTER-EXTRA]: la ficha de la sesion, con un `## Como retomar` cualquiera.
+ficha() {
+  rm -rf "$M"; mkdir -p "$M/sessions"
+  printf -- '---\ntype: index\n---\n# Pendientes\n\n## Alta prioridad\n\n## Media prioridad\n\n## Baja prioridad\n' > "$M/_pendientes.md"
+  python3 - "$FICHA" "${1:-}" <<'PY'
+import sys
+p, fm = sys.argv[1], sys.argv[2].replace("\\n", "\n")
+open(p, "w", encoding="utf-8").write(
+    "---\ntype: session\ndate: 2026-10-14\n" + (fm + "\n" if fm else "") + "---\n# Demo\n\n"
+    "## Contexto\nalgo\n\n## Como retomar\n\n```\nRetomamos: demo.\n\nProximo paso: algo (p-a000000001).\n```\n\n"
+    "## Related\n- [[_pendientes]]\n")
+PY
+}
+
+# trans JSON: la transcripcion. JSON es una lista de mensajes de usuario; cada uno es
+# {"t": texto} (mensaje humano), {"meta": texto} (isMeta), {"peer": [remitente, cuerpo]} o
+# {"res": texto} (un tool_result). Despues de todos, el agente ESCRIBE la ficha con Write.
+trans() {
+  python3 - "$T/t.jsonl" "$1" <<'PY'
+import json, sys
+ruta, msgs = sys.argv[1], json.loads(sys.argv[2])
+ts = "2026-10-14T15:00:00Z"
+with open(ruta, "w", encoding="utf-8") as fh:
+    w = lambda d: fh.write(json.dumps(d) + "\n")
+    w({"type": "permission-mode", "permissionMode": "auto"})
+    for m in msgs:
+        if "t" in m:
+            w({"type": "user", "message": {"role": "user", "content": m["t"]}, "timestamp": ts})
+        elif "meta" in m:
+            w({"type": "user", "isMeta": True, "message": {"role": "user", "content": m["meta"]}, "timestamp": ts})
+        elif "peer" in m:
+            de, cuerpo = m["peer"]
+            w({"type": "user", "isMeta": True, "timestamp": ts,
+               "origin": {"kind": "peer", "from": "uds:/x.sock", "name": de, "body": cuerpo},
+               "message": {"role": "user", "content": "Another Claude session sent a message:\n"
+                           f'<cross-session-message from="uds:/x.sock" from-name="{de}" from-mode="prompting">\n'
+                           + cuerpo + "\n</cross-session-message>"}})
+        elif "handback" in m:
+            w({"type": "user", "isMeta": True, "timestamp": ts,
+               "origin": {"kind": "peer", "from": "a1", "handback": True, "body": m["handback"]},
+               "message": {"role": "user", "content": "Another Claude session sent a message:\n<agent-message from=\"a1\">\n" + m["handback"] + "\n</agent-message>"}})
+        elif "res" in m:
+            w({"type": "user", "timestamp": ts, "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "t1", "content": m["res"]}]}})
+    w({"type": "assistant", "timestamp": "2026-10-14T15:10:00Z", "message": {"content": [
+        {"type": "tool_use", "name": "Write", "input": {"file_path": "/p/memory/sessions/2026-10-14-hoy.md", "content": "x"}}]}})
+PY
+}
+stamp() { python3 "$BIN/stamp-hilo.py" "$FICHA" --transcript "$T/t.jsonl" 2>/dev/null; }
+# obj: el valor de hilo_objetivo, leido como YAML de comillas dobles (= JSON); vacio si no hay.
+obj() {
+  python3 - "$FICHA" <<'PY'
+import json, sys
+t = open(sys.argv[1], encoding="utf-8").read()
+fm = t[3:t.find("\n---", 3)]
+ls = [l for l in fm.splitlines() if l.startswith("hilo_objetivo:")]
+print("\n".join(json.loads(l.split(":", 1)[1].strip()) for l in ls))
+PY
+}
+nobj() { grep -c '^hilo_objetivo:' "$FICHA"; }
+CMD() { printf '<command-message>%s</command-message>\n<command-name>/%s</command-name>\n<command-args>%s</command-args>' "$1" "$1" "$2"; }
+
+echo "== 1. orden libre: el primer mensaje, en una linea =="
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"meta": "<system-reminder>x</system-reminder>"}, {"t": "arregla el webhook   de prueba\nque falla desde ayer"}, {"t": "y otra cosa despues"}]))')"
+OUT=$(stamp)
+chk "la salida de siempre (stdout no cambia)" "sellado=0 motivo=la-sesion-no-arranco-con-Retomamos" "$OUT"
+chk "hilo_objetivo es el primer mensaje, espacios colapsados" "arregla el webhook de prueba que falla desde ayer" "$(obj)"
+
+echo "== 2. comando con texto: el argumento, no el comando =="
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"t": sys.argv[1]}]))' "$(CMD goalspec:interview 'revisa la alerta de memoria del servidor demo')")"
+stamp >/dev/null
+chk "hilo_objetivo es el argumento del comando" "revisa la alerta de memoria del servidor demo" "$(obj)"
+
+echo "== 3. Retomamos: no escribe hilo_objetivo; sella hilo_paso como siempre =="
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "Retomamos: demo.\n\nProximo paso: seguir con la pieza (p-a000000002)."}]))')"
+chk "sella el paso" "sellado=1 motivo=sellada" "$(stamp)"
+chk "sin hilo_objetivo" "0" "$(nobj)"
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"t": sys.argv[1]}]))' "$(CMD goalspec:interview 'Retomamos: demo. Proximo paso: x (p-a000000002).')")"
+stamp >/dev/null
+chk "/comando Retomamos: tampoco" "0" "$(nobj)"
+
+echo "== 4. comando de mantenimiento sin texto: el comando =="
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"t": sys.argv[1]}]))' "$(printf '<command-message>triage-3t</command-message>\n<command-name>/triage-3t</command-name>')")"
+stamp >/dev/null
+chk "hilo_objetivo es /triage-3t" "/triage-3t" "$(obj)"
+
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"t": sys.argv[1]}, {"t": sys.argv[2]}]))' "$(printf '<command-message>goalspec:interview</command-message>\n<command-name>/goalspec:interview</command-name>')" "$(CMD goalspec:interview 'revisa el error 524 del cliente demo')")"
+stamp >/dev/null
+chk "otro comando sin texto se salta: cuenta la orden siguiente" "revisa el error 524 del cliente demo" "$(obj)"
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"t": sys.argv[1]}]))' "$(printf '<command-message>review</command-message>\n<command-name>/review</command-name>')")"
+stamp >/dev/null
+chk "y si no llega otra, queda el comando" "/review" "$(obj)"
+
+echo "== 5. comando local (/clear) se salta: cuenta el siguiente mensaje =="
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"meta": "<local-command-caveat>Caveat</local-command-caveat>"}, {"t": sys.argv[1]}, {"t": "mide el disco del servidor demo"}]))' "$(CMD clear '')")"
+stamp >/dev/null
+chk "salta /clear" "mide el disco del servidor demo" "$(obj)"
+
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"meta": "<local-command-caveat>Caveat</local-command-caveat>"}, {"t": sys.argv[1]}, {"t": "mide el disco del servidor demo"}]))' "$(CMD model 'opus')")"
+stamp >/dev/null
+chk "un comando local con texto tambien se salta" "mide el disco del servidor demo" "$(obj)"
+
+echo "== 6. mensaje de otra sesion: el pedido y su remitente =="
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"meta": "<system-reminder>nombre</system-reminder>"}, {"peer": ["sesion-demo", "Pedido: un usuario de solo lectura para la tabla demo."]}, {"t": "si, hazlo"}]))')"
+stamp >/dev/null
+chk "de <remitente>: <pedido>" "de sesion-demo: Pedido: un usuario de solo lectura para la tabla demo." "$(obj)"
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"handback": "[Subagent hand-back] informe"}, {"meta": "<task-notification>x</task-notification>"}, {"t": "<task-notification>\n<task-id>b1</task-id>\n</task-notification>"}, {"t": "revisa el log demo"}]))')"
+stamp >/dev/null
+chk "un hand-back de subagente o un task-notification no es la primera orden" "revisa el log demo" "$(obj)"
+
+echo "== 7. bandeja: por el id del mensaje, con su tema si la sesion lo leyo =="
+ID=2026-10-14-ana-0a1b2c3d
+ficha; trans "$(python3 -c 'import json,sys; i=sys.argv[1]; print(json.dumps([{"t": "revisa https://bandeja.ejemplo.invalid/m/"+i+" en bandeja"}, {"res": "-rw-r----- 1 x y 10 Oct 14 /srv/memory/comms/"+i+".md\n---\nbandeja_para: ana\nbandeja_tema: tema-demo\nbandeja_resumen: algo\n---\ncuerpo"}]))' "$ID")"
+stamp >/dev/null
+chk "bandeja con tema e id: bandeja: <tema> (<id>)" "bandeja: tema-demo ($ID)" "$(obj)"
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"t": "revisa en bandeja "+sys.argv[1]}]))' "$ID")"
+stamp >/dev/null
+chk "sin tema leido: bandeja: <id>" "bandeja: $ID" "$(obj)"
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "p-a000000003: **Esperando respuesta por bandeja: algo demo** revisar"}]))')"
+stamp >/dev/null
+chk "la palabra bandeja sin id es orden libre" "p-a000000003: **Esperando respuesta por bandeja: algo demo** revisar" "$(obj)"
+
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"t": "revisa el buzon https://h.ejemplo.invalid/m/"+sys.argv[1]}]))' "$ID")"
+stamp >/dev/null
+chk "el enlace /m/<id> sin la palabra bandeja tambien es bandeja" "bandeja: $ID" "$(obj)"
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "Proyecto: demo — /ruta/demo\nRetomamos: demo.\n\nProximo paso: algo (p-a000000002)."}]))')"
+stamp >/dev/null
+chk "un Retomamos: con la linea Proyecto: delante no lleva hilo_objetivo" "0" "$(nobj)"
+
+echo "== 8. no pisa un valor ya puesto; un re-checkpoint no lo duplica =="
+ficha 'hilo_objetivo: "el de antes"'; trans '[{"t": "otra orden"}]'
+stamp >/dev/null
+chk "no pisa" "el de antes" "$(obj)"
+ficha; trans '[{"t": "una orden"}]'
+stamp >/dev/null; stamp >/dev/null
+chk "una sola linea tras dos corridas" "1" "$(nobj)"
+chk "y es la misma" "una orden" "$(obj)"
+
+echo "== 9. el valor no rompe el frontmatter: ---, dos puntos, comillas, # y largo =="
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "mira esto:\n---\ntype: otra\n---\nclave: \"valor\" # no es comentario \\\\ fin"}]))')"
+stamp >/dev/null
+chk "valor en una linea, literal" 'mira esto: --- type: otra --- clave: "valor" # no es comentario \\ fin' "$(obj)"
+chk "el frontmatter sigue siendo el de la ficha" "session|2026-10-14|1" "$(python3 - "$FICHA" "$BIN" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("af", sys.argv[2] + "/pendientes_afines.py")
+af = importlib.util.module_from_spec(spec); spec.loader.exec_module(af)
+t = open(sys.argv[1], encoding="utf-8").read()
+fm = af.frontmatter(t)
+print(f"{fm.get('type')}|{fm.get('date')}|{t.count('## Como retomar')}")
+PY
+)"
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "x" * 500}]))')"
+stamp >/dev/null
+chk "recortado a 200 caracteres con …" "200|…" "$(obj | python3 -c 'import sys; v=sys.stdin.read().rstrip("\n"); print(f"{len(v)}|{v[-1]}")')"
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "orden \ud800 rara"}]))')"
+OUT=$(python3 "$BIN/stamp-hilo.py" "$FICHA" --transcript "$T/t.jsonl" 2>&1 | tail -1)
+chk "un surrogate suelto no tumba el sello" "sellado=0 motivo=la-sesion-no-arranco-con-Retomamos|1|0" "$OUT|$(nobj)|$(ls "$M/sessions" | grep -c stamp-tmp)"
+ficha; trans "$(python3 -c 'import json; print(json.dumps([{"peer": ["sesion-demo", "   "]}, {"t": "la orden de verdad"}]))')"
+stamp >/dev/null
+chk "un mensaje de otra sesion vacio no corta la busqueda" "la orden de verdad" "$(obj)"
+
+echo
+echo "pass=$pass fail=$fail"
+[ "$fail" -eq 0 ]

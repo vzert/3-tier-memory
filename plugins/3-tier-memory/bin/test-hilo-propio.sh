@@ -173,7 +173,7 @@ chk "sin Retomamos: no sella el arranque" "sellado=0 motivo=la-sesion-no-arranco
 FM=$(sed -n '1,/^---$/p' "$M/sessions/$F.md" | sed -n '2,$p')
 chk "pero escribe lo que el usuario pidio y el plan editado" "1|1" "$(printf '%s\n' "$FM" | grep -c '^hilo_trabajados: p-a000000004$')|$(printf '%s\n' "$FM" | grep -c '^hilo_planes: plan-otro$')"
 
-echo "== 3b. hilo_planes: un Bash que solo LEE el plan no lo mete (p-c5754b857b, 2.73.2) =="
+echo "== 3b. hilo_planes: un Bash que solo LEE el plan no lo mete (p-c5754b857b, 2.74.2) =="
 # Con `>`/`>>`/`tee`/`cp` el plan cuenta solo si es el destino; con `sed -i`, `open(` o `.write` el
 # destino no se lee del comando y nombrarlo basta (de mas, nunca de menos).
 planes() {  # planes CMD... -> valor de hilo_planes tras sellar una transcripcion con esos Bash

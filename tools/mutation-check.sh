@@ -298,6 +298,19 @@ caso "hilo: el paso es su primer id" checkpoint-audit.py m_hilo.py $T "nombrar a
 caso "hilo: la sesion escribio la ficha" pendientes_afines.py m_hilo.py $T "ficha del mismo dia, sin sello, que la sesion solo leyo: sin liga" guardia-sin-escritura
 caso "hilo: sessions/ es un componente entero" pendientes_afines.py m_hilo.py $T "escribir not-sessions/<ficha> no es escribir la ficha" ruta-por-sufijo
 caso "hilo: leer no es escribir" pendientes_afines.py m_hilo.py $T "no sella una ficha del mismo dia que la sesion solo leyo" leer-cuenta-como-escribir
+TO=test-hilo-objetivo.sh
+caso "objetivo: no pisa" stamp-hilo.py m_hilo.py $TO "no pisa" objetivo-pisa
+caso "objetivo: otra sesion" pendientes_afines.py m_hilo.py $TO "de <remitente>: <pedido>" objetivo-sin-peer
+caso "objetivo: hand-back no cuenta" pendientes_afines.py m_hilo.py $TO "un hand-back de subagente" objetivo-handback-cuenta
+caso "objetivo: comando local se salta" pendientes_afines.py m_hilo.py $TO "un comando local con texto tambien se salta" objetivo-local-cuenta
+caso "objetivo: el argumento" pendientes_afines.py m_hilo.py $TO "hilo_objetivo es el argumento del comando" objetivo-comando-entero
+caso "objetivo: comando sin texto se salta" pendientes_afines.py m_hilo.py $TO "otro comando sin texto se salta" objetivo-sin-saltar-comando
+caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "con la linea Proyecto: delante" objetivo-sin-proyecto
+caso "objetivo: tema de bandeja" pendientes_afines.py m_hilo.py $TO "bandeja con tema e id" objetivo-bandeja-sin-tema
+caso "objetivo: enlace de bandeja" pendientes_afines.py m_hilo.py $TO "el enlace /m/<id>" objetivo-bandeja-sin-enlace
+caso "objetivo: una linea" pendientes_afines.py m_hilo.py $TO "valor en una linea" objetivo-varias-lineas
+caso "objetivo: surrogate suelto" pendientes_afines.py m_hilo.py $TO "un surrogate suelto no tumba el sello" objetivo-surrogate
+caso "objetivo: recorte" pendientes_afines.py m_hilo.py $TO "recortado a 200" objetivo-sin-recorte
 caso "hilo: --transcript con guardia" journal-emit.py m_hilo.py $T "--transcript a mano pasa por la misma guardia de fecha" liga-sin-guardia
 caso "sid: lee CLAUDE_CODE_SESSION_ID" journal-emit.py m_hilo.py $T "solo CLAUDE_CODE_SESSION_ID: el evento lleva ese id" sid-sin-claude-code
 caso "sid: lo explicito gana" journal-emit.py m_hilo.py $T "THREET_SESSION_ID gana a CLAUDE_CODE_SESSION_ID" sid-claude-code-gana
@@ -520,7 +533,7 @@ caso "audit espera corte"         checkpoint-audit.py m_espera_uso.py test-esper
 caso "emit avisa espera"          journal-emit.py m_espera_uso.py test-espera-uso.sh "aviso al nacer sin --revisar" emit-sin-aviso
 caso "emit calla con revisar"     journal-emit.py m_espera_uso.py test-espera-uso.sh "sin aviso con --revisar" emit-aviso-con-revisar
 
-# 2.73.2: hilo_planes no cuenta un Bash que solo lee el plan (p-c5754b857b).
+# 2.74.2: hilo_planes no cuenta un Bash que solo lee el plan (p-c5754b857b).
 caso "plan: cualquier mencion"     paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "cat plan > /tmp/x: nada" plan-cualquier-mencion
 caso "plan: sin tee"               paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "tee -a plan: cuenta" plan-sin-tee
 caso "plan: sin copia"             paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "scp al plan" plan-sin-copia
