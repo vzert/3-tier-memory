@@ -66,7 +66,7 @@ PY
 # con Write (como el Step 2). Modos: toca:<id> (pendiente.update fuera del cierre; un Bash que solo
 # nombra el id no cuenta como trabajo, regla de paso_ajeno.trabajo_propio), accion:<id> (Bash con el
 # id, para la otra ventana), plan:<plan>
-# (Edit de memory/plans/<plan>.md), alta:<id> (pendiente.add que imprime el id), alta-solape:<nuevo>,<ajeno> (alta cuyo AVISO de solape nombra
+# (Edit de memory/plans/<plan>.md), bash:<comando>, alta:<id> (pendiente.add que imprime el id), alta-solape:<nuevo>,<ajeno> (alta cuyo AVISO de solape nombra
 # a otro), cierre-update:<id>
 # (pendiente.update del id en el turno del /checkpoint-3t). TX_HACE = segundos atras.
 tx() {
@@ -98,6 +98,8 @@ for n, m in enumerate(modos):
         r.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"e{n}",
                   "name": "Edit", "input": {"file_path": "/p/memory/plans/" + v + ".md",
                                             "old_string": "a", "new_string": "b"}}]}})
+    elif k == "bash":   # bash:<comando> tal cual (seccion 3b)
+        bash(v, f"b{n}")
     elif k == "alta":
         bash("python3 journal-emit.py --type pendiente.add --text demo", f"a{n}", v)
     elif k == "alta-solape":   # alta-solape:<nuevo>,<ajeno>: el AVISO de solape nombra al ajeno
@@ -170,6 +172,33 @@ TX_DIA=2026-11-11 tx "$T/n.jsonl" 'arreglemos la pieza p-a000000004' plan:plan-o
 chk "sin Retomamos: no sella el arranque" "sellado=0 motivo=la-sesion-no-arranco-con-Retomamos" "$(python3 "$BIN/stamp-hilo.py" "$M/sessions/$F.md" --transcript "$T/n.jsonl" 2>/dev/null)"
 FM=$(sed -n '1,/^---$/p' "$M/sessions/$F.md" | sed -n '2,$p')
 chk "pero escribe lo que el usuario pidio y el plan editado" "1|1" "$(printf '%s\n' "$FM" | grep -c '^hilo_trabajados: p-a000000004$')|$(printf '%s\n' "$FM" | grep -c '^hilo_planes: plan-otro$')"
+
+echo "== 3b. hilo_planes: un Bash que solo LEE el plan no lo mete (p-c5754b857b, 2.74.2) =="
+# Con `>`/`>>`/`tee`/`cp` el plan cuenta solo si es el destino; con `sed -i`, `open(` o `.write` el
+# destino no se lee del comando y nombrarlo basta (de mas, nunca de menos).
+planes() {  # planes CMD... -> valor de hilo_planes tras sellar una transcripcion con esos Bash
+  local a=() c; for c in "$@"; do a+=("bash:$c"); done
+  caso; ficha "Proximo paso: x."
+  TX_DIA=2026-11-11 tx "$T/b.jsonl" "$SNIP" "${a[@]}"
+  python3 "$BIN/stamp-hilo.py" "$M/sessions/$F.md" --transcript "$T/b.jsonl" >/dev/null 2>&1
+  sed -n '1,/^---$/p' "$M/sessions/$F.md" | sed -n 's/^hilo_planes: *//p'
+}
+PL=memory/plans/plan-consolidacion.md
+chk "cat plan > /tmp/x: nada" "" "$(planes "cat $PL > /tmp/x")"
+chk "grep plan > /tmp/y 2>&1: nada" "" "$(planes "grep -n Estado $PL > /tmp/y 2>&1")"
+chk "cat plan | tee /tmp/z: nada" "" "$(planes "cat $PL | tee /tmp/z")"
+chk "cp plan /tmp/b (con > en otra parte): nada" "" "$(planes "echo x > /tmp/m; cp $PL /tmp/b")"
+chk ">> plan: cuenta" "plan-consolidacion" "$(planes "echo fila >> /p/$PL")"
+chk "lee el plan y luego escribe en el: cuenta" "plan-consolidacion" "$(planes "cat $PL > /tmp/y; echo z >> $PL")"
+chk "tee -a plan: cuenta" "plan-consolidacion" "$(planes "printf 'a\\n' | tee -a \"/p/$PL\"")"
+chk "scp al plan (con > en otra parte): cuenta" "plan-consolidacion" "$(planes "echo x > /tmp/m; scp -q /tmp/p h:ws/$PL && ssh h ls")"
+chk "ruta en variable de shell y >> \"\$P\": cuenta" "plan-consolidacion" "$(planes "P=$PL; echo fila >> \"\$P\"")"
+chk "ruta en variable de shell que solo se lee: nada" "" "$(planes "P=$PL; cat \"\$P\" > /tmp/x")"
+chk "sed -i sobre el plan: cuenta" "plan-consolidacion" "$(planes "sed -i s/a/b/ $PL")"
+chk "python con la ruta en una variable: cuenta" "plan-consolidacion" "$(planes "python3 - <<'EOF'
+p = '$PL'
+s = open(p).read(); open(p, 'w').write(s)
+EOF")"
 
 echo "== 4. checkpoint-audit.py: el paso ajeno bloquea desde 2026-11-11 =="
 caso; ficha "Proximo paso: rotar llaves IAM (p-a000000002)." "$SELLO"

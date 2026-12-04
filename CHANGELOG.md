@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.74.2] - 2026-12-03
+`hilo_planes` (el plan que la sesion ejecuto, `paso_ajeno.planes_editados`) ya no cuenta un Bash que
+solo LEE el plan (`p-c5754b857b`, revisor externo de 2.70.0). Antes bastaba con que el comando
+nombrara `memory/plans/<plan>.md` y tuviera una escritura en cualquier parte: `cat plan > /tmp/x`
+metia el plan en el hilo de la sesion siguiente.
+
+### Fixed
+- `paso_ajeno._bash_escribe_plan`: con `>`, `>>`, `tee`, o como ultimo argumento de `cp`/`mv`/`scp`/
+  `rsync`, el plan cuenta solo si es el destino, escrito tal cual o como `$P`/`${P}` cuando el
+  comando guarda la ruta en una variable de shell (`P=memory/plans/x.md; echo >> "$P"`). Con `sed -i`, `open(` o `.write` el destino no se
+  lee del comando (la ruta puede ir en una variable), y nombrar el plan sigue bastando: de mas,
+  nunca de menos. `hilos_sin_reconciliar` no cambia (su aviso de mas con `cat plan > otro` ya
+  estaba declarado).
+- Replay sobre 482 transcripciones locales: de 634 pares (Bash con escritura, plan nombrado), 43
+  dejan de contar. Revisados uno por uno: todos leen o citan el plan (`git add`, `grep`, `awk`,
+  `wc`, la ruta dentro del texto de un heredoc). La primera version perdia una escritura real (un
+  `scp` al plan del VPS); de ahi la forma de copia.
+
+### Tests
+- `test-hilo-propio.sh` seccion 3b (12 asertos, por `stamp-hilo.py` -> `hilo_planes`): 5 lecturas
+  que no cuentan, 7 escrituras que si. Con el codigo anterior caen las lecturas.
+- `tools/mutaciones/m_plan_destino.py`: 5 mutaciones, las 5 caen.
+- Repetido el replay con 485 transcripciones (sesiones que siguieron abiertas): los casos nuevos que
+  dejan de contar tambien son `git add` o citas.
+
 ## [2.74.1] - 2026-12-03
 `platforms` seguia en rojo en Windows desde el 2026-10-29 por dos suites (`test-learning-patch`: 6
 fallos, `test-snippet-vigente`: 1). Una era solo de la prueba; la otra escondia un fallo real del hook

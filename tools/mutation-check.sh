@@ -533,6 +533,13 @@ caso "audit espera corte"         checkpoint-audit.py m_espera_uso.py test-esper
 caso "emit avisa espera"          journal-emit.py m_espera_uso.py test-espera-uso.sh "aviso al nacer sin --revisar" emit-sin-aviso
 caso "emit calla con revisar"     journal-emit.py m_espera_uso.py test-espera-uso.sh "sin aviso con --revisar" emit-aviso-con-revisar
 
+# 2.74.2: hilo_planes no cuenta un Bash que solo lee el plan (p-c5754b857b).
+caso "plan: cualquier mencion"     paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "cat plan > /tmp/x: nada" plan-cualquier-mencion
+caso "plan: sin tee"               paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "tee -a plan: cuenta" plan-sin-tee
+caso "plan: sin copia"             paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "scp al plan" plan-sin-copia
+caso "plan: sin variable"          paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "ruta en variable de shell y >>" plan-sin-variable
+caso "plan: sin destino no cuenta" paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "python con la ruta en una variable: cuenta" plan-sin-destino-no-cuenta
+
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
 caso "aviso sin comprobar hits"    print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "sin otras ventanas" aviso-siempre
 caso "guard sin aviso del 🔔"      checkpoint-close-guard.sh m_avisos_pendiente.py test-checkpoint-close-guard.sh "la revision trae el aviso del 🔔" guard-sin-aviso-pendiente
