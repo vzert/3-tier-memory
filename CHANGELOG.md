@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.74.3] - 2026-12-03
+Solo pruebas. `test-hilo-objetivo.sh` (nueva en 2.74.0) fallaba en Windows en 1 aserto, medido en el
+workflow `platforms` de 2.74.0 (47153468355): `recortado a 200 caracteres con …` salia `200|�`.
+
+### Fixed
+- `obj` y el chequeo del recorte imprimian el `…` con `python3` sin fijar la codificacion; en Windows
+  sale en cp1252 como un byte suelto. Ahora corren con `PYTHONUTF8=1 PYTHONIOENCODING=utf-8`, como
+  los helpers que arreglo 2.74.1. Reproducido en Linux con `PYTHONIOENCODING=cp1252`: antes el
+  mismo `200|�`, ahora 26/26.
+
 ## [2.74.2] - 2026-12-03
 `hilo_planes` (el plan que la sesion ejecuto, `paso_ajeno.planes_editados`) ya no cuenta un Bash que
 solo LEE el plan (`p-c5754b857b`, revisor externo de 2.70.0). Antes bastaba con que el comando
