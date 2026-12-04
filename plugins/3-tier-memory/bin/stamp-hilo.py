@@ -31,15 +31,16 @@ Con ellos el hilo (pendientes_afines.hilo) es el trabajo propio de la sesion y n
 snippet anterior le paso (decision de Victor del 2026-11-11). Van a stderr como `trabajados=N
 planes=M`; la linea de stdout no cambia.
 
-Desde 2.74.0 (F4 del plan de hilos, p-50866d76cb), una sesion que NO arranco con `Retomamos:` guarda
-su primera orden, una sola vez (no se pisa ni se duplica en un re-checkpoint):
+Desde 2.74.0 (F4 del plan de hilos, p-50866d76cb), una sesion que NO arranco con un snippet
+`Retomamos:` (sin el, o con `Proyecto: …` delante desde 2.74.4) guarda su primera orden, una sola vez (no se pisa ni se duplica en un re-checkpoint):
 
   hilo_objetivo: "<texto>"   pendientes_afines.primera_orden(): el primer mensaje del humano, el
                              argumento de un comando, «bandeja: <tema> (<id>)», «de <sesion>: <pedido>»
                              o el comando de mantenimiento. Una linea, recortada a 200, entre comillas
                              dobles (JSON = YAML). Va a stderr como `objetivo=<forma>`.
 
-Si la sesion no arranco con `Retomamos:` no se sella el arranque (exit 0, `sellado=0`). Si la ficha no
+Si la sesion no arranco con un snippet `Retomamos:` (o, desde 2.74.4, con una linea `Proyecto: …`
+justo delante de `Retomamos:`) no se sella el arranque (exit 0, `sellado=0`). Si la ficha no
 es de esa transcripcion (la misma guardia que journal-emit: `ficha_de_la_sesion`), tampoco (exit 3). Si la ficha ya
 tiene `hilo_paso`, no se pisa: el sello describe el arranque de la sesion y ese no cambia en un
 re-checkpoint.

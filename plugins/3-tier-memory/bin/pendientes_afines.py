@@ -515,7 +515,8 @@ def snippet_de_transcripcion(ruta):
     """El snippet `Retomamos:` con el que arranco una sesion, o None.
 
     Es el PRIMER mensaje de usuario con texto (sin los avisos del harness, sin `isMeta`, sin
-    resultados de herramientas). Si ese no empieza por `Retomamos:`, la sesion no retomo nada: no
+    resultados de herramientas). Si ese no empieza por `Retomamos:` (o por `Proyecto: …` seguido de
+    `Retomamos:`, ver abajo), la sesion no retomo nada: no
     se busca un `Retomamos:` mas abajo (seria un snippet pegado para otra cosa). El envoltorio
     `<pasted_content …>` se quita: asi llega un snippet pegado como bloque. Un comando cuyo
     argumento empieza por `Retomamos:` (`/goalspec:interview Retomamos: …`) cuenta como el snippet
@@ -614,8 +615,8 @@ def _forma_bandeja(texto, resto):
 
 
 def primera_orden(ruta):
-    """La primera orden de la sesion como (forma, texto), o None si arranco con `Retomamos:` (ahi
-    manda `hilo_paso`) o no hay orden. Tabla de §5 del diseno de F3 (aprobada 2026-12-02):
+    """La primera orden de la sesion como (forma, texto), o None si arranco con `Retomamos:` o con
+    `Proyecto: …` + `Retomamos:` (ahi manda `hilo_paso`) o no hay orden. Tabla de §5 del diseno de F3 (aprobada 2026-12-02):
 
       libre          el primer mensaje del humano (sin avisos del harness ni envoltorio de pegado)
       comando        `/x <texto>`: el texto del argumento
@@ -667,7 +668,7 @@ def primera_orden(ruta):
                 continue
             m_args = ARGS_COMANDO.search(crudo)
             args = PASTED.sub("", m_args.group(1)).strip() if m_args else ""
-            if args.startswith("Retomamos:"):
+            if _desde_retomamos(args):
                 return None
             if m_cmd.group(1).lstrip("/").split(":")[0] == "bandeja":
                 return _forma_bandeja(args or m_cmd.group(1), lineas[n + 1:])

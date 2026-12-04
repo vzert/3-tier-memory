@@ -161,6 +161,13 @@ chk "un Retomamos: con la linea Proyecto: delante no lleva hilo_objetivo" "0" "$
 chk "primera_orden tambien salta Proyecto: + Retomamos:" "NONE" "$(PYTHONUTF8=1 python3 -c 'import importlib.util,sys
 s=importlib.util.spec_from_file_location("pa",sys.argv[1]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m)
 print(m.primera_orden(sys.argv[2]) or "NONE")' "$BIN/pendientes_afines.py" "$T/t.jsonl")"
+ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"t": sys.argv[1]}]))' "$(CMD goalspec:interview "Proyecto: demo
+Retomamos: demo.
+
+Proximo paso: algo (p-a000000002).")")"
+chk "primera_orden: comando con Proyecto: + Retomamos: de argumento no es orden" "NONE" "$(PYTHONUTF8=1 python3 -c 'import importlib.util,sys
+s=importlib.util.spec_from_file_location("pa",sys.argv[1]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(m.primera_orden(sys.argv[2]) or "NONE")' "$BIN/pendientes_afines.py" "$T/t.jsonl")"
 
 echo "== 8. no pisa un valor ya puesto; un re-checkpoint no lo duplica =="
 ficha 'hilo_objetivo: "el de antes"'; trans '[{"t": "otra orden"}]'

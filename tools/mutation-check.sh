@@ -309,6 +309,7 @@ caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "prim
 TH=test-hilo-hermanos.sh
 caso "sello: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TH "stamp-hilo sella con Proyecto: delante" sello-sin-proyecto
 caso "sello: desde Retomamos:" pendientes_afines.py m_hilo.py $TH "devuelve el snippet desde Retomamos:" sello-proyecto-entero
+caso "objetivo: comando Proyecto:" pendientes_afines.py m_hilo.py $TO "comando con Proyecto" objetivo-comando-sin-proyecto
 caso "objetivo: tema de bandeja" pendientes_afines.py m_hilo.py $TO "bandeja con tema e id" objetivo-bandeja-sin-tema
 caso "objetivo: enlace de bandeja" pendientes_afines.py m_hilo.py $TO "el enlace /m/<id>" objetivo-bandeja-sin-enlace
 caso "objetivo: una linea" pendientes_afines.py m_hilo.py $TO "valor en una linea" objetivo-varias-lineas
