@@ -76,8 +76,10 @@ PY
 }
 stamp() { python3 "$BIN/stamp-hilo.py" "$FICHA" --transcript "$T/t.jsonl" 2>/dev/null; }
 # obj: el valor de hilo_objetivo, leido como YAML de comillas dobles (= JSON); vacio si no hay.
+# PYTHONIOENCODING en obj y en el chequeo del recorte: en Windows el stdout de python a una tuberia
+# sale en cp1252 y el … llegaba como un byte suelto (platforms de 2.74.0).
 obj() {
-  python3 - "$FICHA" <<'PY'
+  PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python3 - "$FICHA" <<'PY'
 import json, sys
 t = open(sys.argv[1], encoding="utf-8").read()
 fm = t[3:t.find("\n---", 3)]
@@ -179,7 +181,7 @@ PY
 )"
 ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "x" * 500}]))')"
 stamp >/dev/null
-chk "recortado a 200 caracteres con …" "200|…" "$(obj | python3 -c 'import sys; v=sys.stdin.read().rstrip("\n"); print(f"{len(v)}|{v[-1]}")')"
+chk "recortado a 200 caracteres con …" "200|…" "$(obj | PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python3 -c 'import sys; v=sys.stdin.read().rstrip("\n"); print(f"{len(v)}|{v[-1]}")')"
 ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "orden \ud800 rara"}]))')"
 OUT=$(python3 "$BIN/stamp-hilo.py" "$FICHA" --transcript "$T/t.jsonl" 2>&1 | tail -1)
 chk "un surrogate suelto no tumba el sello" "sellado=0 motivo=la-sesion-no-arranco-con-Retomamos|1|0" "$OUT|$(nobj)|$(ls "$M/sessions" | grep -c stamp-tmp)"
