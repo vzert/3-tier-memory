@@ -96,6 +96,9 @@ M = {
     "objetivo-comando-entero": [('                return ("comando", args)', '                return ("comando", m_cmd.group(1) + " " + args)')],
     "objetivo-sin-saltar-comando": [('            if m_cmd.group(1).endswith("-3t"):', "            if True:")],
     "objetivo-sin-proyecto": [("or PROYECTO_RETOMAMOS.match(texto):", "or False:")],
+    # p-4f193d27aa: el sello acepta `Proyecto:` delante de `Retomamos:` (test-hilo-hermanos.sh, B3).
+    "sello-sin-proyecto": [("    m = PROYECTO_RETOMAMOS.match(texto)", "    m = None")],
+    "sello-proyecto-entero": [('    return texto[m.end() - len("Retomamos:"):] if m else None', "    return texto if m else None")],
     "objetivo-bandeja-sin-tema": [("    tema = _tema_bandeja(resto, m.group(1))", "    tema = None")],
     "objetivo-bandeja-sin-enlace": [('("bandeja" in texto.lower() or URL_BANDEJA.search(texto))', '("bandeja" in texto.lower())')],
     "objetivo-varias-lineas": [('    linea = " ".join(texto.encode("utf-8", "replace").decode("utf-8").split())', "    linea = texto")],

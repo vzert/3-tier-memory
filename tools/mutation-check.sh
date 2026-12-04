@@ -306,6 +306,9 @@ caso "objetivo: comando local se salta" pendientes_afines.py m_hilo.py $TO "un c
 caso "objetivo: el argumento" pendientes_afines.py m_hilo.py $TO "hilo_objetivo es el argumento del comando" objetivo-comando-entero
 caso "objetivo: comando sin texto se salta" pendientes_afines.py m_hilo.py $TO "otro comando sin texto se salta" objetivo-sin-saltar-comando
 caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "con la linea Proyecto: delante" objetivo-sin-proyecto
+TH=test-hilo-hermanos.sh
+caso "sello: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TH "stamp-hilo sella con Proyecto: delante" sello-sin-proyecto
+caso "sello: desde Retomamos:" pendientes_afines.py m_hilo.py $TH "devuelve el snippet desde Retomamos:" sello-proyecto-entero
 caso "objetivo: tema de bandeja" pendientes_afines.py m_hilo.py $TO "bandeja con tema e id" objetivo-bandeja-sin-tema
 caso "objetivo: enlace de bandeja" pendientes_afines.py m_hilo.py $TO "el enlace /m/<id>" objetivo-bandeja-sin-enlace
 caso "objetivo: una linea" pendientes_afines.py m_hilo.py $TO "valor en una linea" objetivo-varias-lineas
