@@ -156,7 +156,7 @@ def main(argv):
             escribir(ficha, contenido, vivos)
         return salir(0, 0, "ya-sellada")
     if not snip:
-        # F4 (p-50866d76cb): sin `Retomamos:`, la primera orden es la tarea de la sesion. Se escribe
+        # F4 (p-50866d76cb): sin snippet `Retomamos:` (ni `Proyecto:` + `Retomamos:`), la primera orden es la tarea de la sesion. Se escribe
         # una vez: un re-checkpoint no la pisa (el arranque no cambia) ni la duplica.
         objetivo = []
         if "hilo_objetivo" not in af.frontmatter(contenido):

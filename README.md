@@ -101,7 +101,7 @@ That's it. `/checkpoint` saves your session, extracts action items, captures lea
   got in 1 of 40, and the human summary buried the commands above. Action items reach the agent per
   request instead (UserPromptSubmit recall), and you through the pendientes sidebar and the
   checkpoint's closing blocks
-- **A pasted snippet that went stale is flagged before the agent acts** — since 2.63.22, when a prompt starts with a continuity snippet (`Retomamos:`, `Proximo paso:`, or the `p-…:` card the pendientes sidebar pastes), a UserPromptSubmit hook checks `memory/`: if the step's `p-…` is already closed, or a newer session file already resumes it, the agent gets one line per id saying so and naming the newer file. It only warns; whether the work is still needed is for the agent to confirm with you
+- **A pasted snippet that went stale is flagged before the agent acts** — since 2.63.22, when a prompt starts with a continuity snippet (`Retomamos:`, `Proximo paso:`, the `p-…:` card the pendientes sidebar pastes, or, since 2.74.4, a calendar-reminder prompt whose `Proyecto: …` line sits right above `Retomamos:`), a UserPromptSubmit hook checks `memory/`: if the step's `p-…` is already closed, or a newer session file already resumes it, the agent gets one line per id saying so and naming the newer file. It only warns; whether the work is still needed is for the agent to confirm with you
 - **Hooks** — tell you at session start which memory commands are due, apply pending journal events, surface relevant memory per prompt, flag a stale pasted snippet, detect unregistered files, optional strict guard on the indexes
 
 ### Commands
