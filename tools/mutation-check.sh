@@ -305,7 +305,7 @@ caso "objetivo: hand-back no cuenta" pendientes_afines.py m_hilo.py $TO "un hand
 caso "objetivo: comando local se salta" pendientes_afines.py m_hilo.py $TO "un comando local con texto tambien se salta" objetivo-local-cuenta
 caso "objetivo: el argumento" pendientes_afines.py m_hilo.py $TO "hilo_objetivo es el argumento del comando" objetivo-comando-entero
 caso "objetivo: comando sin texto se salta" pendientes_afines.py m_hilo.py $TO "otro comando sin texto se salta" objetivo-sin-saltar-comando
-caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "con la linea Proyecto: delante" objetivo-sin-proyecto
+caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "primera_orden tambien salta" objetivo-sin-proyecto
 TH=test-hilo-hermanos.sh
 caso "sello: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TH "stamp-hilo sella con Proyecto: delante" sello-sin-proyecto
 caso "sello: desde Retomamos:" pendientes_afines.py m_hilo.py $TH "devuelve el snippet desde Retomamos:" sello-proyecto-entero
