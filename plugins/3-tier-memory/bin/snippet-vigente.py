@@ -18,8 +18,10 @@ disparar en el pegado vigente de control, son estas, y las dos salen de memory/ 
 
 Que lee: el JSON del hook UserPromptSubmit en stdin (campo `prompt`). Solo actua si el prompt
 empieza por `Retomamos:` o `Proximo paso:` (el snippet de Step 8 o la tarjeta de 8e/8c) o por
-`p-…:` (la tarjeta que pega el mod pendientes); en cualquier otro caso sale sin imprimir nada. Si
-el prompt es un comando (`/cmd …` o `<command-args>…</command-args>`), mira su argumento.
+`p-…:` (la tarjeta que pega el mod pendientes); en cualquier otro caso sale sin imprimir nada. Una
+linea `Proyecto: …` justo delante de `Retomamos:` (el prompt del recordatorio de calendario, Step
+8c) tambien cuenta: se lee desde `Retomamos:` (2.74.4, p-4f193d27aa). Si el prompt es un comando
+(`/cmd …` o `<command-args>…</command-args>`), mira su argumento.
 
 Salida: texto plano para el agente (UserPromptSubmit lo inyecta como contexto), o nada. Es solo
 un aviso: nunca bloquea, y no decide si el trabajo sigue haciendo falta (un plan de varias noches
