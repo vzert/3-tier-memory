@@ -23,6 +23,9 @@ M = {
                                    "    if m:")],
     "vigente-marca-sin-fecha": [("                and (not slug or posterior(memory_dir, slug, m_ret.group(1)))):",
                                  "                and True):")],
+    # 2.74.1: stdin en UTF-8 aunque el hook llame `python3 -I` (Windows leia cp1252).
+    "vigente-stdin-sin-utf8": [("for _flujo in (sys.stdin, sys.stdout, sys.stderr):",
+                                "for _flujo in (sys.stdout, sys.stderr):")],
     "vigente-sh-sin-tilde": [("*'óximo paso:'*|*'u00f3ximo paso:'*|", "")],
     # checkpoint-audit.py
     "audit-sin-paso-compartido": [("        if compartido:", "        if False:")],

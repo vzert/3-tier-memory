@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.74.1] - 2026-12-03
+`platforms` seguia en rojo en Windows desde el 2026-10-29 por dos suites (`test-learning-patch`: 6
+fallos, `test-snippet-vigente`: 1). Una era solo de la prueba; la otra escondia un fallo real del hook
+en Windows (`p-7e33fb0d71`).
+
+### Fixed
+- `snippet-vigente.py` lee stdin en UTF-8. El hook lo llama con `python3 -I`, que ignora
+  `PYTHONUTF8`/`PYTHONIOENCODING`, y en Windows stdin se leia en cp1252: un snippet con
+  `Próximo paso:` con la tilde tal cual (sin escapar en el JSON) no se revisaba. Diagnostico en el
+  runner de Windows: el filtro rapido del `.sh` si casaba (`CASE-OK`) y la entrada llegaba en UTF-8;
+  el que fallaba era python. Antes reconfiguraba solo stdout y stderr.
+- `test-learning-patch.sh` (`difiere`) y `test-snippet-vigente.sh` (`tilde`): su `python3` escribia
+  texto no ASCII a una tuberia sin fijar la codificacion. En Windows sale en cp1252 y la raya `—`
+  llegaba como `�`. Ahora corren con `PYTHONUTF8=1 PYTHONIOENCODING=utf-8`.
+
+### Tests
+- `test-snippet-vigente.sh` 13b: aserto nuevo que lee el JSON con `LC_ALL=C python3 -I -X utf8=0`
+  (stdin en ascii en cualquier sistema); falla sin el arreglo. Mutacion `vigente stdin sin utf8`.
+- Corrida `platforms` 47137242043 (solo el arreglo de las pruebas): `test-learning-patch` 114/114 en
+  Windows; `test-snippet-vigente` seguia en rojo, de ahi el arreglo del hook.
+
+### Limites
+- Forzar `PYTHONIOENCODING=cp1252` en Linux no es Windows: ademas tumba 3 suites que en Windows
+  pasan (`test-learning-disparadores`, `test-self-repo-command-sync`, `test-session-start-json`).
+
 ## [2.74.0] - 2026-12-02
 La ficha guarda la primera orden de una sesion que no arranco con `Retomamos:`, en el campo
 `hilo_objetivo` del frontmatter. Cuarta fase (F4) del plan de hilos, hueco H3 etapa 1

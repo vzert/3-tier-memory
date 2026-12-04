@@ -47,7 +47,9 @@ PY
 }
 # Diferencia entre dos ficheros: "linea N: <vieja> => <nueva>" si solo cambia una linea, si no "otra".
 difiere() {
-  python3 - "$1" "$2" <<'PY'
+  # PYTHONIOENCODING: en Windows el stdout de python a una tuberia sale en cp1252 y la raya
+  # sale como � (platforms 2026-10-29..2026-12-01, p-7e33fb0d71).
+  PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python3 - "$1" "$2" <<'PY'
 import sys
 a = open(sys.argv[1], encoding="utf-8").read().split("\n")
 b = open(sys.argv[2], encoding="utf-8").read().split("\n")
