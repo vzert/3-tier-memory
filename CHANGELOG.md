@@ -1,9 +1,9 @@
 # Changelog
 
 ## [2.74.4] - 2026-12-04
-El sello (`stamp-hilo.py`) acepta una linea `Proyecto: …` justo delante de `Retomamos:`
-(`p-4f193d27aa`). Es la forma del prompt del recordatorio de calendario (Step 8c). Dos sesiones reales de
-otro proyecto abrieron asi, recibieron un paso con id y quedaron sin `hilo_paso`.
+El sello (`stamp-hilo.py`) y el aviso de snippet viejo aceptan una linea `Proyecto: …` justo
+delante de `Retomamos:` (`p-4f193d27aa`). Es la forma del prompt del recordatorio de calendario
+(Step 8c). Dos sesiones reales de otro proyecto abrieron asi, recibieron un paso con id y quedaron sin `hilo_paso`.
 
 ### Fixed
 - `pendientes_afines.snippet_de_transcripcion`: con `Proyecto: …` y `Retomamos:` en la linea
@@ -13,6 +13,11 @@ otro proyecto abrieron asi, recibieron un paso con id y quedaron sin `hilo_paso`
   del paso que recibieron.
 - `test-hilo-hermanos.sh` seccion B3 (8 asertos, 5 en rojo antes del cambio) y 2 mutaciones nuevas
   (`sello-sin-proyecto`, `sello-proyecto-entero`).
+- `snippet-vigente.py` (el aviso de UserPromptSubmit «SNIPPET POSIBLEMENTE VIEJO») tenia el mismo
+  hueco: un prompt de calendario que citaba un pendiente ya cerrado no avisaba. Ahora lee el prompt
+  desde `Retomamos:` con la misma funcion, tambien como argumento de un comando.
+  `test-snippet-vigente.sh` seccion 13c (7 asertos, 4 en rojo antes) y 2 mutaciones nuevas
+  (`vigente-sin-proyecto`, `vigente-comando-sin-proyecto`).
 
 ## [2.74.3] - 2026-12-03
 Solo pruebas. `test-hilo-objetivo.sh` (nueva en 2.74.0) fallaba en Windows en 1 aserto, medido en el

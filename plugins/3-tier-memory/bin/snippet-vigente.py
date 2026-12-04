@@ -156,8 +156,10 @@ def _sin_comando(prompt, pa):
     Como alli, el argumento solo cuenta si empieza por una marca de snippet: un `Retomamos:` que
     cita las etiquetas `<command-args>` en su texto sigue leyendose entero."""
     m = pa.ARGS_COMANDO.search(prompt) or COMANDO.match(prompt)
-    if m and _es_snippet(pa.PASTED.sub("", m.group(1)).strip()):
-        return m.group(1)
+    if m:
+        arg = pa.PASTED.sub("", m.group(1)).strip()
+        if _es_snippet(pa._desde_retomamos(arg) or arg):
+            return m.group(1)
     return prompt
 
 
@@ -169,6 +171,9 @@ def _es_snippet(texto):
 def avisos(prompt, memory_dir):
     pa = _afines()
     texto = pa.PASTED.sub("", pa.RUIDO.sub("", _sin_comando(prompt or "", pa))).strip()
+    # El prompt del recordatorio de calendario abre con `Proyecto: …` y debajo `Retomamos:`: se lee
+    # desde `Retomamos:`, igual que el sello (p-4f193d27aa, 2.74.4).
+    texto = pa._desde_retomamos(texto) or texto
     m_mod = TARJETA_MOD.match(texto)
     if m_mod:
         ids, slug = [m_mod.group(1)], None
