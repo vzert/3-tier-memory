@@ -1488,7 +1488,7 @@ sin `Retomamos:`, `hilo_trabajados` (los pendientes que la sesion trabajo) y `hi
 cuyo archivo edito): con ellos el hilo es solo el trabajo propio de la sesion. Es lo que leen `print-como-retomar.py`,
 `checkpoint-audit.py` (`snippet.hilo`) y `marcar-retomar.py` en el Step 8:
 una sola lectura de la transcripcion, para que el hook de cierre, que vuelve a correr esos scripts,
-vea lo mismo. Sin `Retomamos:` no sella el arranque (`sellado=0`), y no pisa un sello ya puesto (los dos campos de 2.70.0 si se refrescan).
+vea lo mismo. Sin `Retomamos:` (vale con una linea `Proyecto: …` justo delante, 2.74.4) no sella el arranque (`sellado=0`), y no pisa un sello ya puesto (los dos campos de 2.70.0 si se refrescan).
 
 `CLAUDE_CODE_SESSION_ID` **no esta documentada**. Se midio en esta instalacion (2026-09-12: su
 valor coincide con el nombre del `.jsonl` en curso) y no se ha comprobado en otras versiones, en

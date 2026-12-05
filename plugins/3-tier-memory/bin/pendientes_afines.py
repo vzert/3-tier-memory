@@ -515,11 +515,13 @@ def snippet_de_transcripcion(ruta):
     """El snippet `Retomamos:` con el que arranco una sesion, o None.
 
     Es el PRIMER mensaje de usuario con texto (sin los avisos del harness, sin `isMeta`, sin
-    resultados de herramientas). Si ese no empieza por `Retomamos:`, la sesion no retomo nada: no
+    resultados de herramientas). Si ese no empieza por `Retomamos:` (o por `Proyecto: …` seguido de
+    `Retomamos:`, ver abajo), la sesion no retomo nada: no
     se busca un `Retomamos:` mas abajo (seria un snippet pegado para otra cosa). El envoltorio
     `<pasted_content …>` se quita: asi llega un snippet pegado como bloque. Un comando cuyo
     argumento empieza por `Retomamos:` (`/goalspec:interview Retomamos: …`) cuenta como el snippet
-    (2.66.1)."""
+    (2.66.1). Una linea `Proyecto: …` justo delante de `Retomamos:` (el prompt del recordatorio de
+    calendario) tambien: se devuelve desde `Retomamos:` (p-4f193d27aa)."""
     import json
     try:
         fh = open(ruta, encoding="utf-8", errors="replace")
@@ -541,14 +543,25 @@ def snippet_de_transcripcion(ruta):
             # Un comando cuyo argumento es el snippet cuenta como el snippet. Uno con otro
             # argumento (o sin el) se salta como antes.
             m_args = ARGS_COMANDO.search(crudo)
-            if m_args and PASTED.sub("", m_args.group(1)).strip().startswith("Retomamos:"):
-                return PASTED.sub("", m_args.group(1)).strip()
+            if m_args and _desde_retomamos(PASTED.sub("", m_args.group(1)).strip()):
+                return _desde_retomamos(PASTED.sub("", m_args.group(1)).strip())
             texto = RUIDO.sub("", crudo)
             texto = PASTED.sub("", texto).strip()
             if not texto:
                 continue
-            return texto if texto.startswith("Retomamos:") else None
+            return _desde_retomamos(texto)
     return None
+
+
+def _desde_retomamos(texto):
+    """`texto` si empieza por `Retomamos:`; si empieza por una linea `Proyecto: …` seguida de
+    `Retomamos:`, el texto desde `Retomamos:`; si no, None. p-4f193d27aa: dos sesiones reales
+    de otro proyecto abrieron con el prompt del recordatorio de calendario (`Proyecto:` delante)
+    y quedaron sin `hilo_paso`."""
+    if texto.startswith("Retomamos:"):
+        return texto
+    m = PROYECTO_RETOMAMOS.match(texto)
+    return texto[m.end() - len("Retomamos:"):] if m else None
 
 
 # F4 del plan de hilos (p-50866d76cb): la primera orden de la sesion, para `hilo_objetivo`.
@@ -602,8 +615,8 @@ def _forma_bandeja(texto, resto):
 
 
 def primera_orden(ruta):
-    """La primera orden de la sesion como (forma, texto), o None si arranco con `Retomamos:` (ahi
-    manda `hilo_paso`) o no hay orden. Tabla de §5 del diseno de F3 (aprobada 2026-12-02):
+    """La primera orden de la sesion como (forma, texto), o None si arranco con `Retomamos:` o con
+    `Proyecto: …` + `Retomamos:` (ahi manda `hilo_paso`) o no hay orden. Tabla de §5 del diseno de F3 (aprobada 2026-12-02):
 
       libre          el primer mensaje del humano (sin avisos del harness ni envoltorio de pegado)
       comando        `/x <texto>`: el texto del argumento
@@ -655,7 +668,7 @@ def primera_orden(ruta):
                 continue
             m_args = ARGS_COMANDO.search(crudo)
             args = PASTED.sub("", m_args.group(1)).strip() if m_args else ""
-            if args.startswith("Retomamos:"):
+            if _desde_retomamos(args):
                 return None
             if m_cmd.group(1).lstrip("/").split(":")[0] == "bandeja":
                 return _forma_bandeja(args or m_cmd.group(1), lineas[n + 1:])
@@ -672,7 +685,7 @@ def primera_orden(ruta):
         if not texto:
             continue
         # Un snippet con una linea `Proyecto: …` delante sigue siendo un `Retomamos:` (manda el
-        # sello; que hoy no lo selle es otro hueco, no de esta funcion).
+        # sello, que lo lee con `_desde_retomamos` desde 2.74.4).
         if texto.startswith("Retomamos:") or PROYECTO_RETOMAMOS.match(texto):
             return None
         if ID_BANDEJA.search(texto) and ("bandeja" in texto.lower() or URL_BANDEJA.search(texto)):

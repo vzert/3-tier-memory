@@ -153,6 +153,22 @@ chk "tilde escapada como \\u00f3 tambien" "1" "$(printf '%s' "$O" | grep -c "$CE
 O=$(tilde 0 | LC_ALL=C python3 -I -X utf8=0 "$BIN/snippet-vigente.py" --memory-dir "$P/memory" 2>&1)
 chk "stdin no UTF-8 (python -I): la tilde tal cual se lee" "1" "$(printf '%s' "$O" | grep -c "$CERRADO ya esta cerrado")"
 
+echo "== 13c. Proyecto: delante de Retomamos: (prompt del recordatorio de calendario) =="
+# El prompt de Step 8c abre con `Proyecto: <nombre> — <ruta>` y debajo `Retomamos: … _id: p-…_`.
+# Antes el aviso no lo veia como snippet; el sello ya lo acepta desde 2.74.4 (p-4f193d27aa).
+cal() { printf 'Proyecto: demo — /p/demo\nRetomamos: terminar lo de antes _id: %s_\nContexto: memory/sessions/2026-10-18-pegada.md\nComprueba: que siga.' "$1"; }
+O=$(hook "$(cal "$CERRADO")")
+chk "Proyecto: + Retomamos: avisa del id cerrado" "1" "$(printf '%s' "$O" | grep -c "$CERRADO ya esta cerrado")"
+O=$(hook "<pasted_content id=\"x\">$(cal "$CERRADO")</pasted_content>")
+chk "pegado como bloque tambien" "1" "$(printf '%s' "$O" | grep -c "$CERRADO ya esta cerrado")"
+O=$(hook "/goalspec:interview $(cal "$CERRADO")")
+chk "como argumento de un comando" "1" "$(printf '%s' "$O" | grep -c "$CERRADO ya esta cerrado")"
+O=$(entrada "$(cal "$CERRADO")" | CLAUDE_PROJECT_DIR="$P" bash "$BIN/snippet-vigente.sh")
+chk "por el hook de verdad (snippet-vigente.sh)" "1" "$(printf '%s' "$O" | grep -c "$CERRADO ya esta cerrado")"
+chk "Proyecto: + Retomamos: con el id vivo: nada" "" "$(hook "$(cal "$VIVO")")"
+chk "Proyecto: sin Retomamos: debajo: nada" "" "$(hook "$(printf 'Proyecto: demo\nrevisa %s' "$CERRADO")")"
+chk "Retomamos: tras otra linea que no es Proyecto: nada" "" "$(hook "$(printf 'Ojo: demo\nRetomamos: x _id: %s_' "$CERRADO")")"
+
 echo "== 14. hooks.json lo registra en UserPromptSubmit =="
 if [ ! -f "$BIN/../hooks/hooks.json" ]; then
   echo "  SKIP (no hay hooks/ junto a bin/)"

@@ -15,12 +15,15 @@ M = {
                                  "        nuevas = []")],
     "vigente-sin-marca": [("        if (m_ret and m_ret.group(1) not in nuevas", "        if (False")],
     "vigente-sin-tarjeta-mod": [("    m_mod = TARJETA_MOD.match(texto)", "    m_mod = None")],
+    # p-4f193d27aa: `Proyecto:` delante de `Retomamos:` (seccion 13c).
+    "vigente-sin-proyecto": [("    texto = pa._desde_retomamos(texto) or texto", "    texto = texto")],
+    "vigente-comando-sin-proyecto": [("        if _es_snippet(pa._desde_retomamos(arg) or arg):", "        if _es_snippet(arg):")],
     "vigente-mismo-dia-sin-mtime": [("    if fecha_base and otro[:10] == fecha_base:", "    if False:")],
     # p-8a21c08256 / p-c711eabb05: el snippet como argumento de un comando, la marca que apunta a
     # una ficha mas vieja y el filtro rapido con tilde.
     "vigente-sin-comando": [("    m = pa.ARGS_COMANDO.search(prompt) or COMANDO.match(prompt)", "    m = None")],
-    "vigente-comando-sin-marca": [('    if m and _es_snippet(pa.PASTED.sub("", m.group(1)).strip()):',
-                                   "    if m:")],
+    "vigente-comando-sin-marca": [("        if _es_snippet(pa._desde_retomamos(arg) or arg):",
+                                   "        if True:")],
     "vigente-marca-sin-fecha": [("                and (not slug or posterior(memory_dir, slug, m_ret.group(1)))):",
                                  "                and True):")],
     # 2.74.1: stdin en UTF-8 aunque el hook llame `python3 -I` (Windows leia cp1252).
