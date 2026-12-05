@@ -4,8 +4,8 @@ locales de Claude Code y lista los pares (transcripcion, id) que dejan de contar
 entran nuevos. Lo uso 2.74.5 (p-547f1cfa5d) para su cifra del CHANGELOG.
 
 Uso:
-  git show origin/main:plugins/3-tier-memory/bin/paso_ajeno.py > /tmp/viejo.py
-  python3 tools/replay-trabajo-propio.py /tmp/viejo.py plugins/3-tier-memory/bin/paso_ajeno.py \
+  VIEJO="$(mktemp)"; git show origin/main:plugins/3-tier-memory/bin/paso_ajeno.py > "$VIEJO"
+  python3 tools/replay-trabajo-propio.py "$VIEJO" plugins/3-tier-memory/bin/paso_ajeno.py \
       [--excluir <prefijo de transcripcion>]... [--raiz ~/.claude/projects]
 
 Que cuenta: por cada transcripcion `<raiz>/*/*.jsonl`, los ids `p-<10 hex>` que aparecen en alguna linea
