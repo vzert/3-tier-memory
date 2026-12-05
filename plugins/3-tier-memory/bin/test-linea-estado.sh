@@ -283,5 +283,5 @@ chk "uno con Proximo paso: tambien (como antes)" "1" "$(guard_edit "Proximo paso
 chk "uno sin marca del snippet: no" "0" "$(guard_edit "texto sin marca")"
 
 echo
-echo "pasaron $pass, fallaron $fail"
+echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

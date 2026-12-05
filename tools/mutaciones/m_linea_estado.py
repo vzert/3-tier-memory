@@ -7,7 +7,7 @@ import io, sys
 # Cada sustitucion tiene que calzar EXACTAMENTE una vez; si no, imprime 0 -> SIN PROBAR.
 M = {
     # pendientes_afines.py
-    "estado-solo-ninguno": [("        if s.startswith(prefijo):", '        if s.startswith(prefijo) and forma == "ninguno":')],
+    "estado-solo-ninguno": [("        if not s.startswith(prefijo):", '        if not s.startswith(prefijo) or forma != "ninguno":')],
     "forma-aparcado-sin-fecha": [('        if forma == "aparcado" and not FECHA_TRAS_HASTA.match(s):', '        if False:')],
     "forma-esperando-sin-fecha": [('        if forma == "esperando" and not FECHA_REVISAR.search(s):', '        if False:')],
     "forma-esperando-cualquier-fecha": [('FECHA_REVISAR = re.compile(r"\\brevisar:? \\d{4}', 'FECHA_REVISAR = re.compile(r"(?:\\brevisar:? )?\\d{4}')],
