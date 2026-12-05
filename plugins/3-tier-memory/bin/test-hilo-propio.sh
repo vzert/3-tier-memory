@@ -257,6 +257,12 @@ chk "update 2>/dev/null || true sin la linea del id: no cuenta" "p-a000000001" \
 chk "update || true que imprimio su id: cuenta" "p-a000000001, p-a000000004" \
   "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text z || true@@p-a000000004")"
 
+# Codex r3 (sobre 5f73f2d): una orden sin --type que no llama a journal-emit no hereda el tipo anterior.
+chk "echo --id tras \$E --id: el echo no hereda el update" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:E=\"$E --type pendiente.update\"; \$E --id p-a000000004 --text z; echo --id p-a000000003@@")"
+chk "\${E} sin --type propio: si hereda el update" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:E=\"$E --type pendiente.update\"; \"\${E}\" --id p-a000000004 --text z >/dev/null@@")"
+
 # Adversario de 2.74.5: un learning.add en el mismo Bash imprime "journal-emit: vecinos …" sin fallar.
 chk "learning.add con sus vecinos + resolve a /dev/null: el resolve cuenta" "p-a000000001, p-a000000004" \
   "$(trabajados "emit:$E --type learning.add --topic t --text r; $E --type pendiente.resolve --id p-a000000004 --estado resolved >/dev/null 2>&1@@l-topic-t\\njournal-emit: vecinos de la regla nueva en learnings/t.md (parecido Dice-IDF 0-1):\\n  (ninguna regla viva en el topic)")"

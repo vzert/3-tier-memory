@@ -557,6 +557,8 @@ caso "trabajo: sin mascara heredoc" paso_ajeno.py m_trabajo_id.py test-hilo-prop
 caso "trabajo: heredoc shell tapado" paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "heredoc a bash" trabajo-heredoc-shell-tapado
 caso "trabajo: false cuenta"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "false && update" trabajo-false-cuenta
 caso "trabajo: or true cuenta"      paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "|| true sin la linea del id" trabajo-or-true-cuenta
+caso "trabajo: echo hereda"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "echo --id tras" trabajo-echo-hereda
+caso "trabajo: variable no hereda"  paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "sin --type propio" trabajo-variable-no-hereda
 caso "trabajo: printf cuenta"       paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "printf de un id citado" trabajo-printf-cuenta
 caso "trabajo: sin variable"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "ids de un fichero" trabajo-sin-variable
 

@@ -17,6 +17,8 @@ M = {
     "trabajo-heredoc-shell-tapado": [("        if SHELL_HEREDOC.search(cmd[inicio_linea:m.start()]):", "        if False:")],
     "trabajo-false-cuenta": [('        oculto = (sep_antes == "&&" and n and tramos[n - 1][0].strip() == "false") or \\', "        oculto = False or \\")],
     "trabajo-or-true-cuenta": [('(sep_despues == "||" and n + 1 < len(tramos) and tramos[n + 1][0].strip() in ("true", ":"))', "(False)")],
+    "trabajo-echo-hereda": [("            if tipo is None and not LLAMA_EMIT.search(tramo):", "            if False:")],
+    "trabajo-variable-no-hereda": [("journal-emit|^", "journal-emit|^NADA")],
     "trabajo-printf-cuenta": [("(por_salida and i not in otros)}", "i not in otros}")],
     "trabajo-sin-variable": [("        if TRABAJO.search(tramo) and VAR_ID.search(tramo):", "        if False:")],
     "trabajo-vecinos-fallo": [('|DUPLICADO|vecinos "', '|DUPLICADO|NADA "')],

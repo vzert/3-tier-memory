@@ -141,6 +141,9 @@ def _es_checkpoint(r):
 
 HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1[^\n]*\n")
 SHELL_HEREDOC = re.compile(r"\b(?:bash|sh|zsh|ssh)\b[^\n]*$")
+# Una orden sin `--type` hereda el del update/resolve anterior solo si llama a journal-emit o empieza por
+# una variable (`$E --id X` con `E="… --type pendiente.update"`); `echo --id p-X` no (codex r3).
+LLAMA_EMIT = re.compile(r"journal-emit|^\s*(?:(?:do|then|else|time)\s+)*(?:\w+=\S*\s+)*\"?\$\{?\w+")
 OPCION_ANTES = re.compile(r"--(?!type\b|id\b)[\w-]+[ \t=]+$")
 
 
@@ -209,8 +212,9 @@ def _objetivos(cmd):
     """({id del --id de un update/resolve}, {id del --id de otro tipo}, hay `--id $VAR` en un
     update/resolve, {id de un update/resolve que no corre o cuyo fallo se tapa}). Cada `--id` va con
     el `--type` de su misma orden (`_tramos`), en cualquier orden de opciones; si su orden no trae
-    `--type` (p. ej. `E="… --type pendiente.update"; $E --id X`), con el `--type` mas cercano que lo
-    precede en el comando, o el primero que lo sigue. Un `--type`/`--id` que es texto (`_mascara`)
+    `--type` y llama a journal-emit o empieza por una variable (`E="… --type pendiente.update"; $E --id
+    X`), con el `--type` mas cercano que lo precede en el comando, o el primero que lo sigue; si no
+    (`echo --id p-X`), su `--id` no es de nadie. Un `--type`/`--id` que es texto (`_mascara`)
     no cuenta. Un `--id $i` (variable o bucle) no aporta un id: ese lo da la salida (`_trabajo_de`).
     Tapado = su orden va tras `false &&` o antes de `|| true`/`|| :`: sin la linea del id no se sabe
     si corrio ni si fallo."""
@@ -228,6 +232,8 @@ def _objetivos(cmd):
             if k != "id":
                 continue
             tipo = tipo_tramo
+            if tipo is None and not LLAMA_EMIT.search(tramo):
+                tipo = ""   # ni --type propio ni llamada a journal-emit: el --id es texto de otra orden
             if tipo is None:
                 antes = [t for p_, t in tipos if p_ < pos]
                 tipo = antes[-1] if antes else (tipos[0][1] if tipos else "")

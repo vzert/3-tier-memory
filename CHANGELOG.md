@@ -26,21 +26,26 @@ sesion lo tocara.
   no trae la linea del id ni un error, 16 van en un comando con `/dev/null`; por eso basta el `--id`
   literal sin error. (La primera version decia "8 de 49", contado por comando; el adversario externo
   no pudo reproducirla.)
+- Una orden sin `--type` hereda el del update/resolve anterior solo si llama a journal-emit o
+  empieza por una variable (`$E --id X`); `echo --id p-X` no.
 - Limites declarados: un fallo con su salida tirada sin `|| true` (`… 2>/dev/null; otra`) no deja
   nada que leer y cuenta como exito; con `--id $VAR`, un id que otra orden del comando imprime solo
   en su linea (un `printf`, un `grep -o`) tambien cuenta (0 casos en las transcripciones locales).
-- Replay sobre las transcripciones locales (2026-12-05, sin contar los ids de prueba de la sesion que
-  hizo el cambio): de 1467 pares (transcripcion, id) trabajados, 43 dejan de contar y ninguno entra
+- Replay con `tools/replay-trabajo-propio.py` (nuevo): `paso_ajeno.py` de `origin/main` (2.74.4)
+  contra el de 2.74.5, sobre las transcripciones locales `~/.claude/projects/*/*.jsonl` del
+  2026-12-05 08:17 -06:00 (506 transcripciones, `--excluir` la de la sesion que hizo el cambio: sus
+  ids son de prueba). De 1460 pares (transcripcion, id) trabajados, 43 dejan de contar y ninguno entra
   nuevo. Revisados uno por uno: 42 solo citaban el id (en un `--text`, una `--nota`, un `sed`, el
   otro lado de un `pair` de un bucle, un heredoc de python que edita un test, la salida de un
-  `grep -o`) y 1 era el `--id` de un evento que fallo.
+  `grep -o`) y 1 era el `--id` de un evento que fallo. El corpus crece con cada sesion: la cifra vale
+  con esa fecha; la herramienta la imprime en su primera linea.
 - `hilos_sin_reconciliar` no cambia: sigue contando como reconciliado cualquier id que un
   update/resolve nombre.
 
 ### Tests
-- `test-hilo-propio.sh` seccion 3c (19 asertos, con el caso real, y una guardia que lee cada print a
+- `test-hilo-propio.sh` seccion 3c (21 asertos, con el caso real, y una guardia que lee cada print a
   stderr de `journal-emit.py` y exige que ninguno calce como error). `tools/mutaciones/m_trabajo_id.py`:
-  14 mutaciones, las 14 caen. `ajeno-cierre-cuenta` (m_paso_ajeno.py) apunta a la linea nueva.
+  16 mutaciones, las 16 caen. `ajeno-cierre-cuenta` (m_paso_ajeno.py) apunta a la linea nueva.
 
 ## [2.74.4] - 2026-12-04
 El sello (`stamp-hilo.py`) y el aviso de snippet viejo aceptan una linea `Proyecto: …` justo
