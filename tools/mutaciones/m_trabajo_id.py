@@ -7,11 +7,16 @@ import io, sys
 # Patrones de una sola linea, sin "\n": el checkout de Windows trae CRLF (regla 322).
 # Cada sustitucion tiene que calzar EXACTAMENTE una vez; si no, imprime 0 -> SIN PROBAR.
 M = {
-    "trabajo-cualquier-cita": [("        ok |= trabajo", "        ok |= trabajo | set(ID_SOLO.findall(cmd))")],
+    "trabajo-cualquier-cita": [("        ok |= trabajo - ocultos", "        ok |= trabajo | set(ID_SOLO.findall(cmd))")],
     "trabajo-sin-fallo": [("    fallo = es_error or bool(FALLO_EMIT.search(salida))", "    fallo = es_error")],
-    "trabajo-solo-linea": [("        ok |= trabajo", "        pass")],
+    "trabajo-solo-linea": [("        ok |= trabajo - ocultos", "        pass")],
     "trabajo-sin-impresos": [("    ok = {i for i in impresos if i in trabajo or (por_salida and i not in otros)}", "    ok = set()")],
-    "trabajo-sin-tramos": [("    for tramo in _tramos(cmd):", "    for tramo in [cmd]:")],
+    "trabajo-sin-tramos": [("    tramos = _tramos(cmd)", "    tramos = [(cmd, 0, '', '')]")],
+    "trabajo-sin-mascara-opcion": [("                if OPCION_ANTES.search(cmd[max(0, desde - 60):desde]):", "                if False:")],
+    "trabajo-sin-mascara-heredoc": [(r'        tapado[m.end():hasta] = b"\1" * (hasta - m.end())', "        pass")],
+    "trabajo-heredoc-shell-tapado": [("        if SHELL_HEREDOC.search(cmd[inicio_linea:m.start()]):", "        if False:")],
+    "trabajo-false-cuenta": [('        oculto = (sep_antes == "&&" and n and tramos[n - 1][0].strip() == "false") or \\', "        oculto = False or \\")],
+    "trabajo-or-true-cuenta": [('(sep_despues == "||" and n + 1 < len(tramos) and tramos[n + 1][0].strip() in ("true", ":"))', "(False)")],
     "trabajo-printf-cuenta": [("(por_salida and i not in otros)}", "i not in otros}")],
     "trabajo-sin-variable": [("        if TRABAJO.search(tramo) and VAR_ID.search(tramo):", "        if False:")],
     "trabajo-vecinos-fallo": [('|DUPLICADO|vecinos "', '|DUPLICADO|NADA "')],

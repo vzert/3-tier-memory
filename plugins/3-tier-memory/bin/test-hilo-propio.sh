@@ -235,6 +235,28 @@ chk "printf de un id citado tras un update: solo el --id" "p-a000000001, p-a0000
 chk "relate impreso junto a un bucle de resolve: el relate no cuenta" "p-a000000001, p-a000000004" \
   "$(trabajados "emit:$E --type pendiente.relate --id p-a000000005 --relacionado plan-otro; for i in p-a000000004; do $E --type pendiente.resolve --id \$i --estado resolved; done@@p-a000000005\\np-a000000004")"
 
+# Adversario externo de 2.74.5 (r2, sobre 6c14e62): un --id dentro de un texto no es un objetivo, y un
+# update que no corre o cuyo fallo se tapa no cuenta sin la linea del id.
+chk "--id dentro del --text entre comillas: no es objetivo" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text \"luego --id p-a000000003\"@@p-a000000004")"
+chk "--type/--id dentro de un heredoc de python: no son objetivo" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:python3 - <<'EOF'
+s = '--type pendiente.resolve --id p-a000000003'
+EOF
+$E --type pendiente.update --id p-a000000004 --text z@@p-a000000004")"
+chk "heredoc a bash: sus ordenes si cuentan" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:bash <<'EOF'
+$E --type pendiente.update --id p-a000000004 --text z >/dev/null
+EOF@@")"
+chk "orden remota entre comillas de ssh: cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:ssh h 'python3 j.py --type pendiente.resolve --id p-a000000004 --estado resolved >/dev/null'@@")"
+chk "false && update: no corre, no cuenta" "p-a000000001" \
+  "$(trabajados "emit:false && $E --type pendiente.update --id p-a000000004 --text z@@")"
+chk "update 2>/dev/null || true sin la linea del id: no cuenta" "p-a000000001" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text z 2>/dev/null || true@@")"
+chk "update || true que imprimio su id: cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text z || true@@p-a000000004")"
+
 # Adversario de 2.74.5: un learning.add en el mismo Bash imprime "journal-emit: vecinos …" sin fallar.
 chk "learning.add con sus vecinos + resolve a /dev/null: el resolve cuenta" "p-a000000001, p-a000000004" \
   "$(trabajados "emit:$E --type learning.add --topic t --text r; $E --type pendiente.resolve --id p-a000000004 --estado resolved >/dev/null 2>&1@@l-topic-t\\njournal-emit: vecinos de la regla nueva en learnings/t.md (parecido Dice-IDF 0-1):\\n  (ninguna regla viva en el topic)")"
