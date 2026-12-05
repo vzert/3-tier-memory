@@ -63,6 +63,15 @@ MANTENIMIENTO = re.compile(r"--type[\s=]+pendiente\.(relate|block|window|retomar
 TRABAJO = re.compile(r"--type[\s=]+pendiente\.(update|resolve)\b")
 ALTA = re.compile(r"--type[\s=]+pendiente\.add\b")
 ID_SOLO = re.compile(r"p-[0-9a-f]{10}")  # la linea de stdout de un alta: solo el id
+# 2.74.4 (p-547f1cfa5d): de un `update`/`resolve` cuenta solo el pendiente sobre el que actua, y solo si
+# el evento no fallo. `--type` y `--id` de cada llamada a journal-emit, para casar cada `--id` con su tipo.
+TIPO_O_ID = re.compile(r"--(type|id)[\s=]+[\"']?([\w.-]+)")
+# Salida de un journal-emit que fallo: su sys.exit ("journal-emit: <motivo>"; sus avisos dicen AVISO,
+# aviso, ligado, bloqueado sin o DUPLICADO y el evento se escribe igual), el error de argparse
+# ("journal-emit.py: error:"), una excepcion, o el shell que no encontro el comando.
+FALLO_EMIT = re.compile(r"(?m)^(?:journal-emit: (?!AVISO|aviso|ligado|bloqueado sin|DUPLICADO)"
+                        r"|journal-emit\.py: error:|Traceback \(most recent)"
+                        r"|[Nn]o such file or directory|command not found")
 # Para la regla por id nombrado (2.65.0): bloquear tambien reconcilia el pendiente que se nombra.
 BLOQUEO = re.compile(r"--type[\s=]+pendiente\.block\b")
 HERRAMIENTAS_ACCION = ("Bash", "Edit", "Write", "MultiEdit", "NotebookEdit")
@@ -126,10 +135,44 @@ def _es_checkpoint(r):
         for b in _bloques(r))
 
 
+def _objetivos(cmd):
+    """({id del --id de un update/resolve}, {id del --id de otro tipo}) del comando. Cada `--id` va con
+    el `--type` mas cercano que lo precede en el comando (o, si ninguno lo precede, el primero que
+    lo sigue). Un `--id $i` (variable o bucle) no aporta nada: ese lo da la salida (`_trabajo_de`)."""
+    marcas = [(m.group(1), m.group(2)) for m in TIPO_O_ID.finditer(cmd)]
+    tipos = [v for k, v in marcas if k == "type"]
+    trabajo, otros, previo = set(), set(), None
+    for k, v in marcas:
+        if k == "type":
+            previo = v
+        elif ID_SOLO.fullmatch(v):
+            tipo = previo or (tipos[0] if tipos else "")
+            (trabajo if TRABAJO.search("--type " + tipo) else otros).add(v)
+    return trabajo, otros
+
+
+def _trabajo_de(cmd, salida, es_error):
+    """(ids sobre los que el update/resolve del comando actuo y salio bien, ids cuyo update/resolve
+    fallo). Salio bien = journal-emit imprimio el id solo en su linea (como en un alta), o el id es
+    el `--id` literal y la salida no trae un error (el stdout pudo ir a /dev/null: medido el
+    2026-12-04, 8 de 49 updates reales sin la linea del id eran asi). Un id que el comando solo cita
+    (en el --text o en otro evento) nunca cuenta. Caso real (2026-12-04): un `pendiente.update` de otro
+    id que fallo por un argumento de mas citaba p-fdfc2fa06c en su texto, y este entro en
+    hilo_trabajados sin que la sesion lo tocara."""
+    trabajo, otros = _objetivos(cmd)
+    impresos = {ln.strip() for ln in salida.splitlines() if ID_SOLO.fullmatch(ln.strip())}
+    fallo = es_error or bool(FALLO_EMIT.search(salida))
+    ok = {i for i in impresos if i in cmd and (i in trabajo or i not in otros)}
+    if not fallo:
+        ok |= trabajo
+    return ok, trabajo - ok
+
+
 def trabajo_propio(transcript, ids, paso_recibido=None):
     """{id: (trabajado: bool, [que hizo])}. Trabajado = lo recibio o lo pidio el usuario, lo creo
     (`pendiente.add` que imprimio el id solo en su linea), o, en un turno que NO corrio /checkpoint-3t, lo corrigio o
-    cerro (`update`/`resolve`) o edito fuera de memory/ algo que lo nombra. Lo que hace el cierre
+    cerro (`update`/`resolve` sobre ESE id y que no fallo, `_trabajo_de`; citarlo en el texto no
+    cuenta) o edito fuera de memory/ algo que lo nombra. Lo que hace el cierre
     (Step 3a corrige textos, liga, desbloquea, fecha, marca) es ordenar, no trabajar: en el caso
     real la sesion emitio `pendiente.update` sobre el pendiente ajeno en su checkpoint.
     Ligar, desbloquear, fechar, marcar o leer nunca cuentan.
@@ -156,9 +199,11 @@ def trabajo_propio(transcript, ids, paso_recibido=None):
         if _es_checkpoint(r):
             cierre.add(t)
     altas = set()
+    trabajos = {}  # tool_use_id -> (comando, en_cierre) de un update/resolve: decide su resultado
     for k, r in enumerate(regs):
         linea = json.dumps(r, ensure_ascii=False)
-        if not any(i in linea for i in ids) and "pendiente.add" not in linea:
+        if not any(i in linea for i in ids) and "pendiente." not in linea \
+                and not (trabajos and "tool_result" in linea):
             continue
         en_cierre = turno[k] in cierre
         tipo = r.get("type")
@@ -172,6 +217,18 @@ def trabajo_propio(transcript, ids, paso_recibido=None):
                         res[i][0] = True
                         res[i][1].append("lo recibio o lo pidio el usuario")
             elif tipo == "user" and bt == "tool_result":
+                if b.get("tool_use_id") in trabajos:
+                    cmd, en_c = trabajos.pop(b.get("tool_use_id"))
+                    hecho, fallido = _trabajo_de(cmd, _texto_tool_result(b), bool(b.get("is_error")))
+                    nombre = TRABAJO.search(cmd).group(1)
+                    for i in ids:
+                        if i in hecho and not en_c:
+                            res[i][0] = True
+                            res[i][1].append("lo corrigio o cerro (" + nombre + ")")
+                        elif i in hecho:
+                            res[i][1].append("solo " + nombre + " en el cierre")
+                        elif i in fallido:
+                            res[i][1].append("su " + nombre + " fallo")
                 if b.get("tool_use_id") in altas:
                     # Solo el id que journal-emit imprime solo en su linea de stdout: el resto del
                     # texto (stderr con el AVISO de solape, hooks) nombra pendientes ajenos.
@@ -189,15 +246,13 @@ def trabajo_propio(transcript, ids, paso_recibido=None):
                     cmd = str(inp.get("command", ""))
                     if ALTA.search(cmd):
                         altas.add(b.get("id"))
+                    if TRABAJO.search(cmd):
+                        trabajos[b.get("id")] = (cmd, en_cierre)   # cuenta al ver su salida
+                        continue
                     for i in ids:
                         if i not in cmd:
                             continue
-                        if TRABAJO.search(cmd) and not en_cierre:
-                            res[i][0] = True
-                            res[i][1].append("lo corrigio o cerro (" + TRABAJO.search(cmd).group(1) + ")")
-                        elif TRABAJO.search(cmd):
-                            res[i][1].append("solo " + TRABAJO.search(cmd).group(1) + " en el cierre")
-                        elif MANTENIMIENTO.search(cmd):
+                        if MANTENIMIENTO.search(cmd):
                             m = MANTENIMIENTO.search(cmd)
                             res[i][1].append("solo " + (m.group(1) or "marcar-retomar"))
                 elif b.get("name") in HERRAMIENTAS_ACCION:

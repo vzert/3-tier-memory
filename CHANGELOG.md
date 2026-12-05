@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.74.4] - 2026-12-04
+`hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
+que un `pendiente.update`/`resolve` solo cita en su texto, ni el de un evento que fallo
+(`p-547f1cfa5d`). Antes bastaba con que el id apareciera en el comando. Caso real (2026-12-04): un
+`pendiente.update` de otro id fallo por un argumento de mas (`--detalle`) y citaba `p-fdfc2fa06c`
+en su `--text`; ese pendiente entro en `hilo_trabajados` y en los extras del snippet sin que la
+sesion lo tocara.
+
+### Fixed
+- `paso_ajeno._trabajo_de`: de un `update`/`resolve` cuenta el id que journal-emit imprimio solo en
+  su linea (sirve tambien con `--id $i` en un bucle), o el `--id` literal del evento si la salida no
+  trae un error (`journal-emit: <motivo>`, `journal-emit.py: error:`, `Traceback`, `No such file or
+  directory`, `command not found`). Un `--id` de otro tipo en el mismo comando (`relate`, `block`…)
+  no cuenta aunque se imprima. La decision espera al `tool_result` del comando.
+- Medido el 2026-12-04 sobre 49 updates/resolves reales sin la linea del id ni un error: 8 eran
+  exitos con el stdout a `/dev/null`; por eso basta el `--id` literal sin error.
+- Replay sobre las transcripciones locales: de 1375 pares (transcripcion, id) trabajados, 40 dejan
+  de contar y ninguno entra nuevo. Revisados uno por uno: 38 solo citaban el id (en un `--text`, una
+  `--nota`, un `sed`, el otro lado de un `pair` de un bucle) y 2 eran el `--id` de un evento que
+  fallo.
+- `hilos_sin_reconciliar` no cambia: sigue contando como reconciliado cualquier id que un
+  update/resolve nombre.
+
+### Tests
+- `test-hilo-propio.sh` seccion 3c (6 asertos, con el caso real). `tools/mutaciones/m_trabajo_id.py`:
+  5 mutaciones, las 5 caen.
+
 ## [2.74.3] - 2026-12-03
 Solo pruebas. `test-hilo-objetivo.sh` (nueva en 2.74.0) fallaba en Windows en 1 aserto, medido en el
 workflow `platforms` de 2.74.0 (47153468355): `recortado a 200 caracteres con …` salia `200|�`.

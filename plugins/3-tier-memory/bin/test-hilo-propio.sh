@@ -100,6 +100,9 @@ for n, m in enumerate(modos):
                                             "old_string": "a", "new_string": "b"}}]}})
     elif k == "bash":   # bash:<comando> tal cual (seccion 3b)
         bash(v, f"b{n}")
+    elif k == "emit":   # emit:<comando>@@<salida> (seccion 3c): la salida decide si el evento salio bien
+        cmd, _, salida = v.partition("@@")
+        bash(cmd, f"m{n}", salida.replace("\\n", "\n"))
     elif k == "alta":
         bash("python3 journal-emit.py --type pendiente.add --text demo", f"a{n}", v)
     elif k == "alta-solape":   # alta-solape:<nuevo>,<ajeno>: el AVISO de solape nombra al ajeno
@@ -199,6 +202,28 @@ chk "python con la ruta en una variable: cuenta" "plan-consolidacion" "$(planes 
 p = '$PL'
 s = open(p).read(); open(p, 'w').write(s)
 EOF")"
+
+echo "== 3c. hilo_trabajados: de un update/resolve cuenta su --id si no fallo, no un id citado (p-547f1cfa5d, 2.74.4) =="
+trabajados() {  # trabajados MODO... -> valor de hilo_trabajados tras sellar una transcripcion
+  caso; ficha "Proximo paso: x."
+  TX_DIA=2026-11-11 tx "$T/c.jsonl" "$SNIP" "$@"
+  python3 "$BIN/stamp-hilo.py" "$M/sessions/$F.md" --transcript "$T/c.jsonl" >/dev/null 2>&1
+  sed -n '1,/^---$/p' "$M/sessions/$F.md" | sed -n 's/^hilo_trabajados: *//p'
+}
+E="python3 journal-emit.py --memory-dir memory"
+# El caso real (2026-12-04): update de otro id que fallo por un argumento de mas y citaba un tercero.
+chk "update de otro id que fallo y cita un tercero: ninguno de los dos" "p-a000000001" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text 'ver p-a000000003' --detalle x 2>&1 | tail -3@@journal-emit.py: error: unrecognized arguments: --detalle x")"
+chk "update que salio bien y cita un tercero: solo su --id" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text 'ver p-a000000003'@@p-a000000004")"
+chk "resolve que fallo (sys.exit de journal-emit): no cuenta" "p-a000000001" \
+  "$(trabajados "emit:$E --type pendiente.resolve --id p-a000000004 --estado hecho@@journal-emit: --estado debe ser uno de ('resolved', 'superseded', 'abandoned')")"
+chk "update con el stdout a /dev/null y sin error: cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text z >/dev/null && echo ok@@ok")"
+chk "resolve en un bucle (--id \$i): cuentan los ids que imprimio" "p-a000000001, p-a000000004, p-a000000005" \
+  "$(trabajados "emit:for i in p-a000000004 p-a000000005; do $E --type pendiente.resolve --id \$i --estado resolved; done@@p-a000000004\\np-a000000005")"
+chk "relate de otro id en el mismo comando: su id impreso no cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.relate --id p-a000000005 --relacionado plan-otro; $E --type pendiente.update --id p-a000000004 --text z@@p-a000000005\\np-a000000004")"
 
 echo "== 4. checkpoint-audit.py: el paso ajeno bloquea desde 2026-11-11 =="
 caso; ficha "Proximo paso: rotar llaves IAM (p-a000000002)." "$SELLO"
