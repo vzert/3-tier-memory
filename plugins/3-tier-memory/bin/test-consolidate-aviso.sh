@@ -182,6 +182,14 @@ printf -- '---\ntype: learning\n---\n# frag\n\n## Uso\n- Embed 1 → index 0\n- 
 P=$(python3 "$BIN/consolidate-aviso.py" --memory-dir "$M" --pares)
 chk "fragmentos de 2-3 palabras: 0 pares" "0" "$(printf '%s' "$P" | npares)"
 chk "fragmentos: cuentan como cortos" "4" "$(printf '%s' "$P" | campo_p pares_cortos)"
+has "fragmentos: se listan aparte para revisarlos" "$(printf '%s' "$P" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["cortos"], ensure_ascii=False))')" '"titulo_a": "Embed 1 → index 0"'
+has "fragmentos: cada corto trae su id" "$(printf '%s' "$P" | python3 -c 'import json,sys; print(" ".join(sorted(json.load(sys.stdin)["cortos"][0])))')" "id"
+# una regla corta repetida con las mismas palabras SI es un duplicado: no se esconde
+printf -- '---\ntype: learning\n---\n# corta\n\n## Uso\n- **Keep cache warm** — keep cache warm\n- **Keep cache warm** — keep cache warm\n\n## Related\n- [[_learnings]]\n' > "$M/learnings/corta.md"
+P=$(python3 "$BIN/consolidate-aviso.py" --memory-dir "$M" --pares)
+chk "corta repetida con las mismas palabras: sale como par" "corta#v1 corta#v2" "$(printf '%s' "$P" | python3 -c 'import json,sys; print(" ".join(p["a"] + " " + p["b"] for p in json.load(sys.stdin)["pares"]))')"
+chk "corta repetida: los fragmentos siguen fuera" "4" "$(printf '%s' "$P" | campo_p pares_cortos)"
+rm -f "$M/learnings/corta.md"
 # dos listas que reinician: el segundo 1 es 1(2), y el par ya no es "#1 contra #1"
 printf -- '---\ntype: learning\n---\n# pasos\n\n## REST\n1. PATCH al endpoint staged con isArchived false para el item archivado antes de publicar\n2. Otra cosa sin relacion alguna con nada de lo demas aqui escrito hoy\n\n## MCP\n1. PATCH al endpoint staged con isArchived false para el item archivado antes de publicarlo\n\n## Related\n- [[_learnings]]\n' > "$M/learnings/pasos.md"
 P=$(python3 "$BIN/consolidate-aviso.py" --memory-dir "$M" --pares)
@@ -202,6 +210,10 @@ CA --descartar "$ID" >/dev/null 2>&1; chk "sin --nota: sale 2" "2" "$?"
 CA --nota x --pares >/dev/null 2>&1; chk "--nota sin --descartar: sale 2" "2" "$?"
 CA --descartar "$ID" noexiste --nota x >/dev/null 2>&1; chk "un id ajeno: sale 1" "1" "$?"
 chk "un id ajeno: no escribe nada" "no" "$([ -f "$M/.consolidate-descartes.json" ] && echo si || echo no)"
+mkdir "$M/.consolidate-descartes.json.lock"
+CA --descartar "$ID" --nota 'x' >/dev/null 2>&1; chk "candado tomado: sale 1" "1" "$?"
+chk "candado tomado: no escribe nada" "no" "$([ -f "$M/.consolidate-descartes.json" ] && echo si || echo no)"
+rmdir "$M/.consolidate-descartes.json.lock"
 has "descartar: lo dice" "$(CA --descartar "$ID" --nota 'complementarias' 2>&1)" "descartado $ID"
 P=$(CA --pares)
 chk "descartado: 0 pares" "0" "$(printf '%s' "$P" | npares)"
@@ -220,6 +232,9 @@ chk "un lado cambio de texto: el par vuelve" "1" "$(printf '%s' "$P" | npares)"
 chk "un lado cambio de texto: ya no cuenta como descartado" "0" "$(printf '%s' "$P" | campo_p pares_descartados)"
 ID2=$(printf '%s' "$P" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pares"][0]["id"])')
 CA --descartar "$ID2" --nota 'otra vez' >/dev/null
+mkdir "$M/.consolidate-descartes.json.lock"; touch -t 202001010000 "$M/.consolidate-descartes.json.lock"
+CA --descartar "$ID2" --nota 'candado viejo' >/dev/null 2>&1; chk "candado de un proceso muerto: se quita y escribe" "0" "$?"
+chk "candado: se suelta al terminar" "no" "$([ -d "$M/.consolidate-descartes.json.lock" ] && echo si || echo no)"
 printf '{roto' > "$M/.consolidate-descartes.json"
 chk "descartes rotos: el par vuelve a salir" "1" "$(CA --pares | npares)"
 

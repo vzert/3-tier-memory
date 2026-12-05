@@ -180,7 +180,9 @@ It prints JSON: `candidates` (strong pairs ≥ threshold) and `borderline` (top-
    `--decision`) are candidates for Step 1, like `candidates`. `h11` goes to Step 2b.
    Since 2.75.0 each pair carries an `id` and the title of each side (`titulo_a`, `titulo_b`).
    `pares` leaves out two kinds of pair, and counts them: `pares_cortos` (a side with fewer than
-   `min_palabras` distinct words: a list step, a keyword, a table row; these are not rules) and
+   `min_palabras` distinct words: a list step, a keyword, a table row; these are listed apart in
+   `cortos`, with the same fields, so you can skim them; a short pair whose two sides have the
+   same words, numbers included, is a real duplicate and stays in `pares`) and
    `pares_descartados` (pairs already judged as not duplicates, see Step 1). A side of a numbered
    list that restarts in the same file is labelled `N(2)`, `N(3)`…, never the same `#N` twice.
    `crecimiento` is what the session-start notice reported.

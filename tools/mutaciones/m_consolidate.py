@@ -36,7 +36,7 @@ M = {
     "guardar-no-escribe": [
         ("        os.replace(tmp, os.path.join(mem, ESTADO))", "        os.unlink(tmp)")],
     # 2.75.0: pares cortos, numeros repetidos y pares descartados
-    "sin-corte-cortos": [("                if min(palabras(ta), palabras(tb)) < MIN_PALABRAS:", "                if False:")],
+    "sin-corte-cortos": [("                corto = min(palabras(ta), palabras(tb)) < MIN_PALABRAS", "                corto = False")],
     "etiqueta-repetida": [
         ('            out.append((str(num) if vistos[num] == 1 else f"{num}({vistos[num]})", num, t))',
          "            out.append((str(num), num, t))")],
@@ -46,6 +46,10 @@ M = {
     "huella-fija": [("    a, b = sorted((huella(ta), huella(tb)))", '    a, b = "", ""')],
     "descartar-parcial": [("    faltan = [i for i in ids if i not in hoy]",
                            "    faltan = []; ids = [i for i in ids if i in hoy]")],
+    "corto-literal-escondido": [("                if corto and not mismas_palabras(ta, tb):", "                if corto:")],
+    "mismas-palabras-sin-numeros": [('_PALABRA = re.compile(r"\\w+")', '_PALABRA = re.compile(r"[^\\W\\d]+")')],
+    "cortos-sin-lista": [("                    lista_cortos.append(par)", "                    pass")],
+    "descartar-sin-candado": [("    lock = tomar_candado(mem)", '    lock = os.path.join(mem, "no-existe.lock")')],
     "descartar-sin-nota": [('    if a.descartar and not (a.nota or "").strip():', "    if False:")],
     # session-start.sh
     "aviso-solo-agente": [('      human "$CONSOL_AVISO"', "      :")],
