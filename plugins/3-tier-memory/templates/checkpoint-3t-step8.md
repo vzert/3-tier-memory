@@ -489,7 +489,9 @@ Ninguno — <hilo> cerrado: <por que>.
 - Un hilo con hijos en estados distintos toma el estado del que vuelve antes y lo nombra; los demas
   van detras, cada uno con su id y su fecha.
 - `Lo lleva otra sesión` nombra la ficha de esa sesion (`[[sessions/<ficha>]]`), no "otra sesion" a
-  secas: el que retome tiene que poder ir a verla.
+  secas: el que retome tiene que poder ir a verla. `Aparcado hasta` lleva la fecha `AAAA-MM-DD`
+  justo detras y `Esperando a` su fecha de revisar: sin ese dato, o con un `Proximo paso:` debajo,
+  `checkpoint-audit.py` no la toma por el caso 5.
 - El `checkpoint-audit.py` acepta las cuatro y les aplica las mismas guardias que a `Ninguno`
   (`snippet.sigue_abierto`, `snippet.hilo`, `snippet.ninguno_defecto`, `snippet.ninguno_bloqueo`,
   `snippet.ninguno_plan_activo`): una linea de estado tampoco puede tapar trabajo hacible hoy.

@@ -365,18 +365,37 @@ LEE_FICHA = re.compile(r"memory/sessions/([^\s`)\]]+?)\.md")
 # la necesita. Se compara sin tildes, sin mayusculas y con los espacios colapsados.
 FORMAS_UNA_LINEA = (("ninguno", "ninguno"), ("aparcado hasta ", "aparcado"),
                     ("esperando a ", "esperando"), ("lo lleva otra sesion", "otra_sesion"))
+# Lo que cada forma tiene que llevar, ademas de su palabra (§3.3 del diseno). Sin esto, `Aparcado
+# hasta mañana` o `Lo lleva otra sesión` sin la ficha pasaban por buenas (adversario externo de F5):
+#   aparcado    -> la fecha de vuelta, `AAAA-MM-DD`, justo tras `hasta`;
+#   esperando   -> la fecha en que mirar si ya llego (`revisar AAAA-MM-DD`), en cualquier lugar;
+#   otra_sesion -> la ficha de esa sesion, `[[sessions/<ficha>]]`.
+FECHA_TRAS_HASTA = re.compile(r"^aparcado hasta \d{4}-\d{2}-\d{2}(?![\d])")
+FECHA_EN_LINEA = re.compile(r"(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d])")
 
 
 def forma_una_linea(seccion):
     """La forma del cierre de una linea (`ninguno`, `aparcado`, `esperando`, `otra_sesion`), o None
-    si la seccion `## Como retomar` tiene bloque de codigo, esta vacia o empieza por otra cosa."""
+    si la seccion `## Como retomar` tiene bloque de codigo, esta vacia, empieza por otra cosa, le
+    falta el dato de su forma (fecha, ficha), o esconde debajo otra etiqueta del snippet (un
+    `Proximo paso:` en la segunda linea no es una linea de estado: es un paso sin bloque)."""
     s = (seccion or "").strip()
     if not s or "```" in s:
         return None
-    s = " ".join(_sin_tildes(s.strip("*").strip()).lower().split())
+    if any(ETIQUETA.match(l) for l in s.splitlines()[1:]):
+        return None
+    crudo = s
+    s = " ".join(_sin_tildes(s.replace("*", "")).lower().split())
     for prefijo, forma in FORMAS_UNA_LINEA:
-        if s.startswith(prefijo):
-            return forma
+        if not s.startswith(prefijo):
+            continue
+        if forma == "aparcado" and not FECHA_TRAS_HASTA.match(s):
+            return None
+        if forma == "esperando" and not FECHA_EN_LINEA.search(s):
+            return None
+        if forma == "otra_sesion" and "[[sessions/" not in crudo:
+            return None
+        return forma
     return None
 
 

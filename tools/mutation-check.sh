@@ -318,6 +318,10 @@ caso "objetivo: recorte" pendientes_afines.py m_hilo.py $TO "recortado a 200" ob
 # F5 del plan de hilos, entrega 1: la linea de estado y `Tarea principal:`.
 TE=test-linea-estado.sh
 caso "estado: las cuatro formas" pendientes_afines.py m_linea_estado.py $TE "acepta «Aparcado hasta 2026-»" estado-solo-ninguno
+caso "estado: aparcado lleva fecha" pendientes_afines.py m_linea_estado.py $TE "Aparcado sin fecha AAAA-MM-DD: SALTADO" forma-aparcado-sin-fecha
+caso "estado: esperando lleva fecha" pendientes_afines.py m_linea_estado.py $TE "Esperando a sin fecha de revisar: SALTADO" forma-esperando-sin-fecha
+caso "estado: otra sesion lleva ficha" pendientes_afines.py m_linea_estado.py $TE "Lo lleva otra sesion sin la ficha: SALTADO" forma-otra-sin-ficha
+caso "estado: sin paso escondido" pendientes_afines.py m_linea_estado.py $TE "una linea de estado con un Proximo paso escondido debajo: SALTADO" forma-etiqueta-escondida
 caso "estado: audit acepta la forma" checkpoint-audit.py m_linea_estado.py $TE "acepta «Esperando a proveedo»" audit-forma-solo-ninguno
 caso "estado: snippet.hilo la mide" checkpoint-audit.py m_linea_estado.py $TE "«Aparcado hasta 2026-» con un hacible del hilo: snippet.hilo SALTADO" audit-hilo-solo-ninguno
 caso "estado: ninguno_defecto la mide" checkpoint-audit.py m_linea_estado.py $TE "Aparcado con un defecto abierto e inmediato: SALTADO" audit-defecto-solo-ninguno

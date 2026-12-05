@@ -8,6 +8,10 @@ import io, sys
 M = {
     # pendientes_afines.py
     "estado-solo-ninguno": [("        if s.startswith(prefijo):", '        if s.startswith(prefijo) and forma == "ninguno":')],
+    "forma-aparcado-sin-fecha": [('        if forma == "aparcado" and not FECHA_TRAS_HASTA.match(s):', '        if False:')],
+    "forma-esperando-sin-fecha": [('        if forma == "esperando" and not FECHA_EN_LINEA.search(s):', '        if False:')],
+    "forma-otra-sin-ficha": [('        if forma == "otra_sesion" and "[[sessions/" not in crudo:', '        if False:')],
+    "forma-etiqueta-escondida": [("    if any(ETIQUETA.match(l) for l in s.splitlines()[1:]):", "    if False:")],
     "recibido-sin-tarea": [("    if ids_tp or planes_tp:", "    if False:")],
     "tarea-viva-entera": [('    ids_tp, planes_tp = anclas(tarea_viva(campo(snippet, "tarea principal:")))',
                            '    ids_tp, planes_tp = anclas(campo(snippet, "tarea principal:"))')],
