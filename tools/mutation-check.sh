@@ -321,6 +321,9 @@ caso "estado: las cuatro formas" pendientes_afines.py m_linea_estado.py $TE "ace
 caso "estado: aparcado lleva fecha" pendientes_afines.py m_linea_estado.py $TE "Aparcado sin fecha AAAA-MM-DD: SALTADO" forma-aparcado-sin-fecha
 caso "estado: esperando lleva fecha" pendientes_afines.py m_linea_estado.py $TE "Esperando a sin fecha de revisar: SALTADO" forma-esperando-sin-fecha
 caso "estado: otra sesion lleva ficha" pendientes_afines.py m_linea_estado.py $TE "Lo lleva otra sesion sin la ficha: SALTADO" forma-otra-sin-ficha
+caso "estado: esperando con la fecha de revisar" pendientes_afines.py m_linea_estado.py $TE "Esperando a con una fecha que no es la de revisar: SALTADO" forma-esperando-cualquier-fecha
+caso "estado: ficha con nombre" pendientes_afines.py m_linea_estado.py $TE "Lo lleva otra sesion con la ficha vacia: SALTADO" forma-otra-ficha-vacia
+caso "estado: paso tras vineta" pendientes_afines.py m_linea_estado.py $TE "un Proximo paso escondido tras una vineta: SALTADO" forma-vineta
 caso "estado: sin paso escondido" pendientes_afines.py m_linea_estado.py $TE "una linea de estado con un Proximo paso escondido debajo: SALTADO" forma-etiqueta-escondida
 caso "estado: audit acepta la forma" checkpoint-audit.py m_linea_estado.py $TE "acepta «Esperando a proveedo»" audit-forma-solo-ninguno
 caso "estado: snippet.hilo la mide" checkpoint-audit.py m_linea_estado.py $TE "«Aparcado hasta 2026-» con un hacible del hilo: snippet.hilo SALTADO" audit-hilo-solo-ninguno

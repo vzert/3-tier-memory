@@ -13,9 +13,9 @@ aparcada otro pendiente subia a `Proximo paso` y el snippet dejaba de nombrarla.
   [[sessions/<ficha>]]`, o `Ninguno — <hilo> cerrado: …` solo si del hilo no queda nada abierto.
   `checkpoint-audit.py` acepta las cuatro (`pendientes_afines.forma_una_linea`; sin tildes ni
   mayusculas, la palabra primera). Cada una lleva su dato: `Aparcado hasta` la fecha justo detras,
-  `Esperando a` una fecha para mirar, `Lo lleva otra sesión` la ficha `[[sessions/…]]`; sin el, o
-  con otra etiqueta del snippet (`Proximo paso:`) escondida debajo, no es el caso 5 (adversario
-  externo, antes de publicar). Les aplica las guardias que hasta ahora solo miraban `Ninguno`:
+  `Esperando a` su `revisar AAAA-MM-DD`, `Lo lleva otra sesión` la ficha `[[sessions/<ficha>]]` con
+  nombre; sin el, o con otra etiqueta del snippet (`Proximo paso:`) escondida debajo, tambien tras
+  una vineta, no es el caso 5 (adversario externo, dos rondas antes de publicar). Les aplica las guardias que hasta ahora solo miraban `Ninguno`:
   `snippet.hilo`, `snippet.sigue_abierto`, `snippet.ninguno_defecto`, `snippet.ninguno_bloqueo` y
   `snippet.ninguno_plan_activo`. Antes, `Aparcado hasta …` salia SALTADO en `snippet.proximo_paso`.
 - El snippet lleva una linea nueva, `Tarea principal: <tarea> (<id>) — <estado>`, debajo de
@@ -40,7 +40,7 @@ aparcada otro pendiente subia a `Proximo paso` y el snippet dejaba de nombrarla.
 ### Pruebas
 - `test-linea-estado.sh` nueva, en rojo contra 2.74.4. `test-marcar-retomar.sh` seccion 12-bis
   (2 asertos, rojos antes) y `test-hilo-propio.sh` (la linea de estado que piden los avisos se
-  acepta). 17 mutaciones nuevas (`m_linea_estado.py`).
+  acepta). 20 mutaciones nuevas (`m_linea_estado.py`).
 
 ### Limites
 - Nada bloquea todavia que el cierre lleve `Tarea principal:`, ni que esa linea cite el paso

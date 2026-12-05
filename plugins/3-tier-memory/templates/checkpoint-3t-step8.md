@@ -490,7 +490,7 @@ Ninguno — <hilo> cerrado: <por que>.
   van detras, cada uno con su id y su fecha.
 - `Lo lleva otra sesión` nombra la ficha de esa sesion (`[[sessions/<ficha>]]`), no "otra sesion" a
   secas: el que retome tiene que poder ir a verla. `Aparcado hasta` lleva la fecha `AAAA-MM-DD`
-  justo detras y `Esperando a` su fecha de revisar: sin ese dato, o con un `Proximo paso:` debajo,
+  justo detras y `Esperando a` su `revisar AAAA-MM-DD`: sin ese dato, o con un `Proximo paso:` debajo,
   `checkpoint-audit.py` no la toma por el caso 5.
 - El `checkpoint-audit.py` acepta las cuatro y les aplica las mismas guardias que a `Ninguno`
   (`snippet.sigue_abierto`, `snippet.hilo`, `snippet.ninguno_defecto`, `snippet.ninguno_bloqueo`,

@@ -368,10 +368,15 @@ FORMAS_UNA_LINEA = (("ninguno", "ninguno"), ("aparcado hasta ", "aparcado"),
 # Lo que cada forma tiene que llevar, ademas de su palabra (§3.3 del diseno). Sin esto, `Aparcado
 # hasta mañana` o `Lo lleva otra sesión` sin la ficha pasaban por buenas (adversario externo de F5):
 #   aparcado    -> la fecha de vuelta, `AAAA-MM-DD`, justo tras `hasta`;
-#   esperando   -> la fecha en que mirar si ya llego (`revisar AAAA-MM-DD`), en cualquier lugar;
-#   otra_sesion -> la ficha de esa sesion, `[[sessions/<ficha>]]`.
+#   esperando   -> la fecha en que mirar si ya llego: `revisar AAAA-MM-DD` (otra fecha, p. ej. la de
+#                  envio, no dice cuando volver);
+#   otra_sesion -> la ficha de esa sesion, `[[sessions/<ficha>]]`, con nombre.
+# Y una etiqueta del snippet escondida debajo cuenta tambien tras una vineta o un numero
+# (`- Proximo paso: …`, `1. Proximo paso: …`). Adversario externo de F5, rondas 1 y 2.
 FECHA_TRAS_HASTA = re.compile(r"^aparcado hasta \d{4}-\d{2}-\d{2}(?![\d])")
-FECHA_EN_LINEA = re.compile(r"(?<![\d-])\d{4}-\d{2}-\d{2}(?![\d])")
+FECHA_REVISAR = re.compile(r"\brevisar:? \d{4}-\d{2}-\d{2}(?![\d])")
+FICHA_SESION = re.compile(r"\[\[sessions/[^\]\s|]+")
+VINETA = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 
 
 def forma_una_linea(seccion):
@@ -382,7 +387,7 @@ def forma_una_linea(seccion):
     s = (seccion or "").strip()
     if not s or "```" in s:
         return None
-    if any(ETIQUETA.match(l) for l in s.splitlines()[1:]):
+    if any(ETIQUETA.match(VINETA.sub("", l)) for l in s.splitlines()[1:]):
         return None
     crudo = s
     s = " ".join(_sin_tildes(s.replace("*", "")).lower().split())
@@ -391,9 +396,9 @@ def forma_una_linea(seccion):
             continue
         if forma == "aparcado" and not FECHA_TRAS_HASTA.match(s):
             return None
-        if forma == "esperando" and not FECHA_EN_LINEA.search(s):
+        if forma == "esperando" and not FECHA_REVISAR.search(s):
             return None
-        if forma == "otra_sesion" and "[[sessions/" not in crudo:
+        if forma == "otra_sesion" and not FICHA_SESION.search(crudo):
             return None
         return forma
     return None
