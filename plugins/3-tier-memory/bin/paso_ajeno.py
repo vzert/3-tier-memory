@@ -66,6 +66,7 @@ ID_SOLO = re.compile(r"p-[0-9a-f]{10}")  # la linea de stdout de un alta: solo e
 # 2.74.5 (p-547f1cfa5d): de un `update`/`resolve` cuenta solo el pendiente sobre el que actua, y solo si
 # el evento no fallo. `--type` y `--id` de cada llamada a journal-emit, para casar cada `--id` con su tipo.
 TIPO_O_ID = re.compile(r"--(type|id)[\s=]+[\"']?([\w.-]+)")
+VAR_ID = re.compile(r"--id[\s=]+[\"']?\$")  # --id $i / "${ID}": el id lo dice la salida
 # Salida de un journal-emit que fallo: su sys.exit ("journal-emit: <motivo>"), el error de argparse
 # ("journal-emit.py: error:"), una excepcion, o el shell que no encontro el comando. Las lineas
 # `journal-emit: …` que imprime sin fallar (avisos, y las de learning.add/patch que pueden ir en el
@@ -138,34 +139,70 @@ def _es_checkpoint(r):
         for b in _bloques(r))
 
 
+def _tramos(cmd):
+    """El comando partido en sus ordenes simples: corta en `;`, `&&`, `||`, `|` y salto de linea que
+    no van entre comillas. Con comillas sin cerrar, el comando entero es un tramo."""
+    tramos, actual, comilla, k = [], [], None, 0
+    while k < len(cmd):
+        c = cmd[k]
+        if comilla:
+            if c == "\\" and comilla == '"' and k + 1 < len(cmd):
+                actual.append(cmd[k:k + 2]); k += 2; continue
+            if c == comilla:
+                comilla = None
+        elif c in "'\"":
+            comilla = c
+        elif c in ";|\n" or cmd.startswith("&&", k):
+            tramos.append("".join(actual)); actual = []
+            k += 2 if cmd.startswith(("&&", "||"), k) else 1
+            continue
+        actual.append(c); k += 1
+    if comilla:
+        return [cmd]
+    return [t for t in tramos + ["".join(actual)] if t.strip()]
+
+
 def _objetivos(cmd):
-    """({id del --id de un update/resolve}, {id del --id de otro tipo}) del comando. Cada `--id` va con
-    el `--type` mas cercano que lo precede en el comando (o, si ninguno lo precede, el primero que
-    lo sigue). Un `--id $i` (variable o bucle) no aporta nada: ese lo da la salida (`_trabajo_de`)."""
-    marcas = [(m.group(1), m.group(2)) for m in TIPO_O_ID.finditer(cmd)]
-    tipos = [v for k, v in marcas if k == "type"]
-    trabajo, otros, previo = set(), set(), None
-    for k, v in marcas:
-        if k == "type":
-            previo = v
-        elif ID_SOLO.fullmatch(v):
-            tipo = previo or (tipos[0] if tipos else "")
-            (trabajo if TRABAJO.search("--type " + tipo) else otros).add(v)
-    return trabajo, otros
+    """({id del --id de un update/resolve}, {id del --id de otro tipo}, hay `--id $VAR` en un
+    update/resolve). Cada `--id` va con el `--type` de su misma orden (`_tramos`), en cualquier orden
+    de opciones; si su orden no trae `--type` (p. ej. `E="… --type pendiente.update"; $E --id X`), con
+    el `--type` mas cercano que lo precede en el comando, o el primero que lo sigue. Un `--id $i`
+    (variable o bucle) no aporta un id: ese lo da la salida (`_trabajo_de`)."""
+    marcas = [(m.start(), m.group(1), m.group(2)) for m in TIPO_O_ID.finditer(cmd)]
+    tipos = [(pos, v) for pos, k, v in marcas if k == "type"]
+    trabajo, otros, por_salida, pos0 = set(), set(), False, 0
+    for tramo in _tramos(cmd):
+        pos0 = cmd.find(tramo, pos0)
+        propios = [(k, v) for k, v in ((m.group(1), m.group(2)) for m in TIPO_O_ID.finditer(tramo))]
+        tipo_tramo = next((v for k, v in propios if k == "type"), None)
+        for m in TIPO_O_ID.finditer(tramo):
+            if m.group(1) != "id":
+                continue
+            tipo = tipo_tramo
+            if tipo is None:
+                antes = [v for pos, v in tipos if pos < pos0 + m.start()]
+                tipo = antes[-1] if antes else (tipos[0][1] if tipos else "")
+            es_trabajo = bool(TRABAJO.search("--type " + tipo))
+            if ID_SOLO.fullmatch(m.group(2)):
+                (trabajo if es_trabajo else otros).add(m.group(2))
+        if TRABAJO.search(tramo) and VAR_ID.search(tramo):
+            por_salida = True
+    return trabajo, otros, por_salida
 
 
 def _trabajo_de(cmd, salida, es_error):
     """(ids sobre los que el update/resolve del comando actuo y salio bien, ids cuyo update/resolve
-    fallo). Salio bien = journal-emit imprimio el id solo en su linea (como en un alta), o el id es
-    el `--id` literal y la salida no trae un error (el stdout pudo ir a /dev/null: medido el
-    2026-12-04, 8 de 49 updates reales sin la linea del id eran asi). Un id que el comando solo cita
-    (en el --text o en otro evento) nunca cuenta. Caso real (2026-12-04): un `pendiente.update` de otro
-    id que fallo por un argumento de mas citaba p-fdfc2fa06c en su texto, y este entro en
-    hilo_trabajados sin que la sesion lo tocara."""
-    trabajo, otros = _objetivos(cmd)
+    fallo). Salio bien = el id es el `--id` literal del evento y journal-emit lo imprimio solo en su
+    linea, o la salida no trae un error (el stdout pudo ir a /dev/null); con `--id $VAR` (bucle o
+    variable), cada id que la salida imprime solo en su linea. Un id que el comando solo cita (en el
+    --text, en otro evento, en un printf) no cuenta. Caso real (2026-12-04): un `pendiente.update` de
+    otro id que fallo por un argumento de mas citaba p-fdfc2fa06c en su texto, y este entro en
+    hilo_trabajados sin que la sesion lo tocara. Limite: un fallo con su salida tirada
+    (`2>/dev/null || true`) no deja nada que leer y cuenta como exito."""
+    trabajo, otros, por_salida = _objetivos(cmd)
     impresos = {ln.strip() for ln in salida.splitlines() if ID_SOLO.fullmatch(ln.strip())}
     fallo = es_error or bool(FALLO_EMIT.search(salida))
-    ok = {i for i in impresos if i in cmd and (i in trabajo or i not in otros)}
+    ok = {i for i in impresos if i in trabajo or (por_salida and i not in otros)}
     if not fallo:
         ok |= trabajo
     return ok, trabajo - ok

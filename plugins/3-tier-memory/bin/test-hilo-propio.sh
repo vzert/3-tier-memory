@@ -225,6 +225,16 @@ chk "resolve en un bucle (--id \$i): cuentan los ids que imprimio" "p-a000000001
 chk "relate de otro id en el mismo comando: su id impreso no cuenta" "p-a000000001, p-a000000004" \
   "$(trabajados "emit:$E --type pendiente.relate --id p-a000000005 --relacionado plan-otro; $E --type pendiente.update --id p-a000000004 --text z@@p-a000000005\\np-a000000004")"
 
+# Adversario externo de 2.74.5 (r3): formas que perdian trabajo o contaban una cita.
+chk "--id antes de --type tras un relate: el update cuenta, el relate no" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --id p-a000000005 --type pendiente.relate --relacionado plan-otro; $E --id p-a000000004 --type pendiente.update --text z@@p-a000000005\\np-a000000004")"
+chk "resolve en un bucle con los ids de un fichero: cuentan los que imprimio" "p-a000000001, p-a000000004, p-a000000005" \
+  "$(trabajados "emit:for i in \$(cat ids.txt); do $E --type pendiente.resolve --id \$i --estado resolved; done@@p-a000000004\\np-a000000005")"
+chk "printf de un id citado tras un update: solo el --id" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text 'ver p-a000000003'; printf 'p-a000000003\\\\n'@@p-a000000004\\np-a000000003")"
+chk "relate impreso junto a un bucle de resolve: el relate no cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.relate --id p-a000000005 --relacionado plan-otro; for i in p-a000000004; do $E --type pendiente.resolve --id \$i --estado resolved; done@@p-a000000005\\np-a000000004")"
+
 # Adversario de 2.74.5: un learning.add en el mismo Bash imprime "journal-emit: vecinos …" sin fallar.
 chk "learning.add con sus vecinos + resolve a /dev/null: el resolve cuenta" "p-a000000001, p-a000000004" \
   "$(trabajados "emit:$E --type learning.add --topic t --text r; $E --type pendiente.resolve --id p-a000000004 --estado resolved >/dev/null 2>&1@@l-topic-t\\njournal-emit: vecinos de la regla nueva en learnings/t.md (parecido Dice-IDF 0-1):\\n  (ninguna regla viva en el topic)")"

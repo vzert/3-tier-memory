@@ -10,9 +10,12 @@ M = {
     "trabajo-cualquier-cita": [("        ok |= trabajo", "        ok |= trabajo | set(ID_SOLO.findall(cmd))")],
     "trabajo-sin-fallo": [("    fallo = es_error or bool(FALLO_EMIT.search(salida))", "    fallo = es_error")],
     "trabajo-solo-linea": [("        ok |= trabajo", "        pass")],
-    "trabajo-sin-impresos": [("    ok = {i for i in impresos if i in cmd and (i in trabajo or i not in otros)}", "    ok = set()")],
+    "trabajo-sin-impresos": [("    ok = {i for i in impresos if i in trabajo or (por_salida and i not in otros)}", "    ok = set()")],
+    "trabajo-sin-tramos": [("    for tramo in _tramos(cmd):", "    for tramo in [cmd]:")],
+    "trabajo-printf-cuenta": [("(por_salida and i not in otros)}", "i not in otros}")],
+    "trabajo-sin-variable": [("        if TRABAJO.search(tramo) and VAR_ID.search(tramo):", "        if False:")],
     "trabajo-vecinos-fallo": [('|DUPLICADO|vecinos "', '|DUPLICADO|NADA "')],
-    "trabajo-relate-impreso": [("(i in trabajo or i not in otros)}", "True}")],
+    "trabajo-relate-impreso": [("(por_salida and i not in otros)}", "por_salida}")],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""

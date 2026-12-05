@@ -9,26 +9,34 @@ en su `--text`; ese pendiente entro en `hilo_trabajados` y en los extras del sni
 sesion lo tocara.
 
 ### Fixed
-- `paso_ajeno._trabajo_de`: de un `update`/`resolve` cuenta el id que journal-emit imprimio solo en
-  su linea (sirve tambien con `--id $i` en un bucle), o el `--id` literal del evento si la salida no
-  trae un error (`journal-emit: <motivo>`, `journal-emit.py: error:`, `Traceback`, `No such file or
+- `paso_ajeno._trabajo_de`: de un `update`/`resolve` cuenta su `--id` literal si journal-emit lo
+  imprimio solo en su linea o si la salida no trae un error; con `--id $VAR` (un bucle, una
+  variable), cada id que la salida imprime solo en su linea. Un id que el comando solo cita (en el
+  `--text`, en otro evento, en un `printf`) no cuenta. Cada `--id` va con el `--type` de su misma
+  orden (el comando se parte en `;`, `&&`, `||`, `|` y saltos de linea fuera de comillas), en
+  cualquier orden de opciones. Error = la salida trae una de estas lineas (`journal-emit: <motivo>`, `journal-emit.py: error:`, `Traceback`, `No such file or
   directory`, `command not found`). Las lineas `journal-emit: …` que journal-emit imprime sin fallar
   (avisos, y `vecinos …`, `learnings/<topic>.md …`, `la regla ya tiene …`, `--todas sigue sin …` de
   un `learning.add`/`patch` en el mismo Bash) no cuentan como error. Un `--id` de otro tipo en el mismo comando (`relate`, `block`…)
   no cuenta aunque se imprima. La decision espera al `tool_result` del comando.
-- Medido el 2026-12-04 sobre 49 updates/resolves reales sin la linea del id ni un error: 8 eran
-  exitos con el stdout a `/dev/null`; por eso basta el `--id` literal sin error.
-- Replay sobre las transcripciones locales: de 1375 pares (transcripcion, id) trabajados, 40 dejan
-  de contar y ninguno entra nuevo. Revisados uno por uno: 39 solo citaban el id (en un `--text`, una
-  `--nota`, un `sed`, el otro lado de un `pair` de un bucle) y 1 era el `--id` de un evento que
-  fallo. (La primera version de este CHANGELOG decia 38 y 2; el adversario la corrigio.)
+- Medido el 2026-12-04 sobre las transcripciones locales, por id: de 18 `--id` literales cuya salida
+  no trae la linea del id ni un error, 16 van en un comando con `/dev/null`; por eso basta el `--id`
+  literal sin error. (La primera version decia "8 de 49", contado por comando; el adversario externo
+  no pudo reproducirla.)
+- Limite declarado: un fallo con su salida tirada (`2>/dev/null || true`) no deja nada que leer y
+  cuenta como exito.
+- Replay sobre las transcripciones locales (2026-12-05, sin contar los ids de prueba de la sesion que
+  hizo el cambio): de 1464 pares (transcripcion, id) trabajados, 42 dejan de contar y ninguno entra
+  nuevo. Revisados uno por uno: 41 solo citaban el id (en un `--text`, una `--nota`, un `sed`, el
+  otro lado de un `pair` de un bucle, un heredoc que edita un test, la salida de un `grep -o`) y 1
+  era el `--id` de un evento que fallo.
 - `hilos_sin_reconciliar` no cambia: sigue contando como reconciliado cualquier id que un
   update/resolve nombre.
 
 ### Tests
-- `test-hilo-propio.sh` seccion 3c (8 asertos, con el caso real, y una guardia que lee cada print a
+- `test-hilo-propio.sh` seccion 3c (12 asertos, con el caso real, y una guardia que lee cada print a
   stderr de `journal-emit.py` y exige que ninguno calce como error). `tools/mutaciones/m_trabajo_id.py`:
-  6 mutaciones, las 6 caen. `ajeno-cierre-cuenta` (m_paso_ajeno.py) apunta a la linea nueva.
+  9 mutaciones, las 9 caen. `ajeno-cierre-cuenta` (m_paso_ajeno.py) apunta a la linea nueva.
 
 ## [2.74.4] - 2026-12-04
 El sello (`stamp-hilo.py`) y el aviso de snippet viejo aceptan una linea `Proyecto: …` justo
