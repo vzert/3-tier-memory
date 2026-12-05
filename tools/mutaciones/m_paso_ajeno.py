@@ -10,8 +10,8 @@ import io, sys
 # Cada sustitucion tiene que calzar EXACTAMENTE una vez; si no, imprime 0 -> SIN PROBAR.
 M = {
     # paso_ajeno.py
-    "ajeno-cierre-cuenta": [("                        if TRABAJO.search(cmd) and not en_cierre:",
-                             "                        if TRABAJO.search(cmd):")],
+    "ajeno-cierre-cuenta": [("                        if i in hecho and not en_c:",
+                             "                        if i in hecho:")],
     "ajeno-mensaje-cuenta": [('                if b.get("type") == "tool_use" and b.get("name") in HERRAMIENTAS_ACCION \\',
                               '                if b.get("type") == "tool_use" \\')],
     "ajeno-sin-ventana": [("                    or ahora - _epoch(r, mtime) > horas * 3600:",
