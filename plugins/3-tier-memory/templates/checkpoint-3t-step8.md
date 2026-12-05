@@ -347,7 +347,8 @@ Reglas para llenar los slots:
   esta misma ficha publico (su titulo o `## Cambios realizados`). **Medir lo que acabas de
   publicar no es inmediato**: hacen falta sesiones que arranquen con esa version instalada. Ese
   pendiente lleva `_revisar` (`--revisar` al crearlo, o `pendiente.window`; hoy+5 si nadie dijo
-  otra fecha) y el paso es otro accionable hoy o `ninguno — <p-…> se mide desde <fecha>`. No
+  otra fecha) y el paso es otro accionable hoy o, si no queda ninguno, la linea `Aparcado hasta
+  <fecha> — <hilo>: <p-…> se mide desde esa fecha`. No
   cuenta lo que la sesion siguiente si puede hacer: un banco o repo desechable montado a
   proposito, "tras /reload-plugins", "en una sesion nueva". Tambien marca `ninguno`
   cuando la ficha deja un pendiente propio abierto, sin `_revisar` futuro y sin `_bloqueado` (o

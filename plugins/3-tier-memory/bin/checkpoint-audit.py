@@ -1527,7 +1527,8 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                     problemas.append(f"{espera}: no se puede hacer en la sesion siguiente. Ponle "
                                      "`_revisar` al pendiente (`pendiente.window --revisar "
                                      "<fecha>`, o `--revisar` al crearlo) y el paso es otro "
-                                     "accionable hoy o `ninguno — <p-…> se mide desde <fecha>`. "
+                                     "accionable hoy o la linea `Aparcado hasta <fecha> — <hilo>: <p-…> se mide desde "
+                                     "esa fecha`. "
                                      "Si es un falso positivo (lo hace la sesion siguiente sin "
                                      "esperar a nadie: un banco o repo desechable, \"tras "
                                      "/reload-plugins\", \"en una sesion nueva\"), escribelo asi "
@@ -2014,8 +2015,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                               f"{len(compartido)} ficha(s) mas de hoy ya dejan el mismo "
                               "`Proximo paso` (aviso, no bloquea)", compartido,
                               corrige="pregunta a esa sesion por SendMessage si sigue con el paso; "
-                                      "si lo lleva ella, rehaz tu snippet con otro paso o `ninguno — "
-                                      "lo lleva <ficha>`; si lo tomas tu, dilo en la revision del "
+                                      "si lo lleva ella, rehaz tu snippet con otro paso o `Lo lleva "
+                                      "otra sesión — <hilo>: <tarea> (<id>) en [[sessions/<ficha>]]`; "
+                                      "si lo tomas tu, dilo en la revision del "
                                       "cierre"))
         else:
             h.append(Hallazgo(HECHO, "snippet.paso_compartido",
@@ -2096,7 +2098,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                                   ajenos,
                                   corrige="el paso es el trabajo de este hilo: si no lo trabajaste, "
                                           "usa el siguiente de tu hilo (pendientes_afines.py --hilo) o "
-                                          "`ninguno — no queda trabajo de este hilo`; recibirlo en los "
+                                          "la linea de estado (`Aparcado hasta …`, `Esperando a …`, `Lo "
+                                          "lleva otra sesión — …`, o `Ninguno — <hilo> cerrado: …` si "
+                                          "no queda nada del hilo); recibirlo en los "
                                           "extras del snippet, ligarlo, desbloquearlo o marcarlo en el "
                                           "cierre no lo hace tuyo"))
             else:
@@ -2110,7 +2114,8 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                                   "pendiente(s) del `Proximo paso` en las ultimas 2 h y no ha cerrado" + nota,
                                   choques,
                                   corrige="pregunta por SendMessage (ListAgents) si esa ventana lo "
-                                          "lleva; si lo lleva, `ninguno — lo lleva otra sesion` o el "
+                                          "lleva; si lo lleva, `Lo lleva otra sesión — <hilo>: <tarea> "
+                                          "(<id>) en [[sessions/<ficha>]]` o el "
                                           "siguiente de tu hilo"))
             else:
                 h.append(Hallazgo(HECHO, "snippet.paso_otra_ventana",
@@ -2170,7 +2175,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                                       "del fichero sin `.md`, con `plan-` delante si no lo trae; con "
                                       "`--revisar AAAA-MM-DD` si espera una fecha). Esa fase es el "
                                       "`Proximo paso` solo si esta sesion la trabajo; si no, el "
-                                      "snippet se queda `ninguno — <plan> espera <que>` (2.63.43: "
+                                      "snippet se queda en la linea de estado del plan (`Aparcado "
+                                      "hasta <fecha> — <plan>: …` o `Esperando a <quien> — <plan>: "
+                                      "…`) (2.63.43: "
                                       "rellenar el paso con trabajo ajeno duplico trabajo en la "
                                       "auditoria del 2026-10-22). Si el plan ya no tiene nada "
                                       "abierto, cierralo con `plan.upsert` (status completed)"))

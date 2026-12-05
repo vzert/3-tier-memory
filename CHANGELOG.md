@@ -26,11 +26,17 @@ aparcada otro pendiente subia a `Proximo paso` y el snippet dejaba de nombrarla.
   pendientes (`pendientes-ahora.py`, con caida a `paso` si el 3-tier-memory instalado es anterior).
 - `checkpoint-close-guard.sh`: un Edit que solo toca `Tarea principal:` tambien pide la revision del
   cierre (`MARCAS_EDIT`). Sus consejos de rehacer el paso proponen la linea de estado.
+- Con el estado `cerrada; sigue <id>` la tarea principal es el id que sigue
+  (`pendientes_afines.tarea_viva`): el cerrado no se sella ni dispara el aviso de snippet viejo.
+- Los consejos (`corrige`) del audit que proponian `ninguno — …` para trabajo aparcado o de otra
+  sesion (`snippet.proximo_paso` por espera de uso, `paso_compartido`, `paso_no_trabajado`,
+  `paso_otra_ventana`, `ninguno_plan_activo`) proponen ahora la linea de estado.
 - `print-como-retomar.py` no cambia: ya imprimia cualquier linea sin bloque como el caso 5.
 
 ### Pruebas
-- `test-linea-estado.sh` nueva: 39 asertos, 21 en rojo contra 2.74.4. `test-marcar-retomar.sh`
-  seccion 12-bis (2 asertos, rojos antes). 12 mutaciones nuevas (`m_linea_estado.py`).
+- `test-linea-estado.sh` nueva, en rojo contra 2.74.4. `test-marcar-retomar.sh` seccion 12-bis
+  (2 asertos, rojos antes) y `test-hilo-propio.sh` (la linea de estado que piden los avisos se
+  acepta). 13 mutaciones nuevas (`m_linea_estado.py`).
 
 ### Limites
 - Nada bloquea todavia que el cierre lleve `Tarea principal:`, ni que `Lo lleva otra sesión` nombre

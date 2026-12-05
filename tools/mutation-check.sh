@@ -322,6 +322,7 @@ caso "estado: audit acepta la forma" checkpoint-audit.py m_linea_estado.py $TE "
 caso "estado: snippet.hilo la mide" checkpoint-audit.py m_linea_estado.py $TE "«Aparcado hasta 2026-» con un hacible del hilo: snippet.hilo SALTADO" audit-hilo-solo-ninguno
 caso "estado: ninguno_defecto la mide" checkpoint-audit.py m_linea_estado.py $TE "Aparcado con un defecto abierto e inmediato: SALTADO" audit-defecto-solo-ninguno
 caso "tarea: recibido la lee" pendientes_afines.py m_linea_estado.py $TE "caso 3: paso = tarea principal" recibido-sin-tarea
+caso "tarea: cerrada; sigue" pendientes_afines.py m_linea_estado.py $TE "cerrada; sigue <id>: la tarea principal es la que sigue" tarea-viva-entera
 caso "tarea: caso 2 sin hoy" pendientes_afines.py m_linea_estado.py $TE "caso 2: tarea principal = paso, hoy vacio" hoy-repite-paso
 caso "tarea: etiqueta" pendientes_afines.py m_linea_estado.py $TE "Tarea principal: corta el campo del Proximo paso" etiqueta-sin-tarea
 caso "tarea: hilo lee hilo_hoy" pendientes_afines.py m_linea_estado.py $TE "el paso de hoy recibido esta en el hilo" hilo-sin-hoy

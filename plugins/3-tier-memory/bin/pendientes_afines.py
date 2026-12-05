@@ -396,6 +396,23 @@ def campo(snippet, inicio):
     return None
 
 
+SIGUE = re.compile(r"\bsigue\b", re.I)
+
+
+def tarea_viva(linea):
+    """La parte de `Tarea principal:` que nombra el trabajo abierto. Con el estado `cerrada; sigue
+    <id>` (diseno de F3 §3.1) el id de antes de `sigue` ya se cerro: el hilo sigue en el de despues.
+    Si tras el ultimo `sigue` no hay ningun id ni plan, la linea entera (no se pierde el ancla)."""
+    if not linea:
+        return linea
+    partes = SIGUE.split(linea)
+    if len(partes) > 1:
+        ids, planes = anclas(partes[-1])
+        if ids or planes:
+            return partes[-1]
+    return linea
+
+
 def recibido(snippet):
     """Lo que trae un snippet `Retomamos:`: {paso, hoy, recibidos, heredados, retoma}.
 
@@ -423,7 +440,7 @@ def recibido(snippet):
     # F5: el `Proximo paso` es lo de hoy y puede no ser la tarea principal (caso 3 del diseno de F3:
     # sellarlo como paso recibido repetia H2 en el sello). Un `Tarea principal:` sin ids no cambia
     # nada: no hay de donde anclar el hilo.
-    ids_tp, planes_tp = anclas(campo(snippet, "tarea principal:"))
+    ids_tp, planes_tp = anclas(tarea_viva(campo(snippet, "tarea principal:")))
     if ids_tp or planes_tp:
         hoy = sorted(ids_paso) + sorted({canonica(x) for x in planes if canonica(x)})
         ids_paso, planes = ids_tp, planes_tp
@@ -906,8 +923,9 @@ def ficha_de_la_sesion(ficha_path, transcripcion, session_id):
 
 
 def paso_recibido_de(ficha_path=None, transcripcion=None):
-    """Los ids del `Proximo paso` que la sesion recibio (pieza 1). Primero el sello de la ficha
-    (`hilo_paso`, si stamp-hilo.py ya corrio); si no, la transcripcion. [] si nada."""
+    """Los ids de la tarea principal que la sesion recibio (pieza 1): su `Tarea principal:` si el
+    snippet la traia (F5), si no su `Proximo paso`. Primero el sello de la ficha (`hilo_paso`, si
+    stamp-hilo.py ya corrio); si no, la transcripcion. [] si nada."""
     if ficha_path and os.path.isfile(ficha_path):
         with open(ficha_path, encoding="utf-8", errors="replace") as fh:
             fm = frontmatter(fh.read())

@@ -137,6 +137,32 @@ Tarea principal: el colector demo — aparcada.
 Proximo paso: avisar si los datos se quedan viejos ($HOYP)."
 chk "Tarea principal sin ids: no cambia nada" "$HOYP |  | $HOYP" "$(afi x "$R" "$SINID")"
 
+CERRADA="Retomamos: colector demo — el envio se cerro; sigue la publicacion.
+
+Tarea principal: envio del colector ($PARK) — cerrada; sigue p-c3c3c3c3c3.
+
+Proximo paso: avisar si los datos se quedan viejos ($HOYP)."
+chk "cerrada; sigue <id>: la tarea principal es la que sigue, no la cerrada" "p-c3c3c3c3c3 | $HOYP | p-c3c3c3c3c3 $HOYP" "$(afi x "$R" "$CERRADA")"
+SIGUE_SIN_ID="Retomamos: colector demo.
+
+Tarea principal: colector demo ($PARK) — aparcada hasta 2026-11-25; sigue abierta.
+
+Proximo paso: avisar si los datos se quedan viejos ($HOYP)."
+chk "un sigue sin id detras no pierde el ancla" "$PARK | $HOYP | $PARK $HOYP" "$(afi x "$R" "$SIGUE_SIN_ID")"
+# El aviso de snippet viejo (UserPromptSubmit) no salta por el id ya cerrado de `cerrada; sigue`.
+memoria hacible
+# El envio ($PARK) esta cerrado: fuera de las casillas abiertas y en la fila mensual.
+python3 -I -c 'import sys;p=sys.argv[1];t=open(p,encoding="utf-8").read().splitlines(True);open(p,"w",encoding="utf-8").write("".join(l for l in t if sys.argv[2] not in l))' "$M/_pendientes.md" "$PARK"
+printf -- '- [ ] Publicar en main — _creado: 2026-11-21_ — _id: p-c3c3c3c3c3_\n' >> "$M/_pendientes.md"
+printf -- '| # | Pendiente | Prioridad | Creado | Origen | Resuelto | Sesion resolucion |\n|---|---|---|---|---|---|---|\n| 1 | Envio — _id: %s_ | Alta | 2026-11-20 | x | 2026-11-21 | demo |\n' "$PARK" > "$M/pendientes/2026-11.md"
+AV='import importlib.util,sys
+s=importlib.util.spec_from_file_location("v",sys.argv[1]);v=importlib.util.module_from_spec(s);s.loader.exec_module(v)
+print(len(v.avisos(sys.argv[3], sys.argv[2])))'
+chk "snippet-vigente: cerrada; sigue no avisa del id cerrado" "0" "$(python3 -c "$AV" "$BIN/snippet-vigente.py" "$M" "$CERRADA")"
+chk "snippet-vigente: un Proximo paso cerrado si avisa (como antes)" "1" "$(python3 -c "$AV" "$BIN/snippet-vigente.py" "$M" "Retomamos: x.
+
+Proximo paso: hacer $PARK.")"
+
 echo "== 5. stamp-hilo.py sella la tarea principal, no el secundario (caso 3) =="
 FICHA="$M/sessions/$SLUG.md"
 trans() {

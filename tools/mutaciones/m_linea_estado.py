@@ -9,6 +9,8 @@ M = {
     # pendientes_afines.py
     "estado-solo-ninguno": [("        if s.startswith(prefijo):", '        if s.startswith(prefijo) and forma == "ninguno":')],
     "recibido-sin-tarea": [("    if ids_tp or planes_tp:", "    if False:")],
+    "tarea-viva-entera": [('    ids_tp, planes_tp = anclas(tarea_viva(campo(snippet, "tarea principal:")))',
+                           '    ids_tp, planes_tp = anclas(campo(snippet, "tarea principal:"))')],
     "hoy-repite-paso": [("    hoy = [x for x in hoy if x not in paso_l]", "    hoy = hoy")],
     "etiqueta-sin-tarea": [('ETIQUETA = re.compile(r"^\\s*\\**\\s*(retomamos:|tarea principal:|lee\\s|',
                             'ETIQUETA = re.compile(r"^\\s*\\**\\s*(retomamos:|lee\\s|')],
