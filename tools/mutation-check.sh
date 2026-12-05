@@ -549,6 +549,7 @@ caso "trabajo: cualquier cita"     paso_ajeno.py m_trabajo_id.py test-hilo-propi
 caso "trabajo: sin fallo"           paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "resolve que fallo" trabajo-sin-fallo
 caso "trabajo: solo linea del id"   paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "stdout a /dev/null" trabajo-solo-linea
 caso "trabajo: sin ids impresos"    paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "resolve en un bucle" trabajo-sin-impresos
+caso "trabajo: vecinos es fallo"     paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "learning.add con sus vecinos" trabajo-vecinos-fallo
 caso "trabajo: relate impreso"      paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "relate de otro id" trabajo-relate-impreso
 
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).

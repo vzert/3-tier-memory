@@ -66,10 +66,13 @@ ID_SOLO = re.compile(r"p-[0-9a-f]{10}")  # la linea de stdout de un alta: solo e
 # 2.74.5 (p-547f1cfa5d): de un `update`/`resolve` cuenta solo el pendiente sobre el que actua, y solo si
 # el evento no fallo. `--type` y `--id` de cada llamada a journal-emit, para casar cada `--id` con su tipo.
 TIPO_O_ID = re.compile(r"--(type|id)[\s=]+[\"']?([\w.-]+)")
-# Salida de un journal-emit que fallo: su sys.exit ("journal-emit: <motivo>"; sus avisos dicen AVISO,
-# aviso, ligado, bloqueado sin o DUPLICADO y el evento se escribe igual), el error de argparse
-# ("journal-emit.py: error:"), una excepcion, o el shell que no encontro el comando.
-FALLO_EMIT = re.compile(r"(?m)^(?:journal-emit: (?!AVISO|aviso|ligado|bloqueado sin|DUPLICADO)"
+# Salida de un journal-emit que fallo: su sys.exit ("journal-emit: <motivo>"), el error de argparse
+# ("journal-emit.py: error:"), una excepcion, o el shell que no encontro el comando. Las lineas
+# `journal-emit: …` que imprime sin fallar (avisos, y las de learning.add/patch que pueden ir en el
+# mismo Bash que un update callado: vecinos, learnings/<topic>.md, "la regla ya tiene", --todas) no
+# cuentan; test-hilo-propio.sh 3c lee cada print a stderr de journal-emit.py y exige que no calce aqui.
+FALLO_EMIT = re.compile(r"(?m)^(?:journal-emit: (?!AVISO|aviso|ligado|bloqueado sin|DUPLICADO|vecinos "
+                        r"|learnings/|la regla ya tiene|--todas sigue sin)"
                         r"|journal-emit\.py: error:|Traceback \(most recent)"
                         r"|[Nn]o such file or directory|command not found")
 # Para la regla por id nombrado (2.65.0): bloquear tambien reconcilia el pendiente que se nombra.

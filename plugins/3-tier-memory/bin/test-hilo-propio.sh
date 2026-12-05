@@ -225,6 +225,38 @@ chk "resolve en un bucle (--id \$i): cuentan los ids que imprimio" "p-a000000001
 chk "relate de otro id en el mismo comando: su id impreso no cuenta" "p-a000000001, p-a000000004" \
   "$(trabajados "emit:$E --type pendiente.relate --id p-a000000005 --relacionado plan-otro; $E --type pendiente.update --id p-a000000004 --text z@@p-a000000005\\np-a000000004")"
 
+# Adversario de 2.74.5: un learning.add en el mismo Bash imprime "journal-emit: vecinos …" sin fallar.
+chk "learning.add con sus vecinos + resolve a /dev/null: el resolve cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type learning.add --topic t --text r; $E --type pendiente.resolve --id p-a000000004 --estado resolved >/dev/null 2>&1@@l-topic-t\\njournal-emit: vecinos de la regla nueva en learnings/t.md (parecido Dice-IDF 0-1):\\n  (ninguna regla viva en el topic)")"
+# Guardia: ninguna linea que journal-emit imprime a stderr SIN salir (print(..., file=sys.stderr))
+# cuenta como fallo. Una linea nueva de aviso que calce con FALLO_EMIT pone esto en rojo.
+guardia_avisos() {
+  PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python3 - "$BIN" <<'GUARDIA'
+import ast, os, sys
+sys.path.insert(0, sys.argv[1]); import paso_ajeno as pa
+t = ast.parse(open(os.path.join(sys.argv[1], "journal-emit.py"), encoding="utf-8").read())
+malas, vistas = [], 0
+for n in ast.walk(t):
+    if not (isinstance(n, ast.Call) and getattr(n.func, "id", None) == "print" and n.args
+            and any(k.arg == "file" for k in n.keywords)):
+        continue
+    a = n.args[0]
+    while isinstance(a, ast.BinOp):
+        a = a.left
+    if isinstance(a, ast.Constant) and isinstance(a.value, str):
+        txt = a.value
+    elif isinstance(a, ast.JoinedStr):
+        txt = "".join(v.value if isinstance(v, ast.Constant) else "X" for v in a.values)
+    else:
+        continue
+    vistas += 1
+    if pa.FALLO_EMIT.search(txt):
+        malas.append(str(n.lineno) + ": " + txt[:60])
+print("ok" if not malas and vistas >= 10 else "vistas=%d calzan: %s" % (vistas, malas))
+GUARDIA
+}
+chk "ningun print a stderr de journal-emit.py calza con FALLO_EMIT" "ok" "$(guardia_avisos)"
+
 echo "== 4. checkpoint-audit.py: el paso ajeno bloquea desde 2026-11-11 =="
 caso; ficha "Proximo paso: rotar llaves IAM (p-a000000002)." "$SELLO"
 tx "$P/propia.jsonl" "$SNIP" toca:p-a000000001

@@ -11,6 +11,7 @@ M = {
     "trabajo-sin-fallo": [("    fallo = es_error or bool(FALLO_EMIT.search(salida))", "    fallo = es_error")],
     "trabajo-solo-linea": [("        ok |= trabajo", "        pass")],
     "trabajo-sin-impresos": [("    ok = {i for i in impresos if i in cmd and (i in trabajo or i not in otros)}", "    ok = set()")],
+    "trabajo-vecinos-fallo": [('|DUPLICADO|vecinos "', '|DUPLICADO|NADA "')],
     "trabajo-relate-impreso": [("(i in trabajo or i not in otros)}", "True}")],
 }
 

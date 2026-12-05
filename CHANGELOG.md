@@ -12,20 +12,23 @@ sesion lo tocara.
 - `paso_ajeno._trabajo_de`: de un `update`/`resolve` cuenta el id que journal-emit imprimio solo en
   su linea (sirve tambien con `--id $i` en un bucle), o el `--id` literal del evento si la salida no
   trae un error (`journal-emit: <motivo>`, `journal-emit.py: error:`, `Traceback`, `No such file or
-  directory`, `command not found`). Un `--id` de otro tipo en el mismo comando (`relate`, `block`…)
+  directory`, `command not found`). Las lineas `journal-emit: …` que journal-emit imprime sin fallar
+  (avisos, y `vecinos …`, `learnings/<topic>.md …`, `la regla ya tiene …`, `--todas sigue sin …` de
+  un `learning.add`/`patch` en el mismo Bash) no cuentan como error. Un `--id` de otro tipo en el mismo comando (`relate`, `block`…)
   no cuenta aunque se imprima. La decision espera al `tool_result` del comando.
 - Medido el 2026-12-04 sobre 49 updates/resolves reales sin la linea del id ni un error: 8 eran
   exitos con el stdout a `/dev/null`; por eso basta el `--id` literal sin error.
 - Replay sobre las transcripciones locales: de 1375 pares (transcripcion, id) trabajados, 40 dejan
-  de contar y ninguno entra nuevo. Revisados uno por uno: 38 solo citaban el id (en un `--text`, una
-  `--nota`, un `sed`, el otro lado de un `pair` de un bucle) y 2 eran el `--id` de un evento que
-  fallo.
+  de contar y ninguno entra nuevo. Revisados uno por uno: 39 solo citaban el id (en un `--text`, una
+  `--nota`, un `sed`, el otro lado de un `pair` de un bucle) y 1 era el `--id` de un evento que
+  fallo. (La primera version de este CHANGELOG decia 38 y 2; el adversario la corrigio.)
 - `hilos_sin_reconciliar` no cambia: sigue contando como reconciliado cualquier id que un
   update/resolve nombre.
 
 ### Tests
-- `test-hilo-propio.sh` seccion 3c (6 asertos, con el caso real). `tools/mutaciones/m_trabajo_id.py`:
-  5 mutaciones, las 5 caen.
+- `test-hilo-propio.sh` seccion 3c (8 asertos, con el caso real, y una guardia que lee cada print a
+  stderr de `journal-emit.py` y exige que ninguno calce como error). `tools/mutaciones/m_trabajo_id.py`:
+  6 mutaciones, las 6 caen. `ajeno-cierre-cuenta` (m_paso_ajeno.py) apunta a la linea nueva.
 
 ## [2.74.4] - 2026-12-04
 El sello (`stamp-hilo.py`) y el aviso de snippet viejo aceptan una linea `Proyecto: …` justo
