@@ -1465,15 +1465,21 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         h.append(Hallazgo(DISENO, "snippet.proximo_paso",
                           "`## Como retomar` aun trae su placeholder: Step 8 corre despues de "
                           "esta auditoria (el hook de cierre la vuelve a correr)"))
-    elif "```" not in sec_retomar and not sec_retomar.strip().strip("*").lower().startswith("ninguno"):
-        # Sin fence, la unica forma valida es la linea del caso 5 (`Ninguno — …`, Step 8a). Tratar
-        # cualquier seccion sin fence como caso 5 dejaba pasar el caso 4 con solo quitarle las
-        # comillas triples (adversario externo, ronda 1, sobre una ficha real de proyecto-vps).
+    elif "```" not in sec_retomar and not _afines_mod().forma_una_linea(sec_retomar):
+        # Sin fence, la unica forma valida es la linea del caso 5 (Step 8a). Tratar cualquier
+        # seccion sin fence como caso 5 dejaba pasar el caso 4 con solo quitarle las comillas
+        # triples (adversario externo, ronda 1, sobre una ficha real de proyecto-vps). Desde F5 del
+        # plan de hilos la linea empieza por el estado del hilo: `Ninguno`, `Aparcado hasta`,
+        # `Esperando a` o `Lo lleva otra sesion` (pendientes_afines.forma_una_linea).
         h.append(Hallazgo(SALTADO, "snippet.proximo_paso",
                           "`## Como retomar` no tiene bloque de codigo y no es la linea del caso 5 "
-                          "(`Ninguno — …`)",
-                          corrige="escribe el snippet dentro de ``` (Step 8a) o, si nada se retoma, "
-                                  "la linea `Ninguno — <motivo>`"))
+                          "(`Ninguno — …`, `Aparcado hasta …`, `Esperando a …` o `Lo lleva otra "
+                          "sesión — …`)",
+                          corrige="escribe el snippet dentro de ``` (Step 8a) o, si hoy no hay nada "
+                                  "que hacer, la linea de una sola forma que empieza por el estado "
+                                  "del hilo (`Aparcado hasta AAAA-MM-DD — …`, `Esperando a <quien> "
+                                  "(revisar AAAA-MM-DD) — …`, `Lo lleva otra sesión — …`, o "
+                                  "`Ninguno — <hilo> cerrado: …` si no queda nada del hilo)"))
     elif "```" not in sec_retomar:
         h.append(Hallazgo(HECHO, "snippet.proximo_paso",
                           "bloque colapsado (caso 5): sin `Proximo paso:` que medir"))
@@ -1596,8 +1602,10 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # El caso 5 colapsado (`Ninguno — …` sin bloque) es el mismo `ninguno` que dentro del bloque y
     # tambien se mide: sin esto, quitar el bloque tapaba un heredado hacible, que la guardia del
     # colapso (snippet.sigue_abierto) no ve porque solo cuenta los propios (p-3f22a1cba1).
-    colapsado = ("```" not in sec_retomar and "<filled in Step 8>" not in sec_retomar
-                 and sec_retomar.strip().strip("*").lower().startswith("ninguno"))
+    # F5: las cuatro formas de una linea (`Aparcado hasta`, `Esperando a`, `Lo lleva otra sesion`)
+    # tambien: un `Aparcado` con un hacible del hilo deja sin paso el trabajo de hoy igual.
+    colapsado = ("<filled in Step 8>" not in sec_retomar
+                 and bool(_afines_mod().forma_una_linea(sec_retomar)))
     if ((pp is not None and "```" in sec_retomar or colapsado)
             and fecha_ficha and fecha_ficha >= DESDE_HILO):
         af = _afines_mod()
@@ -1630,8 +1638,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             else:
                 motivo = {1: "nacido en esta sesion", 2: "del hilo propio"}[primero["grupo"]]
                 h.append(Hallazgo(SALTADO, "snippet.hilo",
-                                  "el bloque colapsado (`Ninguno — …`) deja sin paso un pendiente "
-                                  "hacible del hilo" if colapsado else
+                                  "el bloque colapsado (`Ninguno`, `Aparcado`, `Esperando` o `Lo "
+                                  "lleva otra sesión`) deja sin paso un pendiente hacible del hilo"
+                                  if colapsado else
                                   "`Proximo paso:` no es el primero del hilo",
                                   [f"el primero es {primero['id']} ({primero['prio']}, {motivo})"
                                    + ("" if colapsado else
@@ -1737,7 +1746,10 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # veredicto del adversario en el transcript es `break` sin `[GOAL-CLOSE-WAIVED` detras; se
     # levanta citando en `## Bugs fixed` un `_pendiente:` todavia abierto (el defecto quedo
     # registrado). Aplica al caso 5 colapsado y al `Proximo paso: ninguno`/`nada accionable`.
-    colapsado = "```" not in sec_retomar and sec_retomar.strip().strip("*").lower().startswith("ninguno")
+    # F5: las cuatro formas de una linea (pendientes_afines.forma_una_linea). Lo mismo leen
+    # `snippet.ninguno_bloqueo` y `snippet.ninguno_plan_activo` (es_ninguno_snip): un `Aparcado
+    # hasta …` tampoco puede tapar un defecto abierto, un bloqueo que es una decision o un plan.
+    colapsado = bool(_afines_mod().forma_una_linea(sec_retomar))
     es_ninguno_snip = colapsado or bool(pp and pp.lower().startswith(("ninguno", "nada accionable")))
     if "<filled in Step 8>" in sec_retomar or not es_ninguno_snip:
         h.append(Hallazgo(HECHO, "snippet.ninguno_defecto", "el snippet no es `ninguno`: no aplica"))
@@ -2058,13 +2070,14 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             # la sesion edito) tampoco es ajeno.
             recibido = None
             if bloquea:
-                sello_paso = af_p.sello(texto)[0]
+                # F5: `hilo_paso` + `hilo_hoy` (con `Tarea principal:` el paso recibido va en hoy).
+                sello_paso = af_p.recibidos_sello(texto)
                 if sello_paso:
                     recibido = {x for x in sello_paso if x.startswith("p-")}
                 else:
                     snip = af_p.snippet_de_transcripcion(transcript)
                     if snip:
-                        recibido = {x for x in af_p.recibido(snip)["paso"] if x.startswith("p-")}
+                        recibido = {x for x in af_p.recibido(snip)["recibidos"] if x.startswith("p-")}
             propio = pa.trabajo_propio(transcript, ids_paso, recibido)
             del_hilo = set()
             if bloquea and os.path.exists(os.path.join(memory_dir, "_pendientes.md")):

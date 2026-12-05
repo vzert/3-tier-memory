@@ -152,7 +152,9 @@ def main(argv):
     ids = ids_del_paso(pa.proximo_paso(texto), pa)
     fm = pa.frontmatter(texto)
     retoma = (fm.get("hilo_retoma") or "").strip()
-    consumidos = [i for i in pa.lista(fm.get("hilo_paso")) if i.startswith("p-")] if retoma else []
+    # F5: la marca `_retomar` va en los ids del `Proximo paso`; con `Tarea principal:` esos quedan
+    # en `hilo_hoy`, no en `hilo_paso` (pendientes_afines.recibidos_sello lee los dos).
+    consumidos = [i for i in pa.recibidos_sello(texto) if i.startswith("p-")] if retoma else []
     if not ids and not consumidos:
         return 0
     if not os.path.isfile(pend_path):

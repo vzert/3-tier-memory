@@ -781,8 +781,9 @@ sin preguntar al usuario (es un dato, no una decision):
   `active` va siempre así; ver Step 5, "Cada fase abierta");
 - el pendiente continua uno que ya existe (otra sesion): `--relacionado <su id>`.
 **La liga al paso recibido la pone `journal-emit.py` solo (2.57.0, p-b282a8cfc4)**: si esta sesion
-arranco con un snippet `Retomamos:`, todo `pendiente.add` queda ligado a los ids de su `Proximo
-paso`, y lo avisa por stderr (`ligado al paso recibido: …`). No lo pases tu ni lo quites: es la
+arranco con un snippet `Retomamos:`, todo `pendiente.add` queda ligado a los ids de su tarea
+principal (la linea `Tarea principal:` si la trae, desde F5 del plan de hilos; si no, su `Proximo
+paso`), y lo avisa por stderr (`ligado al paso recibido: …`). No lo pases tu ni lo quites: es la
 decision de Victor del 2026-10-13 (sin ella, `_relacionado` estaba en 3 de 617 pendientes). Lo lee
 del sello de la ficha (5c-bis) o, antes de sellar, de la transcripcion de `CLAUDE_CODE_SESSION_ID`.
 Los `--relacionado` de abajo se suman a esa liga.
@@ -1480,7 +1481,9 @@ fi
 ```
 
 Lee el primer mensaje de la transcripcion; si es un snippet `Retomamos:`, escribe en el
-frontmatter `hilo_paso`, `hilo_heredados` (los ids del paso, de la linea de extras y
+frontmatter `hilo_paso` (los ids de su `Tarea principal:` si la trae, desde F5; si no, los de su
+`Proximo paso`), `hilo_hoy` (solo con `Tarea principal:`: los ids del `Proximo paso`, lo hacible
+hoy), `hilo_heredados` (los ids de la tarea principal, de la linea de extras y
 de `quedan N en el hilo`) y `hilo_saltos` (cuantas sesiones seguidas lleva cada heredado sin ser el
 paso; desde 2.70.0 ya no ordena el hilo), y `hilo_retoma` (la ficha que el snippet mandaba leer; con ella 8a2 quita la marca
 `_retomar` que esta sesion consumio, 2.63.42). Desde 2.70.0 escribe ademas, en cada corrida y con o

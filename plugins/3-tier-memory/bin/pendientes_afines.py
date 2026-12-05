@@ -351,10 +351,33 @@ QUEDAN = re.compile(r"^quedan\s+\d+\s+en\s+el\s+hilo\b", re.I)
 # Las etiquetas del snippet de Step 8a. Un campo va desde su etiqueta hasta la siguiente o hasta
 # una linea en blanco: los snippets viejos parten el `Proximo paso` en varias lineas (medido: 4 de
 # los 10 pasos "mas cortos" eran cortes si se leia solo la primera).
-ETIQUETA = re.compile(r"^\s*\**\s*(retomamos:|lee\s|pr[oó]ximo paso:|pr[oó]xima acci[oó]n:|"
-                      r"no repitas:|terminas cuando:|antes de actuar|si ese paso es corto|"
-                      r"quedan\s+\d+\s+en\s+el\s+hilo)", re.I)
+ETIQUETA = re.compile(r"^\s*\**\s*(retomamos:|tarea principal:|lee\s|pr[oó]ximo paso:|"
+                      r"pr[oó]xima acci[oó]n:|no repitas:|terminas cuando:|antes de actuar|"
+                      r"si ese paso es corto|quedan\s+\d+\s+en\s+el\s+hilo)", re.I)
 LEE_FICHA = re.compile(r"memory/sessions/([^\s`)\]]+?)\.md")
+
+# --- El cierre de una linea (F5 del plan de hilos, entrega 1) ---------------------------------
+# Diseno [[research/diseno-cierre-hilos-f3]] §3.3, aprobado por Victor el 2026-12-02: si hoy no hay
+# nada que hacer, `## Como retomar` es UNA linea sin bloque que empieza por el estado del hilo.
+# Hasta F5 la unica forma era `Ninguno — …`, y `Ninguno` escondia trabajo aparcado (H1). Las cuatro
+# formas son estas; `Ninguno` queda solo para el hilo cerrado. Las lee checkpoint-audit.py (las
+# guardias del colapso); print-como-retomar.py imprime cualquier linea sin bloque igual, asi que no
+# la necesita. Se compara sin tildes, sin mayusculas y con los espacios colapsados.
+FORMAS_UNA_LINEA = (("ninguno", "ninguno"), ("aparcado hasta ", "aparcado"),
+                    ("esperando a ", "esperando"), ("lo lleva otra sesion", "otra_sesion"))
+
+
+def forma_una_linea(seccion):
+    """La forma del cierre de una linea (`ninguno`, `aparcado`, `esperando`, `otra_sesion`), o None
+    si la seccion `## Como retomar` tiene bloque de codigo, esta vacia o empieza por otra cosa."""
+    s = (seccion or "").strip()
+    if not s or "```" in s:
+        return None
+    s = " ".join(_sin_tildes(s.strip("*").strip()).lower().split())
+    for prefijo, forma in FORMAS_UNA_LINEA:
+        if s.startswith(prefijo):
+            return forma
+    return None
 
 
 def campo(snippet, inicio):
@@ -374,10 +397,15 @@ def campo(snippet, inicio):
 
 
 def recibido(snippet):
-    """Lo que trae un snippet `Retomamos:`: {paso, heredados, retoma}.
+    """Lo que trae un snippet `Retomamos:`: {paso, hoy, recibidos, heredados, retoma}.
 
-    paso      = ids `p-…` y `plan-…` (canonicos) del `Proximo paso` (o `Proxima accion`);
-    heredados = ids `p-…` del paso, de la linea de extras y de la linea `quedan N en el hilo`;
+    paso      = ids `p-…` y `plan-…` (canonicos) de la TAREA PRINCIPAL: la linea `Tarea principal:`
+                si cita alguno (F5, diseno de F3 §3.1); si no, el `Proximo paso` (o `Proxima
+                accion`), como hasta 2.74.x;
+    hoy       = con `Tarea principal:`, los ids del `Proximo paso` (lo hacible hoy, que puede ser
+                otra cosa: caso 3 del diseno). Sin ella, []: el paso ya es la tarea principal;
+    recibidos = paso + hoy, sin repetir: todo lo que la sesion recibio como trabajo;
+    heredados = ids `p-…` de la tarea principal, de la linea de extras y de `quedan N en el hilo`;
     retoma    = el slug de la ficha que el snippet manda leer (la sesion que lo escribio); lo usa
                 stamp-hilo.py para leer los `hilo_saltos` de esa ficha."""
     paso = campo(snippet, "proximo paso:") or campo(snippet, "próximo paso:") \
@@ -391,13 +419,25 @@ def recibido(snippet):
         paso = next((l for l in (snippet or "").splitlines()
                      if l.strip().strip("*").strip().lower().startswith("retomamos:")), None)
     ids_paso, planes = anclas(paso)
+    hoy = []
+    # F5: el `Proximo paso` es lo de hoy y puede no ser la tarea principal (caso 3 del diseno de F3:
+    # sellarlo como paso recibido repetia H2 en el sello). Un `Tarea principal:` sin ids no cambia
+    # nada: no hay de donde anclar el hilo.
+    ids_tp, planes_tp = anclas(campo(snippet, "tarea principal:"))
+    if ids_tp or planes_tp:
+        hoy = sorted(ids_paso) + sorted({canonica(x) for x in planes if canonica(x)})
+        ids_paso, planes = ids_tp, planes_tp
     planes_c = sorted({canonica(x) for x in planes if canonica(x)})
     heredados = set(ids_paso)
     for inicio in ("si ese paso es corto", "quedan"):
         heredados |= anclas(campo(snippet, inicio))[0]
     m = LEE_FICHA.search(snippet or "")
-    return {"paso": sorted(ids_paso) + planes_c, "heredados": sorted(heredados),
-            "retoma": m.group(1) if m else None}
+    paso_l = sorted(ids_paso) + planes_c
+    # Caso 2 del diseno: la tarea principal ES el paso de hoy. Lo que ya esta en `paso` no se repite
+    # en `hoy`, asi que ese snippet se sella igual que uno sin `Tarea principal:`.
+    hoy = [x for x in hoy if x not in paso_l]
+    return {"paso": paso_l, "hoy": hoy, "recibidos": paso_l + hoy,
+            "heredados": sorted(heredados), "retoma": m.group(1) if m else None}
 
 
 def frontmatter(texto):
@@ -435,6 +475,15 @@ def sello(ficha_texto):
     return lista(fm.get("hilo_paso")), lista(fm.get("hilo_heredados")), saltos(fm.get("hilo_saltos"))
 
 
+def recibidos_sello(ficha_texto):
+    """Todo lo que la sesion recibio segun su sello: `hilo_paso` (la tarea principal) y, desde F5,
+    `hilo_hoy` (el `Proximo paso` recibido cuando era otra cosa), sin repetir. Lo usan los que
+    preguntan "¿esto lo recibio la sesion?" (el hilo, marcar-retomar, snippet-vigente, el audit)."""
+    fm = frontmatter(ficha_texto)
+    paso = lista(fm.get("hilo_paso"))
+    return paso + [x for x in lista(fm.get("hilo_hoy")) if x not in paso]
+
+
 def hacible(p, hoy):
     """Se puede hacer en la sesion siguiente: sin `_revisar` de hoy o futuro (tiene su
     recordatorio), sin una fecha `AAAA-MM-DD` futura en el texto, y sin `_bloqueado` salvo que su
@@ -470,7 +519,9 @@ def hilo(ficha_texto, pend_path, slug=None, hoy=None):
     if not os.path.isfile(pend_path):
         return []
     todos = pendientes(pend_path)
-    paso_rec, _heredados, _salt = sello(ficha_texto)
+    # F5: tambien `hilo_hoy`, el `Proximo paso` recibido junto a una `Tarea principal:` distinta.
+    paso_rec = recibidos_sello(ficha_texto)
+    _heredados = sello(ficha_texto)[1]  # no entran (2.70.0); la mutacion hilo-con-heredados los suma
     fm = frontmatter(ficha_texto)
     trabajados = set(lista(fm.get("hilo_trabajados")))
     nuevos = {p["id"] for p in todos if slug and p["origen"] == slug}
