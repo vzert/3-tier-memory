@@ -9,9 +9,11 @@
 #   4. H11: una regla viva cuyo TITULO dice que corrige a otra avisa; la misma frase en el cuerpo
 #      no; y el flujo correcto (learning.update de la original + learning.retire de la correctora
 #      superada por la original) por el journal real la calla sin cuarentena;
-#   5. --pares saca los pares fuertes de un topic y no cuenta una retirada; desde 2.75.0 no saca
-#      fragmentos cortos (pasos, keywords), distingue dos listas que reinician (1 y 1(2)) y no
-#      vuelve a sacar un par descartado con --descartar mientras el texto de sus lados no cambie;
+#   5. --pares saca los pares fuertes de un topic y no cuenta una retirada; desde 2.75.0 aparta
+#      los fragmentos cortos (pasos, keywords) en la lista `cortos`, salvo que los dos lados tengan
+#      las mismas palabras (una regla corta repetida si es duplicado), distingue dos listas que
+#      reinician (1 y 1(2)) y no vuelve a sacar un par descartado con --descartar mientras el
+#      texto de sus lados no cambie; --descartar toma un candado y sin el no escribe;
 #   6. session-start.sh lleva la linea a los dos canales, solo si hay algo, y no en Paperclip;
 #   7. --aviso nunca rompe el arranque: sin memory/ o con un fallo, sale 0 y calla.
 set -u
