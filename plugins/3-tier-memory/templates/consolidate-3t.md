@@ -178,6 +178,11 @@ It prints JSON: `candidates` (strong pairs ≥ threshold) and `borderline` (top-
 ```
    `pares` (same topic, parecido ≥ 0.5, the threshold at which `learning.add` refuses without a
    `--decision`) are candidates for Step 1, like `candidates`. `h11` goes to Step 2b.
+   Since 2.75.0 each pair carries an `id` and the title of each side (`titulo_a`, `titulo_b`).
+   `pares` leaves out two kinds of pair, and counts them: `pares_cortos` (a side with fewer than
+   `min_palabras` distinct words: a list step, a keyword, a table row; these are not rules) and
+   `pares_descartados` (pairs already judged as not duplicates, see Step 1). A side of a numbered
+   list that restarts in the same file is labelled `N(2)`, `N(3)`…, never the same `#N` twice.
    `crecimiento` is what the session-start notice reported.
 
 **EARLY-EXIT:** if `candidates`, `borderline`, `pares` AND `h11` are all empty, print:
@@ -208,6 +213,16 @@ DEDUP:
 ```
 
 Apply only the merges the user approves (or all, if the user said "consolida todo").
+
+For each pair from `pares` you judged is NOT a duplicate (complementary rules, steps of one
+procedure, records of different pages), record the decision so the next run does not show it again:
+```bash
+python3 "$JBIN/consolidate-aviso.py" --memory-dir "$MEMORY_DIR" --descartar <id> [<id>…] --nota "<why: one line>"
+```
+It writes `memory/.consolidate-descartes.json` and keys each pair by the text of both sides: if
+either side changes later, the pair comes back. Use the `id` from this run's `pares`; an id it
+does not know aborts without writing. Never record a pair you did not judge, and never record a
+pair the user chose to merge. A merged pair goes away on its own when one side is retired.
 When merging:
 - Keep the clearest phrasing; preserve any unique detail from the other(s).
 - If N has detail M lacks, fold it into M through the journal (M keeps its number):

@@ -35,6 +35,18 @@ M = {
     "aviso-sin-guarda": [("        except Exception:", "        except ZeroDivisionError:")],
     "guardar-no-escribe": [
         ("        os.replace(tmp, os.path.join(mem, ESTADO))", "        os.unlink(tmp)")],
+    # 2.75.0: pares cortos, numeros repetidos y pares descartados
+    "sin-corte-cortos": [("                if min(palabras(ta), palabras(tb)) < MIN_PALABRAS:", "                if False:")],
+    "etiqueta-repetida": [
+        ('            out.append((str(num) if vistos[num] == 1 else f"{num}({vistos[num]})", num, t))',
+         "            out.append((str(num), num, t))")],
+    "descarte-ignorado": [("                if pid in descartes:", "                if False:")],
+    "huella-literal": [('    t = " ".join(learning_marks.sin_marca(texto or "").split())',
+                        '    t = learning_marks.sin_marca(texto or "")')],
+    "huella-fija": [("    a, b = sorted((huella(ta), huella(tb)))", '    a, b = "", ""')],
+    "descartar-parcial": [("    faltan = [i for i in ids if i not in hoy]",
+                           "    faltan = []; ids = [i for i in ids if i in hoy]")],
+    "descartar-sin-nota": [('    if a.descartar and not (a.nota or "").strip():', "    if False:")],
     # session-start.sh
     "aviso-solo-agente": [('      human "$CONSOL_AVISO"', "      :")],
     # si los agentes de Paperclip no se detectan, la linea les llega: el aserto de Paperclip cae

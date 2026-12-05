@@ -9,7 +9,9 @@
 #   4. H11: una regla viva cuyo TITULO dice que corrige a otra avisa; la misma frase en el cuerpo
 #      no; y el flujo correcto (learning.update de la original + learning.retire de la correctora
 #      superada por la original) por el journal real la calla sin cuarentena;
-#   5. --pares saca los pares fuertes de un topic y no cuenta una retirada;
+#   5. --pares saca los pares fuertes de un topic y no cuenta una retirada; desde 2.75.0 no saca
+#      fragmentos cortos (pasos, keywords), distingue dos listas que reinician (1 y 1(2)) y no
+#      vuelve a sacar un par descartado con --descartar mientras el texto de sus lados no cambie;
 #   6. session-start.sh lleva la linea a los dos canales, solo si hay algo, y no en Paperclip;
 #   7. --aviso nunca rompe el arranque: sin memory/ o con un fallo, sale 0 y calla.
 set -u
@@ -171,6 +173,55 @@ chk "con la 5 retirada: 0 pares" "0" "$(printf '%s' "$P" | python3 -c 'import js
 J=$(python3 "$BIN/consolidate-aviso.py" --memory-dir "$M" --json)
 has "--json trae las tres senales" "$J" '"crecimiento"'
 has "--json trae h11" "$J" '"h11"'
+
+echo "== 8b. --pares: sin fragmentos cortos, con etiquetas unicas, con los duplicados largos (2.75.0) =="
+npares() { python3 -c 'import json,sys; print(len(json.load(sys.stdin)["pares"]))'; }
+campo_p() { python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$1"; }
+fixture
+printf -- '---\ntype: learning\n---\n# frag\n\n## Uso\n- Embed 1 → index 0\n- Embed 2 → index 1\n- Embed 7 → index 6\n- GSC MCP: por verificar\n- PostHog MCP: por verificar\n\n## Related\n- [[_learnings]]\n' > "$M/learnings/frag.md"
+P=$(python3 "$BIN/consolidate-aviso.py" --memory-dir "$M" --pares)
+chk "fragmentos de 2-3 palabras: 0 pares" "0" "$(printf '%s' "$P" | npares)"
+chk "fragmentos: cuentan como cortos" "4" "$(printf '%s' "$P" | campo_p pares_cortos)"
+# dos listas que reinician: el segundo 1 es 1(2), y el par ya no es "#1 contra #1"
+printf -- '---\ntype: learning\n---\n# pasos\n\n## REST\n1. PATCH al endpoint staged con isArchived false para el item archivado antes de publicar\n2. Otra cosa sin relacion alguna con nada de lo demas aqui escrito hoy\n\n## MCP\n1. PATCH al endpoint staged con isArchived false para el item archivado antes de publicarlo\n\n## Related\n- [[_learnings]]\n' > "$M/learnings/pasos.md"
+P=$(python3 "$BIN/consolidate-aviso.py" --memory-dir "$M" --pares)
+has "numero repetido: segundo lado 1(2)" "$P" '"b": "pasos#1(2)"'
+hasnt "numero repetido: nunca el mismo id en los dos lados" "$P" '"b": "pasos#1"'
+has "el par trae su id" "$P" '"id": "'
+has "el par trae el titulo de cada lado" "$P" '"titulo_a": "PATCH al endpoint staged'
+# control positivo: dos vinetas largas casi iguales (la forma de los 2 duplicados reales) salen
+fixture
+printf -- '---\ntype: learning\n---\n# ds\n\n## Notas\n- **paste-batch.js CodeMirror setValue fail**: paste-batch.js falla con CodeMirror setValue failed cuando Chrome tiene un modal abierto; usar paste-embed-cdp.js individual\n- **paste-batch.js no compatible con panel publish abierto**: paste-batch.js falla con CodeMirror setValue failed si Chrome tiene el panel abierto; usar paste-embed-cdp.js individual\n\n## Related\n- [[_learnings]]\n' > "$M/learnings/ds.md"
+P=$(python3 "$BIN/consolidate-aviso.py" --memory-dir "$M" --pares)
+chk "vinetas largas duplicadas: el par sale" "1" "$(printf '%s' "$P" | npares)"
+
+echo "== 8c. --descartar: el par juzgado no vuelve, salvo que cambie su texto (2.75.0) =="
+CA() { python3 "$BIN/consolidate-aviso.py" --memory-dir "$M" "$@"; }
+ID=$(CA --pares | python3 -c 'import json,sys; print(json.load(sys.stdin)["pares"][0]["id"])')
+CA --descartar "$ID" >/dev/null 2>&1; chk "sin --nota: sale 2" "2" "$?"
+CA --nota x --pares >/dev/null 2>&1; chk "--nota sin --descartar: sale 2" "2" "$?"
+CA --descartar "$ID" noexiste --nota x >/dev/null 2>&1; chk "un id ajeno: sale 1" "1" "$?"
+chk "un id ajeno: no escribe nada" "no" "$([ -f "$M/.consolidate-descartes.json" ] && echo si || echo no)"
+has "descartar: lo dice" "$(CA --descartar "$ID" --nota 'complementarias' 2>&1)" "descartado $ID"
+P=$(CA --pares)
+chk "descartado: 0 pares" "0" "$(printf '%s' "$P" | npares)"
+chk "descartado: se cuenta" "1" "$(printf '%s' "$P" | campo_p pares_descartados)"
+has "--json tambien cuenta el descartado" "$(CA --json)" '"pares_descartados": 1'
+has "la nota queda guardada" "$(cat "$M/.consolidate-descartes.json")" '"nota": "complementarias"'
+CA --guardar-estado >/dev/null
+chk "--guardar-estado no borra los descartes" "0" "$(CA --pares | npares)"
+sed -i.bak 's/cuando Chrome tiene un modal/cuando  Chrome   tiene un modal/' "$M/learnings/ds.md"; rm -f "$M/learnings/ds.md.bak"
+chk "solo espacios distintos: sigue descartado" "0" "$(CA --pares | npares)"
+OUT=$(compact 2>&1)
+hasnt "el compactador no lo ve fuera del journal" "$(cat "$M/.journal/out-of-band.log" 2>/dev/null)" "consolidate-descartes"
+sed -i.bak 's/cuando  Chrome   tiene un modal abierto/cuando Chrome tiene un modal abierto o el editor cerrado/' "$M/learnings/ds.md"; rm -f "$M/learnings/ds.md.bak"
+P=$(CA --pares)
+chk "un lado cambio de texto: el par vuelve" "1" "$(printf '%s' "$P" | npares)"
+chk "un lado cambio de texto: ya no cuenta como descartado" "0" "$(printf '%s' "$P" | campo_p pares_descartados)"
+ID2=$(printf '%s' "$P" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pares"][0]["id"])')
+CA --descartar "$ID2" --nota 'otra vez' >/dev/null
+printf '{roto' > "$M/.consolidate-descartes.json"
+chk "descartes rotos: el par vuelve a salir" "1" "$(CA --pares | npares)"
 
 echo "== 9. --aviso no rompe nunca: sin memory/, sin learnings/, con un topic ilegible =="
 chk "memory inexistente: sale 0" "0" "$(python3 "$BIN/consolidate-aviso.py" --memory-dir "$T/no-existe" --aviso >/dev/null 2>&1; echo $?)"

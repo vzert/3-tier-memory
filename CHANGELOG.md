@@ -1,5 +1,34 @@
 # Changelog
 
+## [2.75.0] - 2026-12-05
+`/consolidate-3t` dejaba de servir en un topic escrito en vinetas o en pasos: de 71 pares de un
+proyecto real, 2 eran duplicados. Los otros 69 eran pasos de una lista, keywords sueltas, filas de
+ejemplo o registros de paginas distintas, y volvian a salir en cada corrida (`p-544eefaf58`,
+`p-f9023cb1b1`, reportados por otra sesion).
+
+### Fixed
+- `consolidate-aviso.py --pares/--json` no saca un par con un lado de menos de 6 palabras
+  distintas (`MIN_PALABRAS`). "Embed 1 → index 0" contra "Embed 2 → index 1" daba parecido 1.0.
+  El corte va despues de puntuar, para no cambiar el IDF del topic. Lo cuenta en `pares_cortos`.
+  Medido sobre el proyecto real: 26 de los 69 pares falsos caen; los 2 duplicados reales (15 a 23
+  palabras por lado) y el par 376/409 de este repo siguen saliendo.
+- Dos listas numeradas que reinician en el mismo fichero daban el par "#6 contra #6", y el texto de
+  un lado tapaba al otro. La segunda aparicion se llama `6(2)`. El conteo de crecimiento y H11 no
+  cambian.
+
+### Added
+- `consolidate-aviso.py --descartar <id>… --nota "<motivo>"`: registra en
+  `memory/.consolidate-descartes.json` los pares que se juzgaron y no son duplicados. El par se
+  guarda por la huella del texto de sus dos lados (espacios colapsados): reformatear no lo reabre,
+  cambiar una palabra si. Un id que no esta entre los pares de hoy aborta sin escribir. Un fichero
+  roto vale como vacio: los pares vuelven a salir. `--pares` y `--json` cuentan los descartados en
+  `pares_descartados`, y cada par trae ahora su `id` y el titulo de cada lado.
+- `/consolidate-3t` Step 1 dice cuando descartar un par. `/audit-3t` informa `pares_cortos` y
+  `pares_descartados` junto a `pares`. `/migrate-learnings-3t` (criterio c2) usa los mismos pares,
+  asi que un par descartado ya no lo bloquea.
+- `test-consolidate-aviso.sh` secciones 8b y 8c (22 asertos) y 7 mutaciones nuevas en
+  `m_consolidate.py`.
+
 ## [2.74.5] - 2026-12-04
 `hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
 que un `pendiente.update`/`resolve` solo cita en su texto, ni el de un evento que fallo
