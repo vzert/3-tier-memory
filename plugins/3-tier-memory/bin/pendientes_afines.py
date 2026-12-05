@@ -396,13 +396,14 @@ def campo(snippet, inicio):
     return None
 
 
-SIGUE = re.compile(r"\bsigue\b", re.I)
+SIGUE = re.compile(r"\bcerrad[oa]s?\b[^\n]*?\bsigue\b", re.I)
 
 
 def tarea_viva(linea):
     """La parte de `Tarea principal:` que nombra el trabajo abierto. Con el estado `cerrada; sigue
     <id>` (diseno de F3 §3.1) el id de antes de `sigue` ya se cerro: el hilo sigue en el de despues.
-    Si tras el ultimo `sigue` no hay ningun id ni plan, la linea entera (no se pierde el ancla)."""
+    Solo con `cerrada`/`cerrado` delante: un `sigue aparcada …` no corta nada. Si tras ese `sigue`
+    no hay ningun id ni plan, la linea entera (no se pierde el ancla)."""
     if not linea:
         return linea
     partes = SIGUE.split(linea)

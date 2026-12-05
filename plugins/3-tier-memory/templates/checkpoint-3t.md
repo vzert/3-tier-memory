@@ -1722,8 +1722,8 @@ muestreo escribe en su log, no en la salida de la tarea), y ponla en UNA de esta
 | **Viva pero falla** | su salida o su log solo trae errores (timeouts, conexion rechazada) o no crece desde hace mucho mas que su intervalo | no la paras por tu cuenta si se usa: lo dices en el reporte con la linea que falla, y en el `Proximo paso` dices que sus datos no sirven desde esa hora |
 | **No se** | no puedes decidir si algo la necesita | preguntas al usuario (AskUserQuestion, o el canal del supervisor si la sesion esta supervisada) antes de cerrar, con tu recomendacion |
 
-Si alguna queda en **Se usa**, la sesion deja trabajo que retomar: el caso 5 de Step 8 (`Ninguno`)
-no aplica. No relances nada con nohup ni launchd para que sobreviva: eso lo decide el usuario.
+Si alguna queda en **Se usa**, la sesion deja trabajo que retomar: el caso 5 de Step 8 (la linea de
+estado sin bloque) no aplica. No relances nada con nohup ni launchd para que sobreviva: eso lo decide el usuario.
 
 Si el script imprime `resumen: abiertas=?`, no pudo leer el transcript (falta
 `$CLAUDE_CODE_SESSION_ID`): dilo en el reporte y revisa de memoria lo que lanzaste en segundo plano.

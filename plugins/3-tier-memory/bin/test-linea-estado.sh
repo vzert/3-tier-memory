@@ -148,6 +148,12 @@ SIGUE_SIN_ID="Retomamos: colector demo.
 Tarea principal: colector demo ($PARK) — aparcada hasta 2026-11-25; sigue abierta.
 
 Proximo paso: avisar si los datos se quedan viejos ($HOYP)."
+SIGUE_OTRO="Retomamos: colector demo.
+
+Tarea principal: colector demo ($PARK) — sigue aparcada hasta 2026-11-25; depende de p-c3c3c3c3c3.
+
+Proximo paso: avisar si los datos se quedan viejos ($HOYP)."
+chk "sigue sin cerrada delante no corta: la tarea principal sigue siendo la suya" "$PARK p-c3c3c3c3c3 | $HOYP | $PARK p-c3c3c3c3c3 $HOYP" "$(afi x "$R" "$SIGUE_OTRO")"
 chk "un sigue sin id detras no pierde el ancla" "$PARK | $HOYP | $PARK $HOYP" "$(afi x "$R" "$SIGUE_SIN_ID")"
 # El aviso de snippet viejo (UserPromptSubmit) no salta por el id ya cerrado de `cerrada; sigue`.
 memoria hacible

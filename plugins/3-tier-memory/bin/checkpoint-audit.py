@@ -1497,7 +1497,8 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         if CASO4_GENERICO.search(pp):
             problemas.append("es el caso 4 generico (\"revisar _pendientes.md y proponer "
                              "siguiente prioridad\"), quitado en 2.33.0: o hay un candidato real "
-                             "de los casos 1-3, o es el caso 5 (`ninguno — …`)")
+                             "de los casos 1-3, o es el caso 5 (la linea de estado: `Aparcado hasta …`, "
+                             "`Esperando a …`, `Lo lleva otra sesión — …` o `Ninguno — …`)")
         elif not es_ninguno:
             af = _afines_mod()
             # Caso 1: cita un plan enlazado en `## Plans` (2.56.0), o la forma vieja `Fase actual:`
@@ -1517,8 +1518,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             if futura:
                 problemas.append(f"nombra una fecha futura ({futura}): eso no se puede hacer en la "
                                  "sesion siguiente. Va en su recordatorio de calendario (pendiente "
-                                 "con `--revisar`), y el paso es otro accionable hoy o "
-                                 f"`nada accionable hasta {futura} — …`")
+                                 "con `--revisar`), y el paso es otro accionable hoy o, si no "
+                                 f"queda ninguno, la linea `Aparcado hasta {futura} — <hilo>: …` "
+                                 "sin bloque (Step 8, caso 5)")
             if fecha_ficha and fecha_ficha >= DESDE_ESPERA_USO:
                 entero_pp = (af.campo(sec_retomar, "proximo paso:")
                              or af.campo(sec_retomar, "próximo paso:") or pp)

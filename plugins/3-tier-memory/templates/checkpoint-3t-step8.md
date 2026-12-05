@@ -337,7 +337,7 @@ Reglas para llenar los slots:
 
   **En los casos 2 y 3, la linea `Proximo paso:` cita el `_id: p-…_` del pendiente** (desde
   2.33.0). Fuera del caso 1 (cita un `plan-<slug>` enlazado en `## Plans`) y del caso 5
-  (`ninguno — …`), un paso sin id es trabajo que nunca se registro. `checkpoint-audit.py` lo
+  (la linea de estado), un paso sin id es trabajo que nunca se registro. `checkpoint-audit.py` lo
   marca `SALTADO` en `snippet.proximo_paso`, igual que un id que no esta abierto en
   `_pendientes.md`, uno con `_revisar` futuro, uno con `_bloqueado:` cuyo `_revisar` no ha pasado
   y (2.56.0) un paso que nombra
@@ -359,7 +359,8 @@ Reglas para llenar los slots:
   decision o accion de alguien o algo FUERA de esta sesion?"** Si la respuesta es no, ese
   candidato no es un `<next-step>` — es un pendiente futuro (con `--revisar` si depende de que
   pase tiempo o de que se junte uso real, como medir la version que esta sesion publico, o con `_bloqueado:` y fuera de `Proximo paso` si depende de una decision, accion
-  o condicion ajena), y el siguiente candidato de la escalera (o el caso 5, `ninguno`) es el que
+  o condicion ajena), y el siguiente candidato de la escalera (o el caso 5, con la linea
+  `Esperando a <quien> (revisar AAAA-MM-DD) — …` si lo unico del hilo espera a alguien de fuera) es el que
   corresponde. **El usuario no esta FUERA de la sesion** (2.62.11): un pendiente que espera una
   decision suya se hace de inmediato, en la sesion siguiente, con el agente al lado. Es un
   `<next-step>` normal: `Proximo paso: decidir con el usuario <que decisiones, y donde estan
