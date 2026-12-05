@@ -203,7 +203,7 @@ p = '$PL'
 s = open(p).read(); open(p, 'w').write(s)
 EOF")"
 
-echo "== 3c. hilo_trabajados: de un update/resolve cuenta su --id si no fallo, no un id citado (p-547f1cfa5d, 2.74.4) =="
+echo "== 3c. hilo_trabajados: de un update/resolve cuenta su --id si no fallo, no un id citado (p-547f1cfa5d, 2.74.5) =="
 trabajados() {  # trabajados MODO... -> valor de hilo_trabajados tras sellar una transcripcion
   caso; ficha "Proximo paso: x."
   TX_DIA=2026-11-11 tx "$T/c.jsonl" "$SNIP" "$@"

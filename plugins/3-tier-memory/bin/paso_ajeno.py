@@ -63,7 +63,7 @@ MANTENIMIENTO = re.compile(r"--type[\s=]+pendiente\.(relate|block|window|retomar
 TRABAJO = re.compile(r"--type[\s=]+pendiente\.(update|resolve)\b")
 ALTA = re.compile(r"--type[\s=]+pendiente\.add\b")
 ID_SOLO = re.compile(r"p-[0-9a-f]{10}")  # la linea de stdout de un alta: solo el id
-# 2.74.4 (p-547f1cfa5d): de un `update`/`resolve` cuenta solo el pendiente sobre el que actua, y solo si
+# 2.74.5 (p-547f1cfa5d): de un `update`/`resolve` cuenta solo el pendiente sobre el que actua, y solo si
 # el evento no fallo. `--type` y `--id` de cada llamada a journal-emit, para casar cada `--id` con su tipo.
 TIPO_O_ID = re.compile(r"--(type|id)[\s=]+[\"']?([\w.-]+)")
 # Salida de un journal-emit que fallo: su sys.exit ("journal-emit: <motivo>"; sus avisos dicen AVISO,

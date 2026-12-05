@@ -305,7 +305,11 @@ caso "objetivo: hand-back no cuenta" pendientes_afines.py m_hilo.py $TO "un hand
 caso "objetivo: comando local se salta" pendientes_afines.py m_hilo.py $TO "un comando local con texto tambien se salta" objetivo-local-cuenta
 caso "objetivo: el argumento" pendientes_afines.py m_hilo.py $TO "hilo_objetivo es el argumento del comando" objetivo-comando-entero
 caso "objetivo: comando sin texto se salta" pendientes_afines.py m_hilo.py $TO "otro comando sin texto se salta" objetivo-sin-saltar-comando
-caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "con la linea Proyecto: delante" objetivo-sin-proyecto
+caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "primera_orden tambien salta" objetivo-sin-proyecto
+TH=test-hilo-hermanos.sh
+caso "sello: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TH "stamp-hilo sella con Proyecto: delante" sello-sin-proyecto
+caso "sello: desde Retomamos:" pendientes_afines.py m_hilo.py $TH "devuelve el snippet desde Retomamos:" sello-proyecto-entero
+caso "objetivo: comando Proyecto:" pendientes_afines.py m_hilo.py $TO "comando con Proyecto" objetivo-comando-sin-proyecto
 caso "objetivo: tema de bandeja" pendientes_afines.py m_hilo.py $TO "bandeja con tema e id" objetivo-bandeja-sin-tema
 caso "objetivo: enlace de bandeja" pendientes_afines.py m_hilo.py $TO "el enlace /m/<id>" objetivo-bandeja-sin-enlace
 caso "objetivo: una linea" pendientes_afines.py m_hilo.py $TO "valor en una linea" objetivo-varias-lineas
@@ -496,6 +500,8 @@ caso "vigente mismo dia"        snippet-vigente.py m_paso_vigente.py test-snippe
 caso "vigente sin comando"      snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "tecleado: /cmd Retomamos" vigente-sin-comando
 caso "vigente comando sin marca" snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "se lee entero" vigente-comando-sin-marca
 caso "vigente marca sin fecha"  snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "marca a una ficha mas vieja" vigente-marca-sin-fecha
+caso "vigente sin Proyecto:"   snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "avisa del id cerrado" vigente-sin-proyecto
+caso "vigente comando sin Proyecto:" snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "como argumento de un comando" vigente-comando-sin-proyecto
 caso "vigente sh sin tilde"     snippet-vigente.sh m_paso_vigente.py test-snippet-vigente.sh "tilde tal cual" vigente-sh-sin-tilde
 caso "vigente stdin sin utf8"  snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "stdin no UTF-8" vigente-stdin-sin-utf8
 caso "cierre sin paso compartido" checkpoint-audit.py m_paso_vigente.py test-paso-compartido.sh "la segunda ficha" audit-sin-paso-compartido

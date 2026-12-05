@@ -1,5 +1,5 @@
 import io, sys
-# hilo_trabajados: de un update/resolve cuenta su --id si no fallo, no un id citado (2.74.4, p-547f1cfa5d).
+# hilo_trabajados: de un update/resolve cuenta su --id si no fallo, no un id citado (2.74.5, p-547f1cfa5d).
 # Cada mutacion apaga una pieza de paso_ajeno._trabajo_de y su aserto de test-hilo-propio.sh (seccion 3c)
 # tiene que caer.
 #
