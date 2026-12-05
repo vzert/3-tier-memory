@@ -1,5 +1,52 @@
 # Changelog
 
+## [2.74.5] - 2026-12-04
+`hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
+que un `pendiente.update`/`resolve` solo cita en su texto, ni el de un evento que fallo
+(`p-547f1cfa5d`). Antes bastaba con que el id apareciera en el comando. Caso real (2026-12-04): un
+`pendiente.update` de otro id fallo por un argumento de mas (`--detalle`) y citaba `p-fdfc2fa06c`
+en su `--text`; ese pendiente entro en `hilo_trabajados` y en los extras del snippet sin que la
+sesion lo tocara.
+
+### Fixed
+- `paso_ajeno._trabajo_de`: de un `update`/`resolve` cuenta su `--id` literal si journal-emit lo
+  imprimio solo en su linea o si la salida no trae un error; con `--id $VAR` (un bucle, una
+  variable), cada id que la salida imprime solo en su linea. Un id que el comando solo cita no
+  cuenta: un `--type`/`--id` dentro del valor entre comillas de otra opcion (`--text "… --id p-X"`)
+  o del cuerpo de un heredoc que no va a un shell (`python3 - <<'EOF'`) es texto; los de
+  `bash <<EOF`, `ssh h <<EOF` y `ssh h '…'` si son ordenes. Cada `--id` va con el `--type` de su
+  misma orden (el comando se parte en `;`, `&&`, `||`, `|` y saltos de linea fuera de comillas), en
+  cualquier orden de opciones. Un update/resolve tras `false &&` o antes de `|| true`/`|| :` cuenta
+  solo si imprimio su id: sin esa linea no se sabe si corrio ni si fallo. Error = la salida trae una de estas lineas (`journal-emit: <motivo>`, `journal-emit.py: error:`, `Traceback`, `No such file or
+  directory`, `command not found`). Las lineas `journal-emit: …` que journal-emit imprime sin fallar
+  (avisos, y `vecinos …`, `learnings/<topic>.md …`, `la regla ya tiene …`, `--todas sigue sin …` de
+  un `learning.add`/`patch` en el mismo Bash) no cuentan como error. Un `--id` de otro tipo en el mismo comando (`relate`, `block`…)
+  no cuenta aunque se imprima. La decision espera al `tool_result` del comando.
+- Medido el 2026-12-04 sobre las transcripciones locales, por id: de 18 `--id` literales cuya salida
+  no trae la linea del id ni un error, 16 van en un comando con `/dev/null`; por eso basta el `--id`
+  literal sin error. (La primera version decia "8 de 49", contado por comando; el adversario externo
+  no pudo reproducirla.)
+- Una orden sin `--type` hereda el del update/resolve anterior solo si llama a journal-emit o
+  empieza por una variable (`$E --id X`); `echo --id p-X` no.
+- Limites declarados: un fallo con su salida tirada sin `|| true` (`… 2>/dev/null; otra`) no deja
+  nada que leer y cuenta como exito; con `--id $VAR`, un id que otra orden del comando imprime solo
+  en su linea (un `printf`, un `grep -o`) tambien cuenta (0 casos en las transcripciones locales).
+- Replay con `tools/replay-trabajo-propio.py` (nuevo): `paso_ajeno.py` de `origin/main` (2.74.4)
+  contra el de 2.74.5, sobre las transcripciones locales `~/.claude/projects/*/*.jsonl` del
+  2026-12-05 08:17 -06:00 (506 transcripciones, `--excluir` la de la sesion que hizo el cambio: sus
+  ids son de prueba). De 1460 pares (transcripcion, id) trabajados, 43 dejan de contar y ninguno entra
+  nuevo. Revisados uno por uno: 42 solo citaban el id (en un `--text`, una `--nota`, un `sed`, el
+  otro lado de un `pair` de un bucle, un heredoc de python que edita un test, la salida de un
+  `grep -o`) y 1 era el `--id` de un evento que fallo. El corpus crece con cada sesion: la cifra vale
+  con esa fecha; la herramienta la imprime en su primera linea.
+- `hilos_sin_reconciliar` no cambia: sigue contando como reconciliado cualquier id que un
+  update/resolve nombre.
+
+### Tests
+- `test-hilo-propio.sh` seccion 3c (21 asertos, con el caso real, y una guardia que lee cada print a
+  stderr de `journal-emit.py` y exige que ninguno calce como error). `tools/mutaciones/m_trabajo_id.py`:
+  16 mutaciones, las 16 caen. `ajeno-cierre-cuenta` (m_paso_ajeno.py) apunta a la linea nueva.
+
 ## [2.74.4] - 2026-12-04
 El sello (`stamp-hilo.py`) y el aviso de snippet viejo aceptan una linea `Proyecto: …` justo
 delante de `Retomamos:` (`p-4f193d27aa`). Es la forma del prompt del recordatorio de calendario

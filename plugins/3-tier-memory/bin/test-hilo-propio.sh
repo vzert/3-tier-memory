@@ -100,6 +100,9 @@ for n, m in enumerate(modos):
                                             "old_string": "a", "new_string": "b"}}]}})
     elif k == "bash":   # bash:<comando> tal cual (seccion 3b)
         bash(v, f"b{n}")
+    elif k == "emit":   # emit:<comando>@@<salida> (seccion 3c): la salida decide si el evento salio bien
+        cmd, _, salida = v.partition("@@")
+        bash(cmd, f"m{n}", salida.replace("\\n", "\n"))
     elif k == "alta":
         bash("python3 journal-emit.py --type pendiente.add --text demo", f"a{n}", v)
     elif k == "alta-solape":   # alta-solape:<nuevo>,<ajeno>: el AVISO de solape nombra al ajeno
@@ -199,6 +202,98 @@ chk "python con la ruta en una variable: cuenta" "plan-consolidacion" "$(planes 
 p = '$PL'
 s = open(p).read(); open(p, 'w').write(s)
 EOF")"
+
+echo "== 3c. hilo_trabajados: de un update/resolve cuenta su --id si no fallo, no un id citado (p-547f1cfa5d, 2.74.5) =="
+trabajados() {  # trabajados MODO... -> valor de hilo_trabajados tras sellar una transcripcion
+  caso; ficha "Proximo paso: x."
+  TX_DIA=2026-11-11 tx "$T/c.jsonl" "$SNIP" "$@"
+  python3 "$BIN/stamp-hilo.py" "$M/sessions/$F.md" --transcript "$T/c.jsonl" >/dev/null 2>&1
+  sed -n '1,/^---$/p' "$M/sessions/$F.md" | sed -n 's/^hilo_trabajados: *//p'
+}
+E="python3 journal-emit.py --memory-dir memory"
+# El caso real (2026-12-04): update de otro id que fallo por un argumento de mas y citaba un tercero.
+chk "update de otro id que fallo y cita un tercero: ninguno de los dos" "p-a000000001" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text 'ver p-a000000003' --detalle x 2>&1 | tail -3@@journal-emit.py: error: unrecognized arguments: --detalle x")"
+chk "update que salio bien y cita un tercero: solo su --id" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text 'ver p-a000000003'@@p-a000000004")"
+chk "resolve que fallo (sys.exit de journal-emit): no cuenta" "p-a000000001" \
+  "$(trabajados "emit:$E --type pendiente.resolve --id p-a000000004 --estado hecho@@journal-emit: --estado debe ser uno de ('resolved', 'superseded', 'abandoned')")"
+chk "update con el stdout a /dev/null y sin error: cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text z >/dev/null && echo ok@@ok")"
+chk "resolve en un bucle (--id \$i): cuentan los ids que imprimio" "p-a000000001, p-a000000004, p-a000000005" \
+  "$(trabajados "emit:for i in p-a000000004 p-a000000005; do $E --type pendiente.resolve --id \$i --estado resolved; done@@p-a000000004\\np-a000000005")"
+chk "relate de otro id en el mismo comando: su id impreso no cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.relate --id p-a000000005 --relacionado plan-otro; $E --type pendiente.update --id p-a000000004 --text z@@p-a000000005\\np-a000000004")"
+
+# Adversario externo de 2.74.5 (r3): formas que perdian trabajo o contaban una cita.
+chk "--id antes de --type tras un relate: el update cuenta, el relate no" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --id p-a000000005 --type pendiente.relate --relacionado plan-otro; $E --id p-a000000004 --type pendiente.update --text z@@p-a000000005\\np-a000000004")"
+chk "resolve en un bucle con los ids de un fichero: cuentan los que imprimio" "p-a000000001, p-a000000004, p-a000000005" \
+  "$(trabajados "emit:for i in \$(cat ids.txt); do $E --type pendiente.resolve --id \$i --estado resolved; done@@p-a000000004\\np-a000000005")"
+chk "printf de un id citado tras un update: solo el --id" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text 'ver p-a000000003'; printf 'p-a000000003\\\\n'@@p-a000000004\\np-a000000003")"
+chk "relate impreso junto a un bucle de resolve: el relate no cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.relate --id p-a000000005 --relacionado plan-otro; for i in p-a000000004; do $E --type pendiente.resolve --id \$i --estado resolved; done@@p-a000000005\\np-a000000004")"
+
+# Adversario externo de 2.74.5 (r2, sobre 6c14e62): un --id dentro de un texto no es un objetivo, y un
+# update que no corre o cuyo fallo se tapa no cuenta sin la linea del id.
+chk "--id dentro del --text entre comillas: no es objetivo" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text \"luego --id p-a000000003\"@@p-a000000004")"
+chk "--type/--id dentro de un heredoc de python: no son objetivo" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:python3 - <<'EOF'
+s = '--type pendiente.resolve --id p-a000000003'
+EOF
+$E --type pendiente.update --id p-a000000004 --text z@@p-a000000004")"
+chk "heredoc a bash: sus ordenes si cuentan" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:bash <<'EOF'
+$E --type pendiente.update --id p-a000000004 --text z >/dev/null
+EOF@@")"
+chk "orden remota entre comillas de ssh: cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:ssh h 'python3 j.py --type pendiente.resolve --id p-a000000004 --estado resolved >/dev/null'@@")"
+chk "false && update: no corre, no cuenta" "p-a000000001" \
+  "$(trabajados "emit:false && $E --type pendiente.update --id p-a000000004 --text z@@")"
+chk "update 2>/dev/null || true sin la linea del id: no cuenta" "p-a000000001" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text z 2>/dev/null || true@@")"
+chk "update || true que imprimio su id: cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type pendiente.update --id p-a000000004 --text z || true@@p-a000000004")"
+
+# Codex r3 (sobre 5f73f2d): una orden sin --type que no llama a journal-emit no hereda el tipo anterior.
+chk "echo --id tras \$E --id: el echo no hereda el update" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:E=\"$E --type pendiente.update\"; \$E --id p-a000000004 --text z; echo --id p-a000000003@@")"
+chk "\${E} sin --type propio: si hereda el update" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:E=\"$E --type pendiente.update\"; \"\${E}\" --id p-a000000004 --text z >/dev/null@@")"
+
+# Adversario de 2.74.5: un learning.add en el mismo Bash imprime "journal-emit: vecinos …" sin fallar.
+chk "learning.add con sus vecinos + resolve a /dev/null: el resolve cuenta" "p-a000000001, p-a000000004" \
+  "$(trabajados "emit:$E --type learning.add --topic t --text r; $E --type pendiente.resolve --id p-a000000004 --estado resolved >/dev/null 2>&1@@l-topic-t\\njournal-emit: vecinos de la regla nueva en learnings/t.md (parecido Dice-IDF 0-1):\\n  (ninguna regla viva en el topic)")"
+# Guardia: ninguna linea que journal-emit imprime a stderr SIN salir (print(..., file=sys.stderr))
+# cuenta como fallo. Una linea nueva de aviso que calce con FALLO_EMIT pone esto en rojo.
+guardia_avisos() {
+  PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python3 - "$BIN" <<'GUARDIA'
+import ast, os, sys
+sys.path.insert(0, sys.argv[1]); import paso_ajeno as pa
+t = ast.parse(open(os.path.join(sys.argv[1], "journal-emit.py"), encoding="utf-8").read())
+malas, vistas = [], 0
+for n in ast.walk(t):
+    if not (isinstance(n, ast.Call) and getattr(n.func, "id", None) == "print" and n.args
+            and any(k.arg == "file" for k in n.keywords)):
+        continue
+    a = n.args[0]
+    while isinstance(a, ast.BinOp):
+        a = a.left
+    if isinstance(a, ast.Constant) and isinstance(a.value, str):
+        txt = a.value
+    elif isinstance(a, ast.JoinedStr):
+        txt = "".join(v.value if isinstance(v, ast.Constant) else "X" for v in a.values)
+    else:
+        continue
+    vistas += 1
+    if pa.FALLO_EMIT.search(txt):
+        malas.append(str(n.lineno) + ": " + txt[:60])
+print("ok" if not malas and vistas >= 10 else "vistas=%d calzan: %s" % (vistas, malas))
+GUARDIA
+}
+chk "ningun print a stderr de journal-emit.py calza con FALLO_EMIT" "ok" "$(guardia_avisos)"
 
 echo "== 4. checkpoint-audit.py: el paso ajeno bloquea desde 2026-11-11 =="
 caso; ficha "Proximo paso: rotar llaves IAM (p-a000000002)." "$SELLO"

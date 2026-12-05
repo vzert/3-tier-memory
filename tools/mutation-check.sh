@@ -545,6 +545,22 @@ caso "plan: sin tee"               paso_ajeno.py m_plan_destino.py test-hilo-pro
 caso "plan: sin copia"             paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "scp al plan" plan-sin-copia
 caso "plan: sin variable"          paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "ruta en variable de shell y >>" plan-sin-variable
 caso "plan: sin destino no cuenta" paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "python con la ruta en una variable: cuenta" plan-sin-destino-no-cuenta
+caso "trabajo: cualquier cita"     paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "update que salio bien y cita un tercero" trabajo-cualquier-cita
+caso "trabajo: sin fallo"           paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "resolve que fallo" trabajo-sin-fallo
+caso "trabajo: solo linea del id"   paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "stdout a /dev/null" trabajo-solo-linea
+caso "trabajo: sin ids impresos"    paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "resolve en un bucle" trabajo-sin-impresos
+caso "trabajo: vecinos es fallo"     paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "learning.add con sus vecinos" trabajo-vecinos-fallo
+caso "trabajo: relate impreso"      paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "relate impreso junto a un bucle" trabajo-relate-impreso
+caso "trabajo: sin tramos"          paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "--id antes de --type" trabajo-sin-tramos
+caso "trabajo: sin mascara opcion"  paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "dentro del --text entre comillas" trabajo-sin-mascara-opcion
+caso "trabajo: sin mascara heredoc" paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "dentro de un heredoc de python" trabajo-sin-mascara-heredoc
+caso "trabajo: heredoc shell tapado" paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "heredoc a bash" trabajo-heredoc-shell-tapado
+caso "trabajo: false cuenta"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "false && update" trabajo-false-cuenta
+caso "trabajo: or true cuenta"      paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "|| true sin la linea del id" trabajo-or-true-cuenta
+caso "trabajo: echo hereda"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "echo --id tras" trabajo-echo-hereda
+caso "trabajo: variable no hereda"  paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "sin --type propio" trabajo-variable-no-hereda
+caso "trabajo: printf cuenta"       paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "printf de un id citado" trabajo-printf-cuenta
+caso "trabajo: sin variable"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "ids de un fichero" trabajo-sin-variable
 
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
 caso "aviso sin comprobar hits"    print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "sin otras ventanas" aviso-siempre
