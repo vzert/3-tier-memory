@@ -22,8 +22,11 @@ la tarea recibida (H2) o decir `Ninguno` con trabajo aparcado (H1).
 - El prompt del recordatorio de calendario (Step 8c) lleva `Tarea principal: … (<id>)`, y
   `recibido()` corta el campo en `Contexto:` y `Comprueba:`: antes los ids de `Comprueba: … Despues:
   p-…` entraban en `hilo_paso`.
-- `test-tarea-principal.sh` (33 asertos; contra 2.76.0 dio 27 fallos, y sus 2 aciertos son de no
-  regresion) y `tools/mutaciones/m_tarea_principal.py` (18 mutaciones, todas caen).
+- `test-tarea-principal.sh` (contra 2.76.0 caen todos sus asertos nuevos; los 2 que pasan son de no
+  regresion) y `tools/mutaciones/m_tarea_principal.py` (una mutacion por pieza, todas caen).
+  `ver también p-…` en el `Proximo paso` es una referencia, no otro objetivo, y la plantilla sin
+  rellenar se reconoce por su lista cerrada de marcadores (`<quién>`, `<hilo>`, `<id>`…), no por
+  cualquier `<palabra>`: `<head>` en un snippet real no es plantilla (revisor r1).
 
 ### Changed
 - Una linea de estado con el texto de la plantilla sin rellenar (`<quién>`, `[[sessions/<ficha>]]`,
@@ -38,7 +41,9 @@ la tarea recibida (H2) o decir `Ninguno` con trabajo aparcado (H1).
 - Replay con el estado de la fecha de cada cierre (eventos del journal de cloudflare-expert hasta su
   checkpoint; `research/evidence-auditoria-hilos-2026-11-27/f5_replay_tarea_principal.py` y `.out`):
   los 25 casos de `cases_hilo.json` (17 sustituidos, 8 «Ninguno» aparcados) bloquean su cierre real
-  y aceptan el cierre nuevo. De los 159 cierres «Ninguno» (158 en la auditoria), los 46 «todo
+  (en los sustituidos es trivial: ningun cierre anterior a 2.76.0 trae `Tarea principal:`) y aceptan
+  un cierre nuevo que el propio script arma con el estado del hilo (sintetico, no escrito por un
+  agente). De los 159 cierres «Ninguno» (158 en la auditoria), los 46 «todo
   cerrado» siguen en «Ninguno» en 43; los 3 restantes, revisados a mano, si tenian trabajo del hilo
   abierto (2 los bloquea el check). De los 98 «aparcado con fecha», el hilo ve trabajo abierto en 43
   (23 de 31 desde el 12-nov): las fichas anteriores no tienen `hilo_trabajados` (2.70.0) y 34 de los

@@ -81,6 +81,12 @@ ficha "$(bloque "colector demo ($REC) — abierta, es el próximo paso." "public
 chk "con Tarea principal que cita el recibido pasa" "HECHO" "$(estado snippet.tarea_principal)"
 ficha "$(bloque "" "publicarlo ($REC).")" "$FM_REC"
 chk "bloque sin Tarea principal con el hilo abierto bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
+# Revisor r1: `ver también p-…` es una referencia, no otro objetivo (VER_TAMBIEN, como el resto del audit).
+ficha "$(bloque "colector demo ($REC) — abierta, es el próximo paso." "publicarlo ($REC); ver también $AJENO.")" "$FM_REC"
+chk "Proximo paso con ver tambien p-…: pasa" "HECHO" "$(estado snippet.tarea_principal)"
+# Revisor r1: texto tecnico entre angulos (`<head>`) no es la plantilla sin rellenar.
+ficha "$(bloque "mover el snippet al <head> ($REC) — abierta, es el próximo paso." "publicarlo ($REC).")" "$FM_REC"
+chk "Tarea principal con <head>: pasa" "HECHO" "$(estado snippet.tarea_principal)"
 
 echo "== caso 3: tarea principal aparcada con fecha y otra cosa hacible hoy (H2) =="
 memoria "$(linea $REC 'Publicar el colector demo' '_revisar: 2026-12-10_ — ')" \
@@ -141,6 +147,8 @@ ficha "Esperando a <quién> (revisar 2026-12-12) — secretos demo ($HIJO1)." "h
 chk "Esperando a <quién>: no es linea de estado" "SALTADO" "$(estado snippet.proximo_paso)"
 ficha "Aparcado hasta AAAA-MM-DD — secretos demo ($HIJO1)." "hilo_paso: $REC\nhilo_trabajados: $HIJO1"
 chk "Aparcado hasta AAAA-MM-DD: no es linea de estado" "SALTADO" "$(estado snippet.proximo_paso)"
+ficha "Aparcado hasta 2026-12-10 — secretos demo: pegar en <head> ($HIJO1)." "hilo_paso: $REC\nhilo_trabajados: $HIJO1"
+chk "Aparcado hasta con <head> en el texto sigue siendo linea de estado" "HECHO" "$(estado snippet.proximo_paso)"
 
 echo "== caso 7: sesion sin paso recibido (hilo_objetivo) =="
 memoria "$(linea $HOYP 'Quitar el token de las ejecuciones' "_origen: [[sessions/$SLUG]]_ — ")"

@@ -384,7 +384,10 @@ VINETA = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 # F5 entrega 2 (p-891d36d7bd): el texto de la plantilla sin rellenar (`<quién>`, `<hilo>`,
 # `[[sessions/<ficha>]]`, `AAAA-MM-DD`). `Lo lleva otra sesión — … en [[sessions/<ficha>]]` pasaba
 # FICHA_SESION y la linea salia por buena sin nombrar a nadie.
-PLANTILLA = re.compile(r"<[a-záéíóúñ][a-záéíóúñ ./-]{0,38}>|\bAAAA-MM-DD\b", re.I)
+# Solo los marcadores que la plantilla de estas lineas usa (Step 8a, 8c): una lista cerrada, no
+# cualquier `<palabra>` (revisor r1 de 2.79.0: `<head>` en un snippet real de GTM no es plantilla).
+PLANTILLA = re.compile(r"<(?:qui[eé]n|hilo|tarea(?: principal(?: del hilo)?)?|id|ficha|qu[eé]|estado|"
+                       r"sesi[oó]n o agente|por qu[eé]|recibido|el plan y su fase)>|\bAAAA-MM-DD\b", re.I)
 
 
 def forma_una_linea(seccion):
@@ -723,7 +726,8 @@ def revisar_tarea_principal(seccion, ficha_texto, todos, slug=None, hoy=None):
             return ("bloquea", "`cerrada; sigue <id>` apunta a un pendiente que no es del hilo",
                     [f"sigue {', '.join(sorted(ids_v))}; del hilo: {', '.join(sorted(del_hilo)) or 'nada'}"],
                     "el id tras `sigue` tiene que ser un pendiente abierto del hilo")
-    ids_pp, planes_pp = anclas(campo(sec, "proximo paso:") or campo(sec, "próximo paso:"))
+    # `ver también p-…` es una referencia, no otro objetivo (VER_TAMBIEN; revisor r1 de 2.79.0).
+    ids_pp, planes_pp = anclas(VER_TAMBIEN.sub("", campo(sec, "proximo paso:") or campo(sec, "próximo paso:") or ""))
     otra = (ids_pp - ids_tp) or ({canonica(x) or x for x in planes_pp} - {canonica(x) or x for x in planes_tp})
     if otra and not ESTADO_CON_FECHA.search(_sin_tildes(tp)):
         return ("bloquea", "el `Proximo paso` cita otra cosa y la tarea principal no lleva estado con fecha",

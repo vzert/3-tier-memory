@@ -24,6 +24,8 @@ M = {
     "vuelta-bloqueado-aparcado": [('        return "esperando", p["revisar"]', '        return "aparcado", p["revisar"]')],
     "miembro-sin-trabajados": [('    propios = ids_rec | set(lista(fm.get("hilo_trabajados")))', "    propios = ids_rec")],
     "miembro-sin-origen": [('(slug is not None and p["origen"] == slug)', "False")],
+    "tp-ver-tambien": [('anclas(VER_TAMBIEN.sub("", campo(sec, "proximo paso:")', 'anclas((lambda x: x)(campo(sec, "proximo paso:")')],
+    "plantilla-abierta": [('PLANTILLA = re.compile(r"<(?:qui[eé]n|hilo|', 'PLANTILLA = re.compile(r"<(?:[a-z][a-z ]*|qui[eé]n|hilo|')],
     # checkpoint-audit.py
     "audit-tp-siempre-antes": [("    elif not (fecha_ficha and fecha_ficha >= DESDE_TAREA_PRINCIPAL):", "    elif True:")],
     "audit-tp-aviso": [('            h.append(Hallazgo(SALTADO, "snippet.tarea_principal", det_t, lin_t, corrige=cor_t))',

@@ -332,6 +332,8 @@ caso "principal: orden de vuelta" pendientes_afines.py m_tarea_principal.py $TT 
 caso "principal: bloqueado es espera" pendientes_afines.py m_tarea_principal.py $TT "esta bloqueado: Esperando a pasa" vuelta-bloqueado-aparcado
 caso "principal: hilo con trabajados" pendientes_afines.py m_tarea_principal.py $TT "Ninguno con hijos abiertos: bloquea" miembro-sin-trabajados
 caso "principal: hilo con los nacidos" pendientes_afines.py m_tarea_principal.py $TT "nacido en la sesion y aparcado: bloquea" miembro-sin-origen
+caso "principal: ver tambien no es objetivo" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con ver tambien p-…: pasa" tp-ver-tambien
+caso "principal: plantilla, lista cerrada" pendientes_afines.py m_tarea_principal.py $TT "Tarea principal con <head>: pasa" plantilla-abierta
 caso "principal: corte por fecha" checkpoint-audit.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" audit-tp-siempre-antes
 caso "principal: bloquea, no avisa" checkpoint-audit.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" audit-tp-aviso
 caso "principal: ficha anterior al corte" checkpoint-audit.py m_tarea_principal.py $TT "ficha anterior al corte: no bloquea" audit-tp-sin-corte
