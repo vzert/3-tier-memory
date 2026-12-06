@@ -315,6 +315,26 @@ caso "objetivo: enlace de bandeja" pendientes_afines.py m_hilo.py $TO "el enlace
 caso "objetivo: una linea" pendientes_afines.py m_hilo.py $TO "valor en una linea" objetivo-varias-lineas
 caso "objetivo: surrogate suelto" pendientes_afines.py m_hilo.py $TO "un surrogate suelto no tumba el sello" objetivo-surrogate
 caso "objetivo: recorte" pendientes_afines.py m_hilo.py $TO "recortado a 200" objetivo-sin-recorte
+# F5 del plan de hilos, entrega 2: snippet.tarea_principal (bloquea), plantilla sin rellenar, calendario.
+TT=test-tarea-principal.sh
+caso "principal: plantilla en la linea" pendientes_afines.py m_tarea_principal.py $TT "Lo lleva otra sesion con la plantilla sin rellenar" plantilla-linea
+caso "principal: calendario corta en Comprueba" pendientes_afines.py m_tarea_principal.py $TT "Comprueba tambien corta la tarea principal" etiqueta-sin-comprueba
+caso "principal: Ninguno con hilo abierto" pendientes_afines.py m_tarea_principal.py $TT "Ninguno con el recibido abierto: bloquea" tp-ninguno-abierto
+caso "principal: linea que no la nombra" pendientes_afines.py m_tarea_principal.py $TT "linea de estado que no nombra la tarea principal" tp-linea-sin-cita
+caso "principal: hijo que vuelve antes" pendientes_afines.py m_tarea_principal.py $TT "estado de un hijo que vuelve despues" tp-hijo-antes
+caso "principal: falta la linea" pendientes_afines.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" tp-falta-linea
+caso "principal: plantilla en el bloque" pendientes_afines.py m_tarea_principal.py $TT "Tarea principal con la plantilla sin rellenar: bloquea" tp-plantilla-bloque
+caso "principal: no cita el recibido" pendientes_afines.py m_tarea_principal.py $TT "otro pendiente en el lugar del recibido" tp-no-cita
+caso "principal: sigue fuera del hilo" pendientes_afines.py m_tarea_principal.py $TT "sigue <id de otro hilo>: bloquea" tp-sigue-fuera
+caso "principal: sigue por _relacionado" pendientes_afines.py m_tarea_principal.py $TT "ligado al recibido por _relacionado" tp-sigue-estricto
+caso "principal: estado con fecha" pendientes_afines.py m_tarea_principal.py $TT "tarea sin estado con fecha: bloquea" tp-sin-estado-fecha
+caso "principal: orden de vuelta" pendientes_afines.py m_tarea_principal.py $TT "estado y fecha del hijo que vuelve antes: pasa" vuelta-orden
+caso "principal: bloqueado es espera" pendientes_afines.py m_tarea_principal.py $TT "esta bloqueado: Esperando a pasa" vuelta-bloqueado-aparcado
+caso "principal: hilo con trabajados" pendientes_afines.py m_tarea_principal.py $TT "Ninguno con hijos abiertos: bloquea" miembro-sin-trabajados
+caso "principal: hilo con los nacidos" pendientes_afines.py m_tarea_principal.py $TT "nacido en la sesion y aparcado: bloquea" miembro-sin-origen
+caso "principal: corte por fecha" checkpoint-audit.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" audit-tp-siempre-antes
+caso "principal: bloquea, no avisa" checkpoint-audit.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" audit-tp-aviso
+caso "principal: ficha anterior al corte" checkpoint-audit.py m_tarea_principal.py $TT "ficha anterior al corte: no bloquea" audit-tp-sin-corte
 # F5 del plan de hilos, entrega 1: la linea de estado y `Tarea principal:`.
 TE=test-linea-estado.sh
 caso "estado: las cuatro formas" pendientes_afines.py m_linea_estado.py $TE "acepta «Aparcado hasta 2026-»" estado-solo-ninguno
@@ -544,8 +564,6 @@ caso "audit hilo propio libra (2.70.0)" checkpoint-audit.py m_paso_ajeno.py test
 caso "audit sin paso no trabajado" checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "paso no trabajado: solo lo ordeno" audit-sin-paso-no-trabajado
 caso "audit ilegible afirma"      checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "y dice no aplica" audit-ilegible-afirma
 caso "audit sin otra ventana"      checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "otra ventana corre comandos" audit-sin-otra-ventana
-caso "audit titulo sin liga"       checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "ligados por _relacionado" audit-titulo-sin-liga
-caso "audit sin titulo paso"       checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "titulo y paso de pendientes distintos" audit-sin-titulo-paso
 caso "guard sin paso ajeno"        checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "la revision trae el aviso del paso ajeno" guard-sin-ajeno
 caso "guard sin transcript"        checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "la revision trae el aviso del paso ajeno" guard-sin-transcript
 

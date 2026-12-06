@@ -1,6 +1,7 @@
 #!/bin/bash
-# Prueba de `snippet.titulo_paso`, `snippet.paso_no_trabajado` y `snippet.paso_otra_ventana` en
-# checkpoint-audit.py + paso_ajeno.py (2.63.43).
+# Prueba de `snippet.paso_no_trabajado` y `snippet.paso_otra_ventana` en checkpoint-audit.py +
+# paso_ajeno.py (2.63.43). `snippet.titulo_paso` se retiro en 2.79.0 (lo sustituye
+# snippet.tarea_principal, test-tarea-principal.sh); aqui solo se prueba que ya no sale.
 #
 # Que tiene que cumplir, y por que:
 # - Caso real (otro proyecto, 2026-10-22): la ficha se titulo con un pendiente y dejo de paso
@@ -114,8 +115,9 @@ echo "== 1. forma del caso real: los tres avisos =="
 armar
 tx "$P/propia.jsonl" checkpoint-relate
 tx "$P/otra.jsonl" accion
-chk "titulo y paso de pendientes distintos" \
-  "POR-DISEÑO|Retomamos: p-7a7a7a7a7a — Proximo paso: p-1c1c1c1c1c" "$(estado snippet.titulo_paso)"
+# snippet.titulo_paso se retiro en F5 entrega 2 (2.79.0): lo sustituye snippet.tarea_principal
+# (test-tarea-principal.sh). Con la forma del caso real ya no sale.
+chk "snippet.titulo_paso retirado" "ausente" "$(estado snippet.titulo_paso)"
 chk "paso no trabajado: solo lo ordeno en el cierre" \
   "POR-DISEÑO|p-1c1c1c1c1c: solo block, solo relate, solo update en el cierre" \
   "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
@@ -127,7 +129,7 @@ echo "== 1b. el fixture guardado (memoria + transcripts) da los tres avisos =="
 # bin/fixtures/paso-ajeno/transcripts/: propia.jsonl con la forma del caso real y otra.jsonl, otra
 # ventana sin cerrar. cp les pone la hora de ahora (otra.jsonl no trae `timestamp`).
 armar; cp "$BIN/fixtures/paso-ajeno/transcripts/"*.jsonl "$P/"
-for k in titulo_paso paso_no_trabajado paso_otra_ventana; do
+for k in paso_no_trabajado paso_otra_ventana; do
   chk "fixture guardado: $k" "POR-DISEÑO" "$(estado snippet.$k --transcript "$P/propia.jsonl" | cut -d'|' -f1)"
 done
 
@@ -164,13 +166,7 @@ chk "otro proyecto" "HECHO|" "$(estado snippet.paso_otra_ventana --transcript "$
 armar; tx "$P/propia.jsonl" checkpoint-relate; mkdir -p "$P--claude-worktrees-a"; tx "$P--claude-worktrees-a/w.jsonl" accion
 chk "un worktree dentro del proyecto si cuenta" "POR-DISEÑO|p-1c1c1c1c1c: w.jsonl" "$(estado snippet.paso_otra_ventana --transcript "$P/propia.jsonl")"
 
-echo "== 4. titulo y paso ligados, o el mismo id: HECHO =="
-armar
-python3 -c 'import sys;p=sys.argv[1];t=open(p,encoding="utf-8").read();open(p,"w",encoding="utf-8").write(t.replace("_relacionado: p-6b6b6b6b6b_","_relacionado: p-6b6b6b6b6b, p-1c1c1c1c1c_",1))' "$M/_pendientes.md"
-chk "ligados por _relacionado" "HECHO|" "$(estado snippet.titulo_paso)"
-armar
-python3 -c 'import sys;p=sys.argv[1];t=open(p,encoding="utf-8").read();open(p,"w",encoding="utf-8").write(t.replace("repos viejos (p-7a7a7a7a7a)","host (p-1c1c1c1c1c)",1))' "$M/sessions/$S.md"
-chk "el titulo cita el del paso" "HECHO|" "$(estado snippet.titulo_paso)"
+# (la seccion 4, titulo y paso ligados, probaba snippet.titulo_paso: retirado en 2.79.0)
 
 echo "== 5. no aplica =="
 armar; tx "$P/propia.jsonl" checkpoint-relate

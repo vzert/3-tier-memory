@@ -353,7 +353,11 @@ QUEDAN = re.compile(r"^quedan\s+\d+\s+en\s+el\s+hilo\b", re.I)
 # los 10 pasos "mas cortos" eran cortes si se leia solo la primera).
 ETIQUETA = re.compile(r"^\s*\**\s*(retomamos:|tarea principal:|lee\s|pr[oó]ximo paso:|"
                       r"pr[oó]xima acci[oó]n:|no repitas:|terminas cuando:|antes de actuar|"
-                      r"si ese paso es corto|quedan\s+\d+\s+en\s+el\s+hilo)", re.I)
+                      r"si ese paso es corto|quedan\s+\d+\s+en\s+el\s+hilo|"
+                      # F5 entrega 2: el prompt del recordatorio de calendario (Step 8c) lleva
+                      # `Tarea principal:` seguida de `Contexto:` y `Comprueba: … Despues: p-…`;
+                      # sin cortar ahi, los ids de `Comprueba` entraban en `hilo_paso`.
+                      r"contexto:|comprueba:)", re.I)
 LEE_FICHA = re.compile(r"memory/sessions/([^\s`)\]]+?)\.md")
 
 # --- El cierre de una linea (F5 del plan de hilos, entrega 1) ---------------------------------
@@ -377,6 +381,10 @@ FECHA_TRAS_HASTA = re.compile(r"^aparcado hasta \d{4}-\d{2}-\d{2}(?![\d])")
 FECHA_REVISAR = re.compile(r"\brevisar:? \d{4}-\d{2}-\d{2}(?![\d])")
 FICHA_SESION = re.compile(r"\[\[sessions/[^\]\s|]+")
 VINETA = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+# F5 entrega 2 (p-891d36d7bd): el texto de la plantilla sin rellenar (`<quién>`, `<hilo>`,
+# `[[sessions/<ficha>]]`, `AAAA-MM-DD`). `Lo lleva otra sesión — … en [[sessions/<ficha>]]` pasaba
+# FICHA_SESION y la linea salia por buena sin nombrar a nadie.
+PLANTILLA = re.compile(r"<[a-záéíóúñ][a-záéíóúñ ./-]{0,38}>|\bAAAA-MM-DD\b", re.I)
 
 
 def forma_una_linea(seccion):
@@ -390,6 +398,8 @@ def forma_una_linea(seccion):
     if any(ETIQUETA.match(VINETA.sub("", l)) for l in s.splitlines()[1:]):
         return None
     crudo = s
+    if PLANTILLA.search(crudo):
+        return None
     s = " ".join(_sin_tildes(s.replace("*", "")).lower().split())
     for prefijo, forma in FORMAS_UNA_LINEA:
         if not s.startswith(prefijo):
@@ -582,6 +592,144 @@ def hilo(ficha_texto, pend_path, slug=None, hoy=None):
         p["grupo"] = 1 if p["id"] in nuevos else 2
     out.sort(key=lambda p: (PRIORIDAD_HILO[p["prio"]], p["grupo"], p["creado"], p["fila"]))
     return out
+
+
+# --- La tarea principal (F5 del plan de hilos, entrega 2) --------------------------------------
+# Diseno [[research/diseno-cierre-hilos-f3]] §2, §3.1 y §6, aprobado por Victor el 2026-12-02: la
+# tarea principal es el HILO anclado en el paso recibido (`hilo_paso`). El cierre la nombra siempre
+# salvo con el hilo cerrado, con su estado; lo hacible hoy va aparte en `Proximo paso`. Estas
+# funciones son puras (reciben la lista de pendientes, no la leen): las usa checkpoint-audit.py
+# (`snippet.tarea_principal`, que bloquea) y el replay del criterio de cierre de F5, que les pasa el
+# estado de los pendientes en la fecha de cada cierre (reconstruido del journal), no el de hoy.
+ESTADO_CON_FECHA = re.compile(r"\baparcad[oa]s? hasta \d{4}-\d{2}-\d{2}|\besperando\b.*?\brevisar:? "
+                              r"\d{4}-\d{2}-\d{2}|\bla lleva\b|\blo lleva otra sesion\b", re.I)
+FECHA_DE_LINEA = re.compile(r"^aparcado hasta (\d{4}-\d{2}-\d{2})|\brevisar:? (\d{4}-\d{2}-\d{2})")
+
+
+def miembros_abiertos(ficha_texto, todos, slug=None, amplio=False):
+    """Los pendientes ABIERTOS del hilo de la ficha, en cualquier estado (con fecha, bloqueados,
+    hacibles): mismos miembros que hilo() pero sin el filtro de hacible(), porque una tarea aparcada
+    sigue siendo del hilo. `todos` = la lista de pendientes() (o la del replay, con el estado de la
+    fecha). Con `amplio`, tambien los que citan en `_relacionado` un pendiente recibido (§2 del
+    diseno: «por `_relacionado` o paraguas»; 2.70.0 lo saco de hilo(), asi que se mide aparte)."""
+    recibidos = set(recibidos_sello(ficha_texto))
+    fm = frontmatter(ficha_texto)
+    ids_rec = {x for x in recibidos if x.startswith("p-")}
+    planes_rec = {canonica(x) or x for x in recibidos if x.startswith("plan-")}
+    planes_rec |= {canonica(x) or x for x in lista(fm.get("hilo_planes"))}
+    propios = ids_rec | set(lista(fm.get("hilo_trabajados")))
+    out = []
+    for p in todos:
+        planes_p = {canonica(x) or x for x in p["rel"] if x.startswith("plan-")}
+        es = (p["id"] in propios or (slug is not None and p["origen"] == slug)
+              or bool(planes_p & planes_rec) or (amplio and bool(p["rel"] & ids_rec)))
+        if es:
+            out.append(p)
+    return out
+
+
+def vuelta(p, hoy):
+    """Cuando vuelve un pendiente abierto: ('hoy', hoy) si es hacible; ('esperando', revisar) si esta
+    bloqueado; ('aparcado', fecha) si tiene `_revisar` futuro o una fecha futura en el texto."""
+    if hacible(p, hoy):
+        return "hoy", hoy
+    if p["bloqueado"]:
+        return "esperando", p["revisar"]
+    return "aparcado", p["revisar"] if p["revisar"] and p["revisar"] >= hoy else fecha_futura(p["texto"], hoy)
+
+
+def estado_hilo(ficha_texto, todos, slug=None, hoy=None, amplio=False):
+    """{abiertos, forma, fecha, id}: la forma que toca al cierre segun el estado del hilo.
+    forma = `ninguno` (nada abierto del hilo), `hoy` (algo hacible: va un bloque), o la del hijo que
+    vuelve antes (regla 6 de §3.1): `aparcado` / `esperando`, con su fecha y su id."""
+    hoy = hoy or datetime.date.today().isoformat()
+    abiertos = miembros_abiertos(ficha_texto, todos, slug, amplio)
+    if not abiertos:
+        return {"abiertos": [], "forma": "ninguno", "fecha": None, "id": None}
+    vueltas = sorted(((vuelta(p, hoy), p["id"]) for p in abiertos),
+                     key=lambda v: (v[0][0] != "hoy", v[0][1] or "9999-99-99", v[0][0]))
+    (forma, fecha), pid = vueltas[0]
+    return {"abiertos": [p["id"] for p in abiertos], "forma": forma, "fecha": fecha, "id": pid}
+
+
+def revisar_tarea_principal(seccion, ficha_texto, todos, slug=None, hoy=None):
+    """(estado, detalle, lineas, corrige) del cierre frente a la tarea principal (§6 del diseno).
+    estado = `ok`, `bloquea` o `no_aplica`. Mecanico sobre ids y fechas: nunca compara palabras."""
+    hoy = hoy or datetime.date.today().isoformat()
+    sec = seccion or ""
+    paso_sellado = sello(ficha_texto)[0]
+    ids_rec = {x for x in paso_sellado if x.startswith("p-")}
+    planes_rec = {canonica(x) or x for x in paso_sellado if x.startswith("plan-")}
+    objetivo = frontmatter(ficha_texto).get("hilo_objetivo")
+    if not (ids_rec or planes_rec or objetivo):
+        return "no_aplica", "la sesion no recibio paso ni guarda su primera orden", [], ""
+    eh = estado_hilo(ficha_texto, todos, slug, hoy)
+    del_hilo = set(eh["abiertos"]) | ids_rec
+    hilo_abierto = bool(eh["abiertos"]) or bool(planes_rec)
+    sugerida = {"ninguno": "`Ninguno — <hilo> cerrado: …`",
+                "hoy": "un bloque con `Tarea principal:` y el `Proximo paso` de hoy",
+                "aparcado": f"`Aparcado hasta {eh['fecha']} — <hilo>: <tarea> ({eh['id']})`",
+                "esperando": f"`Esperando a <quien> (revisar {eh['fecha']}) — <hilo>: <tarea> ({eh['id']})`"
+                }[eh["forma"]]
+    cita = lambda ids, planes: bool(ids & ids_rec) or bool({canonica(x) or x for x in planes} & planes_rec)
+    if "```" not in sec:
+        forma = forma_una_linea(sec)
+        if forma is None or not (ids_rec or planes_rec):
+            return "no_aplica", "no es una linea de estado, o no hay paso recibido con id", [], ""
+        if forma == "ninguno":
+            if eh["abiertos"]:
+                return ("bloquea", f"`Ninguno` con {len(eh['abiertos'])} pendiente(s) abierto(s) del hilo",
+                        eh["abiertos"], f"el hilo no esta cerrado: escribe {sugerida}")
+            return "ok", "`Ninguno` con el hilo cerrado", [], ""
+        ids_l, planes_l = anclas(sec)
+        if not (cita(ids_l, planes_l) or ids_l & del_hilo):
+            return ("bloquea", "la linea de estado no nombra la tarea principal",
+                    [f"recibio {', '.join(sorted(ids_rec | planes_rec))}"],
+                    "cita el paso recibido, o `<recibido> cerrado; sigue <id>` con el pendiente del hilo que sigue")
+        if forma in ("aparcado", "esperando") and eh["forma"] in ("aparcado", "esperando") and eh["fecha"]:
+            plano = " ".join(_sin_tildes(sec.replace("*", "")).lower().split())
+            m = FECHA_DE_LINEA.search(plano)
+            fecha_l = m and (m.group(1) or m.group(2))
+            if forma != eh["forma"] or fecha_l != eh["fecha"]:
+                return ("bloquea", "la linea de estado no lleva el estado del hijo que vuelve antes",
+                        [f"vuelve antes {eh['id']}: {eh['forma']} {eh['fecha']}; la linea dice {forma} {fecha_l}"],
+                        f"empieza por {sugerida}")
+        return "ok", f"linea de estado `{forma}` que nombra la tarea principal", [], ""
+    tp = campo(sec, "tarea principal:")
+    if tp is None:
+        if (ids_rec or planes_rec) and not hilo_abierto:
+            return "ok", "sin `Tarea principal:` con el hilo cerrado", [], ""
+        return ("bloquea", "el bloque no lleva `Tarea principal:` y el hilo sigue abierto",
+                eh["abiertos"] or [f"hilo_objetivo: {objetivo}"],
+                "anade `Tarea principal: <que> (<id>) — <estado>` (Step 8a)")
+    if PLANTILLA.search(tp):
+        return ("bloquea", "`Tarea principal:` trae el texto de la plantilla sin rellenar", [tp],
+                "rellena que, id y estado")
+    if not (ids_rec or planes_rec):
+        return "ok", "`Tarea principal:` presente (sesion sin paso con id)", [], ""
+    ids_tp, planes_tp = anclas(tp)
+    if not cita(ids_tp, planes_tp):
+        return ("bloquea", "`Tarea principal:` no cita el paso recibido (H2: otro trabajo subio a su lugar)",
+                [f"recibio {', '.join(sorted(ids_rec | planes_rec))}; la linea cita "
+                 f"{', '.join(sorted(ids_tp | planes_tp)) or 'nada'}"],
+                "la tarea principal es el paso recibido: citalo, o `<recibido> cerrada; sigue <id del hilo>`")
+    viva = tarea_viva(tp)
+    if viva is not tp:
+        ids_v = anclas(viva)[0]
+        # El que sigue puede ser el paraguas o un pendiente ligado por `_relacionado` al recibido
+        # (§2 del diseno): aqui vale el hilo amplio. La regla 4 (`Ninguno`) usa el estricto.
+        sigue_ok = {p["id"] for p in miembros_abiertos(ficha_texto, todos, slug, amplio=True)} | ids_rec
+        if ids_v and not ids_v & sigue_ok:
+            return ("bloquea", "`cerrada; sigue <id>` apunta a un pendiente que no es del hilo",
+                    [f"sigue {', '.join(sorted(ids_v))}; del hilo: {', '.join(sorted(del_hilo)) or 'nada'}"],
+                    "el id tras `sigue` tiene que ser un pendiente abierto del hilo")
+    ids_pp, planes_pp = anclas(campo(sec, "proximo paso:") or campo(sec, "próximo paso:"))
+    otra = (ids_pp - ids_tp) or ({canonica(x) or x for x in planes_pp} - {canonica(x) or x for x in planes_tp})
+    if otra and not ESTADO_CON_FECHA.search(_sin_tildes(tp)):
+        return ("bloquea", "el `Proximo paso` cita otra cosa y la tarea principal no lleva estado con fecha",
+                [tp], "pon su estado: `aparcada hasta AAAA-MM-DD`, `esperando a <quien>, revisar "
+                      "AAAA-MM-DD` o `la lleva <sesion>`")
+    return "ok", "`Tarea principal:` cita el paso recibido", [], ""
 
 
 PASTED = re.compile(r"</?pasted_content[^>]*>")
