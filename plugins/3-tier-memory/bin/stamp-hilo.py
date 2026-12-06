@@ -9,8 +9,14 @@ siguiente (print-como-retomar.py) corre dos veces: en el Step 8b y otra vez en e
 que puede correr sin `CLAUDE_CODE_SESSION_ID`. Si los dos leyeran la transcripcion, podrian dar dos
 salidas. Asi que se lee UNA vez, aqui, y se escribe en el frontmatter:
 
-  hilo_paso: p-…, plan-…     los ids del `Proximo paso` recibido
-  hilo_heredados: p-…, …     los ids del paso, de la linea de extras y de `quedan N en el hilo`
+  hilo_paso: p-…, plan-…     los ids de la tarea principal recibida: la linea `Tarea principal:`
+                             si el snippet la trae con ids (F5, diseno de F3); si no, los del
+                             `Proximo paso`, como hasta 2.74.x
+  hilo_hoy: p-…, plan-…      (F5) solo con `Tarea principal:`: los ids del `Proximo paso`
+                             recibido, lo hacible hoy. En el caso 3 del diseno es otro pendiente;
+                             sellarlo como `hilo_paso` repetia H2 en el sello. Sin la linea no se
+                             escribe
+  hilo_heredados: p-…, …     los ids de la tarea principal, de la linea de extras y de `quedan N`
   hilo_saltos: p-…=N, …      cuantas sesiones seguidas lleva cada heredado sin ser el paso: el de
                              la ficha anterior (la que el snippet manda leer) + 1 si en este
                              snippet tampoco fue el paso. Desde 2.70.0 ya no ordena el hilo:
@@ -83,7 +89,9 @@ def trabajo(af, ficha, trans, rec):
     pa = _pa()
     pend = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(ficha))), "_pendientes.md")
     ids = [p["id"] for p in af.pendientes(pend)] if os.path.isfile(pend) else []
-    paso = {x for x in rec["paso"] if x.startswith("p-")} if rec else None
+    # F5: lo recibido es la tarea principal y lo de hoy (`recibidos`); los dos cuentan como "lo
+    # recibio" en el primer mensaje (paso_ajeno.trabajo_propio).
+    paso = {x for x in rec["recibidos"] if x.startswith("p-")} if rec else None
     res = pa.trabajo_propio(trans, ids, paso) if ids else {}
     planes = pa.planes_editados(trans)
     if res is None or planes is None:
@@ -175,12 +183,14 @@ def main(argv):
         if os.path.isfile(prev):
             with open(prev, encoding="utf-8", errors="replace") as fh:
                 previos = af.sello(fh.read())[2]
-    paso = set(rec["paso"])
+    paso = set(rec["recibidos"])
     salt = {i: previos.get(i, 0) + 1 for i in rec["heredados"] if i not in paso}
 
-    lineas = ["hilo_paso: " + ", ".join(rec["paso"]),
-              "hilo_heredados: " + ", ".join(rec["heredados"]),
-              "hilo_saltos: " + ", ".join(f"{i}={n}" for i, n in sorted(salt.items()))]
+    lineas = ["hilo_paso: " + ", ".join(rec["paso"])]
+    if rec["hoy"]:
+        lineas.append("hilo_hoy: " + ", ".join(rec["hoy"]))
+    lineas += ["hilo_heredados: " + ", ".join(rec["heredados"]),
+               "hilo_saltos: " + ", ".join(f"{i}={n}" for i, n in sorted(salt.items()))]
     if rec["retoma"]:
         lineas.append("hilo_retoma: " + rec["retoma"])
     escribir(ficha, contenido, lineas + vivos)

@@ -315,6 +315,28 @@ caso "objetivo: enlace de bandeja" pendientes_afines.py m_hilo.py $TO "el enlace
 caso "objetivo: una linea" pendientes_afines.py m_hilo.py $TO "valor en una linea" objetivo-varias-lineas
 caso "objetivo: surrogate suelto" pendientes_afines.py m_hilo.py $TO "un surrogate suelto no tumba el sello" objetivo-surrogate
 caso "objetivo: recorte" pendientes_afines.py m_hilo.py $TO "recortado a 200" objetivo-sin-recorte
+# F5 del plan de hilos, entrega 1: la linea de estado y `Tarea principal:`.
+TE=test-linea-estado.sh
+caso "estado: las cuatro formas" pendientes_afines.py m_linea_estado.py $TE "acepta «Aparcado hasta 2026-»" estado-solo-ninguno
+caso "estado: aparcado lleva fecha" pendientes_afines.py m_linea_estado.py $TE "Aparcado sin fecha AAAA-MM-DD: SALTADO" forma-aparcado-sin-fecha
+caso "estado: esperando lleva fecha" pendientes_afines.py m_linea_estado.py $TE "Esperando a sin fecha de revisar: SALTADO" forma-esperando-sin-fecha
+caso "estado: otra sesion lleva ficha" pendientes_afines.py m_linea_estado.py $TE "Lo lleva otra sesion sin la ficha: SALTADO" forma-otra-sin-ficha
+caso "estado: esperando con la fecha de revisar" pendientes_afines.py m_linea_estado.py $TE "Esperando a con una fecha que no es la de revisar: SALTADO" forma-esperando-cualquier-fecha
+caso "estado: ficha con nombre" pendientes_afines.py m_linea_estado.py $TE "Lo lleva otra sesion con la ficha vacia: SALTADO" forma-otra-ficha-vacia
+caso "estado: paso tras vineta" pendientes_afines.py m_linea_estado.py $TE "un Proximo paso escondido tras una vineta: SALTADO" forma-vineta
+caso "estado: sin paso escondido" pendientes_afines.py m_linea_estado.py $TE "una linea de estado con un Proximo paso escondido debajo: SALTADO" forma-etiqueta-escondida
+caso "estado: audit acepta la forma" checkpoint-audit.py m_linea_estado.py $TE "acepta «Esperando a proveedo»" audit-forma-solo-ninguno
+caso "estado: snippet.hilo la mide" checkpoint-audit.py m_linea_estado.py $TE "«Aparcado hasta 2026-» con un hacible del hilo: snippet.hilo SALTADO" audit-hilo-solo-ninguno
+caso "estado: ninguno_defecto la mide" checkpoint-audit.py m_linea_estado.py $TE "Aparcado con un defecto abierto e inmediato: SALTADO" audit-defecto-solo-ninguno
+caso "tarea: recibido la lee" pendientes_afines.py m_linea_estado.py $TE "caso 3: paso = tarea principal" recibido-sin-tarea
+caso "tarea: cerrada; sigue" pendientes_afines.py m_linea_estado.py $TE "cerrada; sigue <id>: la tarea principal es la que sigue" tarea-viva-entera
+caso "tarea: caso 2 sin hoy" pendientes_afines.py m_linea_estado.py $TE "caso 2: tarea principal = paso, hoy vacio" hoy-repite-paso
+caso "tarea: etiqueta" pendientes_afines.py m_linea_estado.py $TE "Tarea principal: corta el campo del Proximo paso" etiqueta-sin-tarea
+caso "tarea: hilo lee hilo_hoy" pendientes_afines.py m_linea_estado.py $TE "el paso de hoy recibido esta en el hilo" hilo-sin-hoy
+caso "tarea: se sella hilo_hoy" stamp-hilo.py m_linea_estado.py $TE "hilo_hoy = el Proximo paso" hoy-no-se-sella
+caso "tarea: snippet-vigente lee hilo_hoy" snippet-vigente.py m_linea_estado.py $TE "una ficha posterior que recibio el pendiente en hilo_hoy" vigente-sin-hoy
+caso "tarea: el guard dispara" checkpoint-close-guard.sh m_linea_estado.py $TE "un Edit que solo trae Tarea principal: pide la revision" guard-sin-tarea
+caso "tarea: marcar-retomar consume hilo_hoy" marcar-retomar.py m_linea_estado.py test-marcar-retomar.sh "A, que llego en hilo_hoy, ya no tiene _retomar" marcar-sin-hoy
 caso "hilo: --transcript con guardia" journal-emit.py m_hilo.py $T "--transcript a mano pasa por la misma guardia de fecha" liga-sin-guardia
 caso "sid: lee CLAUDE_CODE_SESSION_ID" journal-emit.py m_hilo.py $T "solo CLAUDE_CODE_SESSION_ID: el evento lleva ese id" sid-sin-claude-code
 caso "sid: lo explicito gana" journal-emit.py m_hilo.py $T "THREET_SESSION_ID gana a CLAUDE_CODE_SESSION_ID" sid-claude-code-gana

@@ -20,7 +20,8 @@ pega su salida tal cual". Solo hay una fuente de verdad (el session file); este 
 transforma mecanicamente al formato de terminal, nunca la reinterpreta.
 
 Que hace: lee la seccion `## Como retomar` de SESSION_FILE (entre ese encabezado y el siguiente
-`## `). Si es la forma de una linea (`Ninguno — ...`, sin bloque de codigo — caso 5, sin
+`## `). Si es la forma de una linea (sin bloque de codigo — caso 5; desde F5 del plan de hilos
+empieza por su estado: `Aparcado hasta`, `Esperando a`, `Lo lleva otra sesión` o `Ninguno`; sin
 excepcion), la imprime en una sola linea con el emoji del bloque. Si es un bloque de codigo (el
 snippet de 6 lineas, con o sin condicionales), imprime una cabecera con el emoji y el snippet
 DENTRO de un fence ``` (2.44.0): pegado en la respuesta, el fence es lo que sale en color, y es el
