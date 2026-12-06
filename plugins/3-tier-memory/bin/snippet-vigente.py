@@ -142,8 +142,8 @@ def fichas_nuevas(memory_dir, slug, pid, pa):
         if mtime is None:
             continue
         texto = _leer(ruta) or ""
-        fm = pa.frontmatter(texto)
-        if pid in seccion_retomar(texto) or pid in fm.get("hilo_paso", ""):
+        # F5: el sello de lo recibido es `hilo_paso` y, con `Tarea principal:`, tambien `hilo_hoy`.
+        if pid in seccion_retomar(texto) or pid in pa.recibidos_sello(texto):
             out.append((n[:10], mtime, n[:-3]))
     out.sort(reverse=True)
     return [s for _, _, s in out]
@@ -181,7 +181,7 @@ def avisos(prompt, memory_dir):
         ids, slug = [m_mod.group(1)], None
     elif _es_snippet(texto):
         rec = pa.recibido(texto)
-        ids = [x for x in rec["paso"] if x.startswith("p-")]
+        ids = [x for x in rec["recibidos"] if x.startswith("p-")]
         slug = rec["retoma"]
     else:
         return []

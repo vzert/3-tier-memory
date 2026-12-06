@@ -282,7 +282,10 @@ SESION_RE = SESION_RE_G
 # Argumento de print-como-retomar.py. Acepta `\`: en Windows resolver() (normpath) deja la ruta con
 # barras invertidas.
 FICHA_RE = re.compile(r"(?:^|[/\\])sessions[/\\][^/\\]+\.md$")
-MARCAS_EDIT = ("## Como retomar", "Proximo paso:", "Próximo paso:", "## Recordatorios de calendario")
+# F5 del plan de hilos: `Tarea principal:` es una linea del snippet; un Edit que solo la toca tambien
+# cambia lo que la sesion siguiente recibe.
+MARCAS_EDIT = ("## Como retomar", "Proximo paso:", "Próximo paso:", "Tarea principal:",
+               "## Recordatorios de calendario")
 
 
 _RE_ASIGNACION = re.compile(r"(?:^|[;&|\n(]|\s)(?:export\s+)?([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|[^\s;&|)]*)")
@@ -1512,7 +1515,8 @@ else:
                 "Otra sesion de hoy ya deja el mismo `Proximo paso` (checkpoint-audit.py "
                 "snippet.paso_compartido; no bloquea). El usuario recibiria dos snippets para un solo "
                 "trabajo. Pregunta a esa sesion por SendMessage (ListAgents) si sigue con el paso: si "
-                "lo lleva ella, rehaz tu snippet con otro paso o `ninguno — lo lleva <ficha>`; si lo "
+                "lo lleva ella, rehaz tu snippet con otro paso o la linea `Lo lleva otra sesión — "
+                "<hilo>: <tarea> (<id>) en [[sessions/<ficha>]]`; si lo "
                 "tomas tu, dilo en la linea " + str(len(REVISION_ITEMS)) + " de la revision:\n"
                 + "\n".join(f"- {a}" for a in avisos_compartido))
         if avisos_ajeno:
@@ -1522,7 +1526,9 @@ else:
                 "a 2026-11-11; estos no bloquean, leen ids y no trabajo). Quien pegue el snippet hara ese paso: si no es de tu hilo o otra ventana "
                 "lo lleva, duplica trabajo. Ligar, desbloquear o marcar un pendiente en el cierre no "
                 "lo hace tuyo. Si otra ventana lo nombra, preguntale por SendMessage (ListAgents) si "
-                "lo lleva. Rehaz el paso con el siguiente de tu hilo o `ninguno — <motivo>`, o di en "
+                "lo lleva. Rehaz el paso con el siguiente de tu hilo o la linea de estado (`Aparcado "
+                "hasta …`, `Esperando a …`, `Lo lleva otra sesión — …`, o `Ninguno — …` si el hilo "
+                "quedo cerrado), o di en "
                 "la linea " + str(len(REVISION_ITEMS)) + " de la revision por que se queda:\n"
                 + "\n".join(f"- {a}" for a in avisos_ajeno))
         if avisos_hilo:

@@ -323,6 +323,16 @@ tx "$P/otra.jsonl" 'sigue con los secretos' accion:p-a000000001
 chk "otra ventana viva corrio comandos con el paso: SALTADO" "SALTADO" "$(estado snippet.paso_otra_ventana --transcript "$P/propia.jsonl")"
 ficha "Proximo paso: ninguno — lo lleva otra sesion." "$SELLO"
 chk "y la salida que pide, ninguno — lo lleva otra sesion, la acepta snippet.hilo (ronda 1 del adversario)" "HECHO" "$(estado snippet.hilo --transcript "$P/propia.jsonl")"
+# F5 del plan de hilos: la salida que pide ahora es la linea de estado, sin bloque.
+ficha "x" "$SELLO"
+python3 -I - "$M/sessions/$F.md" <<'PY'
+import re, sys
+p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+t = re.sub(r"(## Como retomar\n\n)```.*?```", r"\1Lo lleva otra sesión — demo: migrar el siguiente grupo (p-a000000001) en [[sessions/2026-11-11-otra]].", t, flags=re.S)
+open(p, "w", encoding="utf-8").write(t)
+PY
+chk "y la linea de estado que pide desde F5, Lo lleva otra sesion, tambien la acepta snippet.hilo" "HECHO" "$(estado snippet.hilo --transcript "$P/propia.jsonl")"
+chk "y snippet.proximo_paso la toma por el caso 5" "HECHO" "$(estado snippet.proximo_paso --transcript "$P/propia.jsonl")"
 ficha "Proximo paso: ninguno — no queda trabajo de este hilo." "$SELLO"
 rm -f "$P/otra.jsonl"
 chk "sin la otra ventana, ese ninguno sigue tapando el paso recibido: SALTADO" "SALTADO" "$(estado snippet.hilo --transcript "$P/propia.jsonl")"

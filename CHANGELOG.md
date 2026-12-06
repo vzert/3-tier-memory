@@ -1,5 +1,55 @@
 # Changelog
 
+## [2.76.0] - 2026-12-06
+F5 del plan de hilos, entrega 1. El cierre del checkpoint cambia de forma
+(H1 y H2 de la auditoria de hilos; diseno aprobado por Victor el 2026-12-02,
+`research/diseno-cierre-hilos-f3`). Hasta ahora, si hoy no habia nada que hacer, el cierre decia
+`Ninguno — …` aunque el hilo tuviera trabajo aparcado con fecha, y cuando la tarea recibida quedaba
+aparcada otro pendiente subia a `Proximo paso` y el snippet dejaba de nombrarla.
+
+### Changed
+- El cierre de una linea empieza por el estado de la tarea principal: `Aparcado hasta AAAA-MM-DD —
+  …`, `Esperando a <quien> (revisar AAAA-MM-DD) — …`, `Lo lleva otra sesión — … en
+  [[sessions/<ficha>]]`, o `Ninguno — <hilo> cerrado: …` solo si del hilo no queda nada abierto.
+  `checkpoint-audit.py` acepta las cuatro (`pendientes_afines.forma_una_linea`; sin tildes ni
+  mayusculas, la palabra primera). Cada una lleva su dato: `Aparcado hasta` la fecha justo detras,
+  `Esperando a` su `revisar AAAA-MM-DD`, `Lo lleva otra sesión` la ficha `[[sessions/<ficha>]]` con
+  nombre; sin el, o con otra etiqueta del snippet (`Proximo paso:`) escondida debajo, tambien tras
+  una vineta, no es el caso 5 (adversario externo, dos rondas antes de publicar). Les aplica las guardias que hasta ahora solo miraban `Ninguno`:
+  `snippet.hilo`, `snippet.sigue_abierto`, `snippet.ninguno_defecto`, `snippet.ninguno_bloqueo` y
+  `snippet.ninguno_plan_activo`. Antes, `Aparcado hasta …` salia SALTADO en `snippet.proximo_paso`.
+- El snippet lleva una linea nueva, `Tarea principal: <tarea> (<id>) — <estado>`, debajo de
+  `Retomamos:` (Step 8 de la plantilla). `stamp-hilo.py` sella `hilo_paso` desde ella y guarda el
+  `Proximo paso` recibido en un campo nuevo, `hilo_hoy`, cuando es otra cosa. Sin la linea, el sello
+  es el de siempre. Antes, en el caso 3 del diseno, el sello tomaba el pendiente secundario como paso
+  recibido.
+- Los que preguntan «¿esto lo recibio la sesion?» leen `hilo_paso` y `hilo_hoy`
+  (`pendientes_afines.recibidos_sello`): el hilo (`pendientes_afines.hilo`), `marcar-retomar.py` (la
+  marca `_retomar` consumida), `snippet-vigente.py`, `snippet.paso_no_trabajado` del audit y el mod
+  pendientes (`pendientes-ahora.py`, con caida a `paso` si el 3-tier-memory instalado es anterior;
+  el mod sube a 0.3.3 para que las instalaciones lo reciban).
+- `checkpoint-close-guard.sh`: un Edit que solo toca `Tarea principal:` tambien pide la revision del
+  cierre (`MARCAS_EDIT`). Sus consejos de rehacer el paso proponen la linea de estado.
+- Con el estado `cerrada; sigue <id>` la tarea principal es el id que sigue
+  (`pendientes_afines.tarea_viva`): el cerrado no se sella ni dispara el aviso de snippet viejo.
+- Los consejos (`corrige`) del audit que proponian `ninguno — …` para trabajo aparcado o de otra
+  sesion (`snippet.proximo_paso` por espera de uso, `paso_compartido`, `paso_no_trabajado`,
+  `paso_otra_ventana`, `ninguno_plan_activo`) proponen ahora la linea de estado.
+- `print-como-retomar.py` no cambia: ya imprimia cualquier linea sin bloque como el caso 5.
+
+### Pruebas
+- `test-linea-estado.sh` nueva, en rojo contra 2.74.4. `test-marcar-retomar.sh` seccion 12-bis
+  (2 asertos, rojos antes) y `test-hilo-propio.sh` (la linea de estado que piden los avisos se
+  acepta). 20 mutaciones nuevas (`m_linea_estado.py`).
+
+### Limites
+- Nada bloquea todavia que el cierre lleve `Tarea principal:`, ni que esa linea cite el paso
+  sellado: eso es `snippet.tarea_principal`, la entrega 2 de F5. Tambien quedan para la entrega 2:
+  retirar `snippet.titulo_paso`, la linea `Tarea principal:` en el prompt del recordatorio de
+  calendario, y el replay sobre los cierres reales.
+- Un Edit que cambia solo la linea de estado (sin `## Como retomar` ni `Tarea principal:` en el
+  texto nuevo) no dispara la revision del cierre; con `Ninguno` pasaba igual.
+
 ## [2.75.0] - 2026-12-05
 `/consolidate-3t` dejaba de servir en un topic escrito en vinetas o en pasos: de 71 pares de un
 proyecto real, 2 eran duplicados. Los otros 69 eran pasos de una lista, keywords sueltas, filas de
