@@ -44,7 +44,8 @@ la tarea recibida (H2) o decir `Ninguno` con trabajo aparcado (H1).
   los 25 casos de `cases_hilo.json` (17 sustituidos, 8 «Ninguno» aparcados) bloquean su cierre real
   (en los sustituidos es trivial: ningun cierre anterior a 2.76.0 trae `Tarea principal:`) y aceptan
   un cierre nuevo que el propio script arma con el estado del hilo (sintetico, no escrito por un
-  agente). De los 159 cierres «Ninguno» (158 en la auditoria), los 46 «todo
+  agente). De los 159 cierres «Ninguno» (158 en la auditoria: la ficha
+  `2026-11-27-bandeja-internal-api-log-sandbox-y-copia-prod` se escribio despues de medirla), los 46 «todo
   cerrado» siguen en «Ninguno» en 43; los 3 restantes, revisados a mano, si tenian trabajo del hilo
   abierto (2 los bloquea el check). De los 98 «aparcado con fecha», el hilo ve trabajo abierto en 43
   (23 de 31 desde el 12-nov): las fichas anteriores no tienen `hilo_trabajados` (2.70.0) y 34 de los
