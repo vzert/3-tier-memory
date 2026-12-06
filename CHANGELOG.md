@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.75.0] - 2026-12-05
+## [2.76.0] - 2026-12-05
 F5 del plan de hilos, entrega 1. El cierre del checkpoint cambia de forma
 (H1 y H2 de la auditoria de hilos; diseno aprobado por Victor el 2026-12-02,
 `research/diseno-cierre-hilos-f3`). Hasta ahora, si hoy no habia nada que hacer, el cierre decia
