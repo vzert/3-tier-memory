@@ -705,6 +705,17 @@ caso "vinetas sin orden"       consolidate-aviso.py m_consolidate.py test-consol
 caso "archivados cuentan"      consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "un .archived.md no cuenta" archivados-cuentan
 caso "aviso sin guarda"        consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "aviso con un topic ilegible" aviso-sin-guarda
 caso "guardar no escribe"      consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "estado guardado" guardar-no-escribe
+caso "pares cortos salen"      consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "fragmentos de 2-3 palabras: 0 pares" sin-corte-cortos
+caso "etiqueta repetida"       consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "numero repetido: segundo lado" etiqueta-repetida
+caso "descarte ignorado"       consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "descartado: 0 pares" descarte-ignorado
+caso "huella literal"          consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "solo espacios distintos: sigue descartado" huella-literal
+caso "huella fija"             consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "un lado cambio de texto: el par vuelve" huella-fija
+caso "descartar parcial"       consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "un id ajeno: sale 1" descartar-parcial
+caso "corto literal escondido" consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "corta repetida con las mismas palabras: sale como par" corto-literal-escondido
+caso "mismas palabras sin num" consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "fragmentos de 2-3 palabras: 0 pares" mismas-palabras-sin-numeros
+caso "cortos sin lista"        consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "fragmentos: se listan aparte" cortos-sin-lista
+caso "descartar sin candado"   consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "candado tomado: sale 1" descartar-sin-candado
+caso "descartar sin nota"      consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "sin --nota: sale 2" descartar-sin-nota
 caso "aviso solo al agente"    session-start.sh   m_consolidate.py test-consolidate-aviso.sh "persona: la linea" aviso-solo-agente
 caso "paperclip recibe aviso"  session-start.sh   m_consolidate.py test-consolidate-aviso.sh "Paperclip: no hay linea" paperclip-no-detectado
 caso "lv retrocede"            journal-compact.py m_consolidate.py test-learning-update.sh "23b una fecha anterior no retrocede" lv-retrocede
