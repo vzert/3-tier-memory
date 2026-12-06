@@ -161,7 +161,8 @@ Reglas para llenar los slots:
      `[no va de extra: <motivo>]` lo que no saldra en la linea de extras; ver abajo). Desde 2.70.0
      (decision de Victor del 2026-11-11) el hilo es **solo el trabajo propio de la sesion**: lo
      que nacio en ella, el `Proximo paso` que recibio en su snippet, lo que trabajo (lo creo, lo
-     pidio el usuario, lo corrigio o cerro, o edito algo que lo nombra, fuera del cierre) y los
+     pidio el usuario, lo corrigio o cerro, o edito un archivo cuya ruta lo nombra y no es temporal
+     (`.goalspec/`, scratchpad, el temp del sistema), fuera del cierre) y los
      pendientes de los planes cuyo archivo edito (sello de 5c-bis: `hilo_paso`,
      `hilo_trabajados`, `hilo_planes`). **No** son del hilo: los extras y `quedan N` que el
      snippet anterior te paso y no tocaste, los vecinos por `_relacionado`, el pendiente

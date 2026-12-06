@@ -23,7 +23,8 @@ no dependen de `Retomamos:`:
 
   hilo_trabajados: p-…, …    los pendientes abiertos que la sesion TRABAJO (paso_ajeno.trabajo_propio:
                              los creo, los pidio el usuario, los corrigio o cerro, o edito fuera de
-                             memory/ algo que los nombra, fuera del turno del cierre). Haberlos
+                             memory/ un archivo cuya ruta los nombra y no es temporal, fuera del
+                             turno del cierre; citarlos en el texto no cuenta, 2.77.0). Haberlos
                              recibido en los extras o en `quedan N` del snippet no cuenta.
   hilo_planes: plan-…, …     los planes cuyo archivo la sesion edito (paso_ajeno.planes_editados).
 

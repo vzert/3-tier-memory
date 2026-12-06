@@ -1,5 +1,56 @@
 # Changelog
 
+## [2.77.0] - 2026-12-05
+`hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
+porque la sesion edito, fuera de memory/, un archivo que lo cita en su texto (`p-9a91222f5c`, F1 de
+`plan-tomado-por`). Un Edit/Write cuenta solo si el id va en la RUTA del archivo (la carpeta o el
+archivo del pendiente, p. ej. `handoffs/<tema>-p-…/`) y esa ruta no es un temporal
+(`.goalspec/`, el scratchpad de la sesion, el temp del sistema: `/tmp`, en macOS el TMPDIR de
+`mktemp`, en Windows el Temp del perfil). Caso real (2026-12-05): el payload de goalspec
+y un script del scratchpad citaban `p-fdfc2fa06c` y ese pendiente entro en `hilo_trabajados` sin
+que la sesion lo tocara; en la medicion de choques, los casos 1 y 6 eran documentos de otra tarea
+que solo mencionaban el id.
+
+### Changed
+- `paso_ajeno.trabajo_propio`: la rama de Edit/Write/MultiEdit/NotebookEdit mira `file_path` (o
+  `notebook_path`), no todo el input; nuevo `_es_temporal`. Decision del usuario (d31, 2026-12-05),
+  elegida entre esta regla y otra que solo quitaba los temporales.
+- `test-paso-ajeno.sh`: el modo `edita` era un Edit de `src/app.py` con `# <id>` en el texto; ahora
+  la ruta lleva el id. Cambio a proposito: esa forma es la de una cita y ahora no cuenta (modo
+  `cita`, nuevo). Modo `temporal`, nuevo: Writes con el id en la ruta y el texto en `.goalspec/`
+  (absoluta y relativa), el scratchpad, el TMPDIR de macOS (con y sin `/private`) y el Temp
+  de Windows; cae si cualquiera de ellos cuenta. Las dos pruebas nuevas caen contra el codigo de 2.74.5 y la de `edita` cae
+  contra un arreglo que no cuenta ninguna edicion. Tres mutaciones nuevas en
+  `tools/mutation-check.sh` (`m_trabajo_edit_ruta.py`).
+- Textos que describen la regla: `stamp-hilo.py`, `pendientes_afines.py`,
+  `templates/checkpoint-3t-step8.md`.
+
+### Fixed
+- `tools/replay-trabajo-propio.py`: con el uso que documenta (`VIEJO="$(mktemp)"`) se caia, porque
+  una ruta sin `.py` no da spec; ahora carga con `SourceFileLoader`. Una transcripcion borrada entre
+  el listado y la lectura (una sesion viva) se cuenta en `desaparecidas al leer` en vez de caer.
+
+### Medido
+- Replay (`tools/replay-trabajo-propio.py` contra el `paso_ajeno.py` de origin/main, `--excluir`
+  la sesion del cambio), corpus del 2026-12-05 18:27 (-06:00), 510 transcripciones: 1473 pares
+  (transcripcion, id) trabajados antes; 55 dejan de contar; 0 nuevos. De los 55, 17 son ids de
+  prueba (`p-a0000000…`, `p-0123456789`, `p-ffffffffff`…).
+- Clasificacion a mano (dos revisores leyeron cada caso en su transcripcion) de los 31 pares de
+  archivos del proyecto que contaban solo por una edicion: 21 citas, 7 trabajo real y 3 dudosos.
+  Los otros 19 pares de ese corpus eran temporales.
+- Choques entre sesiones (`medir_choques.py` de la medicion de `plan-tomado-por`, 400 sesiones): los
+  candidatos bajan de 15 a 13; salen los casos 1 y 6 (falsos) y siguen los reales 3, 7, 10 y 12.
+
+### Limites conocidos
+- Deja de contar 6 trabajos reales y 3 dudosos de esos 31: sesiones que avanzaron un pendiente
+  editando archivos cuya ruta no lo nombra, sin que el usuario lo nombrara y sin un
+  `pendiente.update`/`resolve` fuera del cierre. El usuario lo eligio sabiendolo (d31).
+- Un archivo cuya ruta lleva el id sigue contando aunque la edicion sea de otra tarea: 1 caso en el
+  corpus (una sesion que edito la carpeta de otra tarea con el id del pendiente en su nombre).
+- `paso_ajeno.otras_ventanas` (el aviso de "otra ventana") y `hilos_sin_reconciliar` tienen su
+  propia copia de la regla vieja (el id en cualquier parte del input); no cambian aqui
+  (`hilos_sin_reconciliar`: `p-4991dc38a9`).
+
 ## [2.75.0] - 2026-12-05
 `/consolidate-3t` dejaba de servir en un topic escrito en vinetas o en pasos: de 71 pares de un
 proyecto real, 2 eran duplicados. Los otros 69 eran pasos de una lista, keywords sueltas, filas de
