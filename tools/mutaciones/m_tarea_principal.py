@@ -25,7 +25,8 @@ M = {
     "miembro-sin-trabajados": [('    propios = ids_rec | set(lista(fm.get("hilo_trabajados")))', "    propios = ids_rec")],
     "miembro-sin-origen": [('(slug is not None and p["origen"] == slug)', "False")],
     "tp-ver-tambien": [('anclas(VER_TAMBIEN.sub("", campo(sec, "proximo paso:")', 'anclas((lambda x: x)(campo(sec, "proximo paso:")')],
-    "plantilla-abierta": [('PLANTILLA = re.compile(r"<(?:qui[eé]n|hilo|', 'PLANTILLA = re.compile(r"<(?:[a-z][a-z ]*|qui[eé]n|hilo|')],
+    "plantilla-abierta": [('PLANTILLA = re.compile(r"<[a-záéíóúñ]', 'PLANTILLA = re.compile(r"<[a-z]+>|<[a-záéíóúñ]')],
+    "plantilla-sin-varias": [('(?: [a-záéíóúñ0-9-]+)+>|"', '(?: [a-záéíóúñ0-9-]+)+>NUNCA|"')],
     # checkpoint-audit.py
     "audit-tp-siempre-antes": [("    elif not (fecha_ficha and fecha_ficha >= DESDE_TAREA_PRINCIPAL):", "    elif True:")],
     "audit-tp-aviso": [('            h.append(Hallazgo(SALTADO, "snippet.tarea_principal", det_t, lin_t, corrige=cor_t))',

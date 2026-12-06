@@ -161,6 +161,26 @@ chk "Tarea principal con la plantilla sin rellenar: bloquea" "SALTADO" "$(estado
 ficha "$(bloque "" "quitar el token de las ejecuciones ($HOYP).")" ""
 chk "sin hilo_paso ni hilo_objetivo: no aplica" "HECHO" "$(estado snippet.tarea_principal)"
 
+echo "== PLANTILLA: los marcadores salen de la plantilla, por construccion (revisor r2) =="
+# Todo `<…>` de las lineas de estado y de `Tarea principal:` de Step 8 (y los que el revisor vio
+# copiables: `<plan>`, `<N>`, `<fecha>`) tiene que casar; el HTML real de un snippet, no.
+cat > "$T/marcadores.py" <<'PY'
+import importlib.util, re, sys
+s = importlib.util.spec_from_file_location("a", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+pref = ("aparcado hasta", "esperando a", "lo lleva otra sesi", "ninguno", "tarea principal:", "<estado>")
+ms = {"<plan>", "<N>", "<fecha>"}
+for l in open(sys.argv[2], encoding="utf-8").read().splitlines():
+    if l.strip().strip("`").strip().lower().startswith(pref):
+        ms.update(re.findall(r"<[^<>`]{1,60}>", l))
+faltan = sorted(x for x in ms if not m.PLANTILLA.search(x))
+html = sum(bool(m.PLANTILLA.search(x)) for x in ["<head>", "<div>", '<a href="x">', "<br/>", "<p-0123456789>"])
+print(len(ms), html, " ".join(faltan) or "ninguno")
+PY
+read -r NMARC NHTML FALTAN < <(python3 "$T/marcadores.py" "$BIN/pendientes_afines.py" "$PLUG/templates/checkpoint-3t-step8.md")
+chk "todos los marcadores de la plantilla casan" "ninguno" "$FALTAN"
+chk "se leyeron al menos 10 marcadores" "1" "$([ "${NMARC:-0}" -ge 10 ] && echo 1 || echo "$NMARC")"
+chk "el HTML de un snippet real no es plantilla" "0" "$NHTML"
+
 echo "== snippet.titulo_paso retirado =="
 memoria "$(linea $REC 'Publicar el colector demo' '_revisar: 2026-12-10_ — ')" "$(linea $HOYP 'Avisar' "_origen: [[sessions/$SLUG]]_ — ")"
 ficha "$(printf '```\nRetomamos: colector demo (%s).\n\nTarea principal: colector demo (%s) — aparcada hasta 2026-12-10.\n\nProximo paso: avisar (%s).\n```' "$REC" "$REC" "$HOYP")" "$FM_REC"

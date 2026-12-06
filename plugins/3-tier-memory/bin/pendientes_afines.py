@@ -384,10 +384,14 @@ VINETA = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 # F5 entrega 2 (p-891d36d7bd): el texto de la plantilla sin rellenar (`<quién>`, `<hilo>`,
 # `[[sessions/<ficha>]]`, `AAAA-MM-DD`). `Lo lleva otra sesión — … en [[sessions/<ficha>]]` pasaba
 # FICHA_SESION y la linea salia por buena sin nombrar a nadie.
-# Solo los marcadores que la plantilla de estas lineas usa (Step 8a, 8c): una lista cerrada, no
-# cualquier `<palabra>` (revisor r1 de 2.79.0: `<head>` en un snippet real de GTM no es plantilla).
-PLANTILLA = re.compile(r"<(?:qui[eé]n|hilo|tarea(?: principal(?: del hilo)?)?|id|ficha|qu[eé]|estado|"
-                       r"sesi[oó]n o agente|por qu[eé]|recibido|el plan y su fase)>|\bAAAA-MM-DD\b", re.I)
+# Marcadores de plantilla (Step 8a, 8c, §3.3 del diseno): cualquier `<…>` de varias palabras (el
+# HTML no lleva espacios sin `=` ni comillas) y los de una palabra que usan las plantillas. Una lista
+# cerrada de una sola palabra, no cualquier `<palabra>`: `<head>` en un snippet real no es plantilla
+# (revisor r1 de 2.79.0); y no solo esa lista: `<lo que falte decir en media linea>` (revisor r2).
+# test-tarea-principal.sh saca los marcadores de la plantilla y comprueba que todos casan.
+PLANTILLA = re.compile(r"<[a-záéíóúñ][a-záéíóúñ0-9-]*(?: [a-záéíóúñ0-9-]+)+>|"
+                       r"<(?:qui[eé]n|hilo|tarea|id|ids|ficha|qu[eé]|estado|plan|n|fecha|slug|recibido|"
+                       r"proyecto|nombre|motivo|padre|mes|basename|x)>|\bAAAA-MM-DD\b", re.I)
 
 
 def forma_una_linea(seccion):

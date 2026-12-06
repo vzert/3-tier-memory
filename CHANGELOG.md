@@ -22,11 +22,12 @@ la tarea recibida (H2) o decir `Ninguno` con trabajo aparcado (H1).
 - El prompt del recordatorio de calendario (Step 8c) lleva `Tarea principal: … (<id>)`, y
   `recibido()` corta el campo en `Contexto:` y `Comprueba:`: antes los ids de `Comprueba: … Despues:
   p-…` entraban en `hilo_paso`.
-- `test-tarea-principal.sh` (contra 2.76.0 caen todos sus asertos nuevos; los 2 que pasan son de no
+- `test-tarea-principal.sh` (contra 2.76.0 caen sus asertos nuevos; los que pasan alli son de no
   regresion) y `tools/mutaciones/m_tarea_principal.py` (una mutacion por pieza, todas caen).
-  `ver también p-…` en el `Proximo paso` es una referencia, no otro objetivo, y la plantilla sin
-  rellenar se reconoce por su lista cerrada de marcadores (`<quién>`, `<hilo>`, `<id>`…), no por
-  cualquier `<palabra>`: `<head>` en un snippet real no es plantilla (revisor r1).
+  `ver también p-…` en el `Proximo paso` es una referencia, no otro objetivo. La plantilla sin
+  rellenar se reconoce por sus marcadores: cualquier `<…>` de varias palabras y los de una palabra
+  que usan las plantillas (`<hilo>`, `<id>`, `<plan>`…), no cualquier `<palabra>`: `<head>` en un
+  snippet real no es plantilla (revisores r1 y r2). La prueba lee los marcadores de la plantilla.
 
 ### Changed
 - Una linea de estado con el texto de la plantilla sin rellenar (`<quién>`, `[[sessions/<ficha>]]`,
