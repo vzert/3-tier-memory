@@ -19,6 +19,15 @@ consolidacion dependia de que alguien se acordara. Este script lo dice solo, con
     juzgar la prosa del cuerpo es el juicio semantico que este repo ya no hace en un hook;
   - pares fuertes: dos reglas vivas del mismo topic con parecido >= UMBRAL de learning_vecinos (el
     de F3, Dice-IDF). Es O(n^2) por topic, asi que va en --json y --pares, nunca en --aviso.
+    Desde 2.75.0 un par con un lado de menos de MIN_PALABRAS palabras distintas va aparte, a
+    `cortos`: en un topic de vinetas o de pasos, "Embed 1 -> index 0" contra "Embed 2 -> index 1"
+    daba parecido 1.0 (medido en un proyecto real: 2 duplicados de 71 pares; 26 de los falsos
+    tenian 5 palabras o menos por lado, y los 2 duplicados 15 o mas). Un par corto cuyos dos lados
+    tienen las MISMAS palabras, numeros incluidos, si es un duplicado y sigue en `pares`: una regla
+    corta repetida no se esconde. El corte va DESPUES de puntuar: quitar candidatas antes
+    cambiaria el IDF del topic y con el el resto de pares. Tampoco sale un par que alguien ya juzgo
+    como no duplicado (--descartar, 2.75.0): se guarda por la huella del texto de cada lado, asi
+    que si uno de los dos cambia, el par vuelve a salir.
 
 Modos (uno por llamada):
   --aviso            una linea para el arranque de sesion, o nada. Sale 0 siempre; cualquier fallo
@@ -26,16 +35,22 @@ Modos (uno por llamada):
   --json             las tres senales en JSON (para /audit-3t).
   --pares            solo los pares fuertes en JSON (para /consolidate-3t paso 0.5).
   --guardar-estado   escribe memory/.consolidate-state.json con el numero mas alto de cada topic.
+  --descartar ID...  (con --nota) registra en memory/.consolidate-descartes.json que esos pares de
+                     --pares se juzgaron y no son duplicados. Un id que no esta entre los pares de
+                     hoy aborta sin escribir nada; tambien si otra llamada tiene el candado.
 
 Sin dependencias (I4).
 """
-# sella-huellas: no (lee los topic files; solo escribe .consolidate-state.json, que no es un indice)
+# sella-huellas: no (lee los topic files; solo escribe .consolidate-state.json y
+# .consolidate-descartes.json, que no son indices)
 import argparse
+import hashlib
 import json
 import os
 import re
 import sys
 import tempfile
+import time
 from datetime import date
 
 for _flujo in (sys.stdout, sys.stderr):
@@ -48,6 +63,11 @@ import learning_vecinos  # noqa: E402
 
 CRECIMIENTO = 15
 ESTADO = ".consolidate-state.json"
+DESCARTES = ".consolidate-descartes.json"
+MIN_PALABRAS = 6
+CANDADO_ESPERA = 5      # segundos que --descartar espera el candado de su fichero
+CANDADO_VIEJO = 60      # un candado mas viejo que esto es de un proceso muerto: se quita
+_PALABRA = re.compile(r"\w+")
 # Los mismos ficheros que salta el recall (build-recall-index.py, EXCLUDE_NAME_RE).
 _ARCHIVADO = re.compile(r"(\.bak(-|$)|\.zip$|\.archived\.md$|(^|-)archived-)", re.IGNORECASE)
 _TITULO = re.compile(r"^\*\*(.+?)\*\*")
@@ -84,14 +104,17 @@ def cuerpo(contenido):
 
 def reglas(contenido):
     """[(etiqueta, numero|None, texto)] del cuerpo. Una vineta no tiene numero: su etiqueta es
-    `v<k>`, su orden entre las vinetas del cuerpo, para que dos vinetas de un par se distingan."""
-    out, k = [], 0
+    `v<k>`, su orden entre las vinetas del cuerpo, para que dos vinetas de un par se distingan.
+    Un numero que se repite (dos listas que reinician en el mismo fichero) lleva su aparicion:
+    `6`, luego `6(2)`. Sin eso salia el par "#6 contra #6" y el texto de un lado tapaba al otro."""
+    out, k, vistos = [], 0, {}
     for num, t in learning_vecinos.reglas_de(cuerpo(contenido)):
         if num is None:
             k += 1
             out.append((f"v{k}", None, t))
         else:
-            out.append((str(num), num, t))
+            vistos[num] = vistos.get(num, 0) + 1
+            out.append((str(num) if vistos[num] == 1 else f"{num}({vistos[num]})", num, t))
     return out
 
 
@@ -124,9 +147,51 @@ def leer_estado(mem):
             if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v >= 0}
 
 
-def senales(mem, con_pares):
+def huella(texto):
+    """Huella del texto de una regla: sin marca de retirada y con los espacios (CRLF incluido)
+    colapsados, para que reformatear no reabra un par ya juzgado y cambiar una palabra si."""
+    t = " ".join(learning_marks.sin_marca(texto or "").split())
+    return hashlib.sha256(t.encode("utf-8")).hexdigest()[:16]
+
+
+def par_id(topic, ta, tb):
+    """Id estable de un par: el topic y las huellas de los dos lados, sin orden."""
+    a, b = sorted((huella(ta), huella(tb)))
+    return hashlib.sha256(f"{topic}\n{a}\n{b}".encode("utf-8")).hexdigest()[:12]
+
+
+def palabras(texto):
+    return len(set(learning_vecinos._tokenize(learning_marks.sin_marca(texto or ""))))
+
+
+def mismas_palabras(ta, tb):
+    """Los dos lados dicen lo mismo, palabra por palabra y con sus numeros. "Embed 1 -> index 0"
+    contra "Embed 2 -> index 1" no (cambian los numeros); una regla corta copiada dos veces, si."""
+    def ws(t):
+        return set(_PALABRA.findall(learning_marks.sin_marca(t or "").lower()))
+    return ws(ta) == ws(tb)
+
+
+def leer_descartes(mem):
+    """{id: entrada} de los pares ya juzgados como no duplicados, o {} si el fichero falta o esta
+    roto: entonces los pares vuelven a salir, que es el lado seguro."""
+    try:
+        with open(os.path.join(mem, DESCARTES), encoding="utf-8") as fh:
+            e = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    d = e.get("pares") if isinstance(e, dict) else None
+    if not isinstance(d, dict):
+        return {}
+    return {k: v for k, v in d.items() if isinstance(k, str) and isinstance(v, dict)}
+
+
+def senales(mem, con_pares, descartes=None):
     estado = leer_estado(mem)
-    crec, h11, pares = [], [], []
+    if descartes is None:
+        descartes = leer_descartes(mem)
+    crec, h11, pares, lista_cortos = [], [], [], []
+    descartados = 0
     for topic, contenido in topics(mem):
         n = tamano(contenido)
         delta = n - estado.get(topic, 0)
@@ -139,11 +204,27 @@ def senales(mem, con_pares):
                 h11.append({"topic": topic, "regla": e, "titulo": learning_vecinos.titulo(t)})
         if con_pares:
             cand = [(f"{topic}#{e}", t) for e, t in vivas]
+            texto = dict(cand)
             for s, a, b in learning_vecinos.pares(cand):
-                pares.append({"topic": topic, "a": a, "b": b, "parecido": round(s, 3)})
+                ta, tb = texto[a], texto[b]
+                pid = par_id(topic, ta, tb)
+                par = {"id": pid, "topic": topic, "a": a, "b": b, "parecido": round(s, 3),
+                       "titulo_a": learning_vecinos.titulo(ta),
+                       "titulo_b": learning_vecinos.titulo(tb)}
+                corto = min(palabras(ta), palabras(tb)) < MIN_PALABRAS
+                if corto and not mismas_palabras(ta, tb):
+                    lista_cortos.append(par)
+                    continue
+                if pid in descartes:
+                    descartados += 1
+                    continue
+                pares.append(par)
     crec.sort(key=lambda x: -x["crecio"])
     return {"crecimiento": crec, "h11": h11, "pares": pares, "umbral_crecimiento": CRECIMIENTO,
-            "umbral_pares": learning_vecinos.UMBRAL, "con_estado": bool(estado)}
+            "umbral_pares": learning_vecinos.UMBRAL, "con_estado": bool(estado),
+            "pares_cortos": len(lista_cortos), "cortos": lista_cortos,
+            "pares_descartados": descartados,
+            "min_palabras": MIN_PALABRAS}
 
 
 def linea_aviso(s):
@@ -162,6 +243,72 @@ def linea_aviso(s):
     if not partes:
         return ""
     return "CONSOLIDAR: " + "; ".join(partes) + ". Corre /consolidate-3t."
+
+
+def escribir_json(mem, nombre, datos):
+    fd, tmp = tempfile.mkstemp(prefix=nombre[:-len(".json")] + ".", suffix=".tmp", dir=mem)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            json.dump(datos, fh, ensure_ascii=False, indent=2, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp, os.path.join(mem, nombre))
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def tomar_candado(mem):
+    """Candado de .consolidate-descartes.json con mkdir (atomico en las tres plataformas, como el
+    de action_match.py). Dos --descartar a la vez leian el mismo fichero y el ultimo os.replace
+    borraba lo del otro. Devuelve la ruta del candado, o None si no lo consiguio a tiempo."""
+    lock = os.path.join(mem, DESCARTES + ".lock")
+    fin = time.monotonic() + CANDADO_ESPERA
+    while True:
+        try:
+            os.mkdir(lock)
+            return lock
+        except FileExistsError:
+            try:
+                if time.time() - os.stat(lock).st_mtime > CANDADO_VIEJO:
+                    os.rmdir(lock)
+                    continue
+            except OSError:
+                pass
+        if time.monotonic() > fin:
+            return None
+        time.sleep(0.05)
+
+
+def descartar(mem, ids, nota):
+    """Registra los pares `ids` (de --pares de hoy) como juzgados y no duplicados. Todo o nada:
+    un id que no esta entre los pares de hoy aborta sin escribir. Devuelve [(id, entrada)]."""
+    hoy = {p["id"]: p for p in senales(mem, con_pares=True, descartes={})["pares"]}
+    faltan = [i for i in ids if i not in hoy]
+    if faltan:
+        raise ValueError("no son pares de hoy (corre --pares y copia el id): " + ", ".join(faltan))
+    lock = tomar_candado(mem)
+    if lock is None:
+        raise ValueError(f"otra llamada tiene el candado {DESCARTES}.lock; reintenta en unos "
+                         f"segundos (se quita solo si tiene mas de {CANDADO_VIEJO} s)")
+    try:
+        previos = leer_descartes(mem)
+        nuevos = []
+        for i in dict.fromkeys(ids):
+            p = hoy[i]
+            entrada = {"topic": p["topic"], "a": p["a"], "b": p["b"], "titulo_a": p["titulo_a"],
+                       "titulo_b": p["titulo_b"], "fecha": date.today().isoformat(), "nota": nota}
+            previos[i] = entrada
+            nuevos.append((i, entrada))
+        escribir_json(mem, DESCARTES, {"pares": previos})
+    finally:
+        try:
+            os.rmdir(lock)
+        except OSError:
+            pass
+    return nuevos
 
 
 def guardar_estado(mem):
@@ -190,7 +337,13 @@ def main():
     g.add_argument("--json", action="store_true")
     g.add_argument("--pares", action="store_true")
     g.add_argument("--guardar-estado", dest="guardar", action="store_true")
+    g.add_argument("--descartar", nargs="+", metavar="ID")
+    ap.add_argument("--nota", help="con --descartar: por que no son duplicados")
     a = ap.parse_args()
+    if a.descartar and not (a.nota or "").strip():
+        ap.error("--descartar pide --nota: el motivo es lo que hace revisable la decision")
+    if a.nota and not a.descartar:
+        ap.error("--nota solo va con --descartar")
     mem = a.memory_dir
     if a.aviso:
         try:
@@ -207,9 +360,18 @@ def main():
         d = guardar_estado(mem)
         print(f"consolidate-aviso: estado guardado ({len(d['topics'])} topics, {d['fecha']})")
         return 0
+    if a.descartar:
+        try:
+            nuevos = descartar(mem, a.descartar, a.nota.strip())
+        except ValueError as e:
+            sys.exit(f"consolidate-aviso: {e}. No se escribio nada.")
+        for i, e in nuevos:
+            print(f"consolidate-aviso: descartado {i} ({e['topic']}: {e['a']} / {e['b']})")
+        return 0
     s = senales(mem, con_pares=True)
     if a.pares:
-        s = {"pares": s["pares"], "umbral_pares": s["umbral_pares"]}
+        s = {k: s[k] for k in ("pares", "umbral_pares", "pares_cortos", "cortos",
+                               "pares_descartados", "min_palabras")}
     print(json.dumps(s, ensure_ascii=False, indent=2))
     return 0
 
