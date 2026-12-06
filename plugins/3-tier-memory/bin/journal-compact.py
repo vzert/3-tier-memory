@@ -3161,6 +3161,52 @@ def comprobar_primera_linea(vieja, nueva, donde, retira):
         raise Quarantine(f"primera-linea: en {donde}, {fallo}. No se escribe nada.")
 
 
+# learning.patch --seccion (2.78.0, hueco #2 de otra sesion, p-f559de70c1): las secciones legacy de
+# _learnings.md ('## <tema>' + vinetas) no tenian evento, y para que migrar-tier2 moviera una linea
+# sin enlace hubo que editar el indice a mano y resellar. Estas tres secciones tienen su propia via
+# o no llevan reglas: el titulo que EMPIECE por una de ellas se rechaza (section_bounds las busca
+# por prefijo, asi que '## Quick Reference (top)' tambien es el Quick Reference).
+SECCIONES_SIN_PARCHE = (("quick reference", "es el Quick Reference: va con --quickref-prefix"),
+                        ("topic files", "es la tabla de topics, no lleva lineas de regla"),
+                        ("related", "solo lleva enlaces, no reglas"))
+
+
+def titulo_seccion(s):
+    """El titulo de `seccion` sin el '## ' de delante ni espacios en los bordes."""
+    t = s.strip()
+    return t[3:].strip() if t.startswith("## ") else t
+
+
+def problema_seccion(s):
+    """Texto del problema de la `seccion` de learning.patch, o None."""
+    if not isinstance(s, str) or not titulo_seccion(s):
+        return "'seccion' vacia o no es texto"
+    t = titulo_seccion(s)
+    if "\n" in t or "\r" in t:
+        return "'seccion' lleva un salto de linea"
+    for pre, por_que in SECCIONES_SIN_PARCHE:
+        if t.lower().startswith(pre):
+            return f"la seccion '## {t}' {por_que}"
+    return None
+
+
+def seccion_indice(lines, seccion):
+    """(start, end) de la seccion '## <seccion>' de _learnings.md: start = su cabecera, end = la
+    siguiente '## ' (o len). El titulo casa ENTERO (sin mayusculas): '## Despliegue' no es
+    '## Despliegue avanzado'. Dos cabeceras con el mismo titulo = ambiguous; ninguna = no-anchor."""
+    t = titulo_seccion(seccion)
+    heads = [i for i, l in enumerate(lines)
+             if l.startswith("## ") and l[3:].strip().lower() == t.lower()]
+    if not heads:
+        raise Quarantine(f"no-anchor: no hay '## {t}' en _learnings.md")
+    if len(heads) > 1:
+        raise Quarantine(f"ambiguous: {len(heads)} secciones '## {t}' en _learnings.md — no se sabe "
+                         f"cual; renombra una o junta las dos antes de parchear")
+    s = heads[0]
+    e = next((j for j in range(s + 1, len(lines)) if lines[j].startswith("## ")), len(lines))
+    return s, e
+
+
 def localizar_parche(lines, start, end, prefix, viejo, nuevo, donde):
     """(indice, ya_aplicado) de la regla de learning.patch en lines[start:end].
 
@@ -3205,7 +3251,8 @@ def apply_learning_patch(mem, p):
     """Cambia el trozo literal `viejo` por `nuevo` en la primera linea de UNA regla (2.69.0).
 
     Con `match_prefix`, en learnings/<topic>.md; con `quickref_prefix`, en el '## Quick Reference'
-    de _learnings.md. Ver el comentario de PROHIBIDO_EN_TROZO."""
+    de _learnings.md; con `seccion` + `match_prefix` (2.78.0), en otra seccion '## <titulo>' de
+    _learnings.md (las legacy de vinetas). Ver el comentario de PROHIBIDO_EN_TROZO."""
     viejo, nuevo = p["viejo"], p["nuevo"]
     if p.get("quickref_prefix"):
         path = os.path.join(mem, "_learnings.md")
@@ -3217,6 +3264,13 @@ def apply_learning_patch(mem, p):
             raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md")
         start, end = sec
         prefix, donde = p["quickref_prefix"], "'## Quick Reference'"
+    elif p.get("seccion"):
+        path = os.path.join(mem, "_learnings.md")
+        if not os.path.isfile(path):
+            raise Quarantine("no-index: _learnings.md no existe")
+        lines = read_lines(path)
+        start, end = seccion_indice(lines, p["seccion"])
+        prefix, donde = p["match_prefix"], f"'## {titulo_seccion(p['seccion'])}'"
     else:
         topic = check_slug(p["topic"], "topic")
         path = os.path.join(mem, "learnings", topic + ".md")
@@ -4749,12 +4803,23 @@ def validate(ev):
         return t, p
     elif t == "learning.patch":
         # Frontera de confianza propia (learning 106): lo mismo que exige journal-emit.
-        mp, qp = p.get("match_prefix"), p.get("quickref_prefix")
-        if bool(mp) == bool(qp):
-            raise Quarantine("malformed: learning.patch necesita 'match_prefix' (regla del topic) o "
-                             "'quickref_prefix' (linea del Quick Reference), uno de los dos")
-        if mp and not p.get("topic"):
-            raise Quarantine("malformed: learning.patch con 'match_prefix' sin 'topic'")
+        mp, qp, sc = p.get("match_prefix"), p.get("quickref_prefix"), p.get("seccion")
+        if sc not in (None, ""):
+            # --seccion (2.78.0): una linea legacy de _learnings.md, anclada por match_prefix.
+            mal = problema_seccion(sc)
+            if mal:
+                raise Quarantine(f"malformed: learning.patch: {mal}")
+            if qp or p.get("topic"):
+                raise Quarantine("malformed: learning.patch con 'seccion' y 'topic' o 'quickref_prefix' "
+                                 "— 'seccion' busca en _learnings.md, va sola con 'match_prefix'")
+            if not mp:
+                raise Quarantine("malformed: learning.patch con 'seccion' sin 'match_prefix'")
+        else:
+            if bool(mp) == bool(qp):
+                raise Quarantine("malformed: learning.patch necesita 'match_prefix' (regla del topic) o "
+                                 "'quickref_prefix' (linea del Quick Reference), uno de los dos")
+            if mp and not p.get("topic"):
+                raise Quarantine("malformed: learning.patch con 'match_prefix' sin 'topic'")
         for k in ("viejo", "nuevo"):
             mal = problema_trozo(p.get(k), f"'{k}'")
             if mal:
@@ -4764,7 +4829,7 @@ def validate(ev):
         if p["nuevo"] in p["viejo"]:
             raise Quarantine("malformed: learning.patch con 'nuevo' dentro de 'viejo' — no se "
                              "distinguiria el replay del primer cambio; alarga 'nuevo' con texto vecino")
-        if mp:
+        if mp and not sc:
             check_slug(p["topic"], "topic")
         return t, p
     elif t == "learning.update":

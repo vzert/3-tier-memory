@@ -120,7 +120,8 @@ python3 "$JBIN/journal-emit.py" --type learning.patch --topic <topic-slug> \
 
 El trozo viejo tiene que salir una vez en la primera linea de la regla y el nuevo ninguna; sin
 saltos de linea, vallas, `<!--`, `-->` ni `⊘`. Para el Quick Reference, `--quickref-prefix` en vez
-de `--topic`/`--match-prefix`.
+de `--topic`/`--match-prefix`. Para una linea de otra seccion de `_learnings.md` (las legacy
+`## <tema>` con vinetas), `--seccion "<Titulo>" --match-prefix P` sin `--topic` (2.78.0).
 
 `--text` conserva los disparadores de la regla. `--disparadores "..."` los reemplaza enteros, y
 `--sin-disparadores` (2.60.2, con `--match-prefix`, sin `--disparadores`) los quita.

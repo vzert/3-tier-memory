@@ -30,6 +30,9 @@ Que NO hace (lo lista como `no-migrable: <motivo>` y no lo toca):
   - un pendiente sin `_id:` (adoptalo antes: journal-emit.py --type pendiente.adopt), sin
     `_creado:` y sin fila mensual, con la fila mensual ya cerrada, o largo solo por sus metadatos;
   - una linea de learnings o research sin fichero Tier 3 al que apunte, o que no existe.
+    Para una linea de _learnings.md sin enlace, el dry-run imprime debajo, sangrada, la orden
+    `learning.patch` (--quickref-prefix o --seccion) que le anade `[[learnings/<topic>]]` por el
+    journal (2.78.0, p-f559de70c1): antes habia que editar el indice a mano y resellar.
 
 Escribe a mano bajo el lock del journal (`.journal/.lock`), como repair-dualwrite.py y
 repair-research-index.py, y re-sella las huellas de lo que escribe. Con eventos sin compactar en
@@ -53,6 +56,7 @@ import argparse
 import importlib.util
 import os
 import re
+import shlex
 import shutil
 import sys
 import time
@@ -414,6 +418,62 @@ def sigue_en_tier3(jc, mem, a):
     return all(normalizar(p[1]) in dest for p in a["piezas"])
 
 
+def orden_enlace(jc, mem, lines, i):
+    """La orden de journal-emit que le da a la linea i de _learnings.md el `[[learnings/<topic>]]`
+    que le falta para ser migrable, o "" si no se puede armar una que el emisor acepte (2.78.0,
+    hueco #2 de otra sesion, p-f559de70c1: antes habia que editar el indice a mano y resellar).
+
+    Selector: `--quickref-prefix` en el Quick Reference, `--seccion` en cualquier otra seccion.
+    El prefijo crece hasta ser unico en la seccion y el trozo viejo es el final de la regla, el mas
+    corto que sale una sola vez; las dos cosas se comprueban con las funciones del compactador, asi
+    que la orden impresa es la que el emisor acepta. Solo `<topic>` lo elige la persona."""
+    _n, t = jc.rule_text(lines[i])
+    if not t:
+        return ""
+    k = i
+    while k >= 0 and not lines[k].startswith("## "):
+        k -= 1
+    if k < 0:
+        return ""
+    sec = lines[k][3:].strip()
+    try:
+        if sec.lower().startswith("quick reference"):
+            start, end = jc.section_bounds(lines, "## Quick Reference")
+            selector = ["--quickref-prefix"]
+        elif jc.problema_seccion(sec):
+            return ""
+        else:
+            start, end = jc.seccion_indice(lines, sec)
+            selector = ["--seccion", sec, "--match-prefix"]
+    except (jc.Quarantine, TypeError):
+        return ""
+    c = jc.cuerpo_regla(t).rstrip()
+    nuevo_de = lambda v: f"{v} [[learnings/<topic>]]"
+    viejo = next((c[j + 1:] for j in range(len(c) - 1, -1, -1)
+                  if c[j].isspace() and len(c) - j > 8 and c.count(c[j + 1:]) == 1
+                  and not jc.problema_trozo(c[j + 1:], "--viejo")), None)
+    if viejo is None:
+        return ""
+    for largo in (40, 60, 80, 120, len(c)):
+        corte = c.rfind(" ", 0, largo + 1) if largo < len(c) else len(c)
+        # Sin `**`: localizar_parche compara el prefijo sin enfasis (plain), y asi se lee mejor.
+        prefijo = c[:corte if corte > 0 else largo].replace("**", "").strip()
+        if not prefijo:
+            continue
+        try:
+            j, _ya = jc.localizar_parche(lines, start, end, jc.normalize_text(prefijo), viejo,
+                                         nuevo_de(viejo), sec)
+        except jc.Quarantine:
+            continue
+        if j != i:
+            return ""
+        emit = os.path.join(os.path.dirname(os.path.abspath(__file__)), "journal-emit.py")
+        partes = ["python3", emit, "--memory-dir", mem, "--type", "learning.patch"] + selector + [
+            prefijo, "--viejo", viejo, "--nuevo", nuevo_de(viejo)]
+        return " ".join(shlex.quote(x) for x in partes)
+    return ""
+
+
 # ----------------------------------------------------------------------- aviso
 
 def contar_aviso(mem, largas):
@@ -574,11 +634,17 @@ def main():
                 planes[nombre] = (lines, plan_tabla_o_lista(jc, mem, lines, a.largas, tipo))
 
         total = migrables = 0
-        for nombre, (_lines, plan) in planes.items():
+        for nombre, (lines_, plan) in planes.items():
             for i, estado, destino, tit, accion in plan:
                 total += 1
                 migrables += accion is not None
                 print(f"{nombre}:{i + 1} {estado} -> {destino} | {tit[:160]}")
+                if nombre == "_learnings.md" and estado.startswith("no-migrable: no apunta"):
+                    orden = orden_enlace(jc, mem, lines_, i)
+                    if orden:
+                        # Linea aparte y sangrada: el resumen de la plantilla agrupa por motivo con
+                        # `grep ' no-migrable:'` y esta linea no lo lleva.
+                        print(f"    enlazala (cambia <topic>): {orden}")
         if not a.apply:
             print(f"candidatos={total} migrables={migrables} no_migrables={total - migrables} "
                   f"[dry-run: usa --apply]")

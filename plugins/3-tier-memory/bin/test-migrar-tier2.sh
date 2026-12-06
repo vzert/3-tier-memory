@@ -15,6 +15,9 @@
 #  8. --aviso (2.68.0): cuenta lo movible sin escribir, calla tras migrar y con lo que no se podra
 #     mover sin intervenir (sin _id, sin destino), sale 0 sin memoria; session-start.sh lleva la
 #     linea MIGRAR-TIER2 a los dos canales y no en Paperclip.
+# 10. Una linea de _learnings.md sin enlace (2.78.0): el dry-run imprime la orden learning.patch
+#     que se lo pone; el emisor la acepta, tras compactar la linea se migra y nada queda fuera de
+#     banda (sin --reseal).
 #
 # Uso: test-migrar-tier2.sh (exit 0 = todo verde). Resumen final: "pass=N fail=M".
 set -u
@@ -284,6 +287,38 @@ chk "enlace con .md: la fila de research se mueve a research/r.md" "1" "$(echo "
 python3 "$BIN/migrar-tier2.py" "$MD" --apply >/dev/null 2>&1
 chk "enlace con .md: --apply lleva el texto a learnings/t.md" "1" "$(grep -c 'FIN-QM' "$MD/learnings/t.md")"
 chk "enlace con .md: --apply lleva el texto a research/r.md" "1" "$(grep -c 'FIN-RM' "$MD/research/r.md")"
+
+echo "== 10. linea sin enlace: el dry-run da la orden learning.patch y tras ella se migra (2.78.0) =="
+# Hueco #2 de otra sesion (p-f559de70c1): para mover 8 lineas legacy sin enlace hubo que editar
+# _learnings.md a mano y resellar. Ahora el dry-run imprime la orden que les pone el enlace, la
+# orden pasa por el journal y no deja nada fuera de banda.
+LG="$T/lg"; mkdir -p "$LG/learnings"
+printf -- '---\ntype: learning\n---\n# T\n\n## Related\n\n- [[_learnings]]\n' > "$LG/learnings/t.md"
+printf -- '# L\n\n## Quick Reference\n\n1. **QR sin enlace** — %s\n\n## Despliegue\n\n- **Legacy sin enlace** — %s\n- **Otra** — corta\n\n## Related\n' \
+  "$(largo QL 140)" "$(largo LG 140)" > "$LG/_learnings.md"
+drift() { python3 "$BIN/journal-compact.py" --memory-dir "$LG" --check-drift 2>&1 | grep -c 'FUERA DEL JOURNAL'; }
+python3 "$BIN/journal-compact.py" --memory-dir "$LG" --quiet >/dev/null 2>&1
+OUT=$(python3 "$BIN/migrar-tier2.py" "$LG")
+chk "sin enlace: dos no-migrables" "2" "$(echo "$OUT" | grep -c 'no-migrable: no apunta')"
+chk "sin enlace: dos ordenes, una por linea" "2" "$(echo "$OUT" | grep -c '^    enlazala (cambia <topic>): ')"
+chk "la del Quick Reference usa --quickref-prefix" "1" "$(echo "$OUT" | grep '^    enlazala' | grep -c -- "--quickref-prefix 'QR sin enlace")"
+chk "la legacy usa --seccion Despliegue" "1" "$(echo "$OUT" | grep '^    enlazala' | grep -c -- "--seccion Despliegue --match-prefix 'Legacy sin enlace")"
+chk "la plantilla agrupa igual (la orden no lleva ' no-migrable:')" "0" "$(echo "$OUT" | grep '^    enlazala' | grep -c ' no-migrable:')"
+# Se elige por la linea, no por el selector: una orden sin --seccion tiene que caer aqui, no
+# dejar ORDEN vacia y pasar con `eval ""`.
+ORDEN=$(echo "$OUT" | grep '^    enlazala' | grep -- 'Legacy sin enlace' | sed 's/^    enlazala (cambia <topic>): //; s/<topic>/t/')
+eval "${ORDEN:-false}" >/dev/null 2>"$T/err"; rc=$?
+chk "la orden impresa la acepta el emisor (rc=0)" "0|" "$rc|$(cat "$T/err")"
+python3 "$BIN/journal-compact.py" --memory-dir "$LG" --quiet >/dev/null 2>&1
+chk "la linea legacy ya apunta a learnings/t" "1" "$(grep -c '^- \*\*Legacy sin enlace\*\* — .*FIN-LG \[\[learnings/t\]\]$' "$LG/_learnings.md")"
+chk "nada fuera de banda (sin --reseal)" "0" "$(drift)"
+OUT=$(python3 "$BIN/migrar-tier2.py" "$LG")
+chk "ahora la legacy se mueve a learnings/t.md" "1" "$(echo "$OUT" | grep -c '_learnings.md:9 mueve -> learnings/t.md')"
+python3 "$BIN/migrar-tier2.py" "$LG" --apply >/dev/null 2>&1
+chk "--apply lleva su texto a learnings/t.md" "1" "$(grep -c 'FIN-LG' "$LG/learnings/t.md")"
+chk "tras --apply, nada fuera de banda" "0" "$(drift)"
+printf -- '- a mano\n' >> "$LG/_learnings.md"
+chk "control: una edicion a mano si sale fuera de banda" "1" "$(drift)"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

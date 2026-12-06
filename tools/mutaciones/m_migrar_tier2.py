@@ -23,6 +23,10 @@ M = {
                                    "                ok = rel_ is not None")],
     "aviso-vineta-padre-sin-id": [("                    ok = k is not None and pendiente_movible(lines[k], True)",
                                    "                    ok = k is not None")],
+    # Orden de enlace del dry-run (2.78.0, p-f559de70c1), seccion 10 de test-migrar-tier2.sh.
+    "enlace-sin-orden": [("                    if orden:", "                    if False:")],
+    "enlace-sin-seccion": [('            selector = ["--seccion", sec, "--match-prefix"]',
+                            '            selector = ["--match-prefix"]')],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""
