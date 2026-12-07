@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.81.0] - 2026-12-07
+La orden de enlace que imprime `migrar-tier2.py` (2.78.0) lleva `[[learnings/<topic>]]` para que la
+persona ponga el topic. Si se corria sin cambiar `<topic>`, `learning.patch` la aceptaba y el indice
+quedaba con un enlace roto (`p-ea6b380abe`).
+
+### Fixed
+- `learning.patch` rechaza un `--nuevo` que lleve `[[learnings/<topic>` sin cambiar (tambien con
+  alias, `[[learnings/<topic>|x]]`). El emisor sale con error y no escribe evento; el compactador
+  pone en cuarentena un evento escrito a mano con ese texto. Un `--viejo` con el marcador si pasa:
+  es lo que arregla un enlace que ya se rompio.
+- `test-learning-patch.sh` seccion 10 y 2 mutaciones nuevas en `m_learning_patch.py` (una en el
+  emisor y otra en el compactador). `/migrar-tier2-3t` avisa del rechazo.
+
 ## [2.78.0] - 2026-12-06
 Una linea vieja de `_learnings.md` fuera del Quick Reference (las secciones `## <tema>` con
 vinetas) no se podia corregir por el journal. Para que `migrar-tier2` moviera 8 lineas sin enlace,

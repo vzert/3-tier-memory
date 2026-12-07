@@ -762,6 +762,8 @@ caso "patch seccion por prefijo" journal-compact.py m_learning_patch.py test-lea
 caso "patch seccion sin limite"  journal-compact.py m_learning_patch.py test-learning-patch.sh "seccion: solo cambia esa linea de esa seccion" seccion-todo-el-fichero
 caso "patch seccion vetada"      journal-compact.py m_learning_patch.py test-learning-patch.sh "a mano: seccion Quick Reference: cuarentena" seccion-sin-vetadas
 caso "patch seccion con topic"   journal-compact.py m_learning_patch.py test-learning-patch.sh "a mano: seccion con topic: cuarentena" seccion-con-topic
+caso "patch marcador emisor"     journal-emit.py    m_learning_patch.py test-learning-patch.sh "marcador: --seccion con <topic>" nuevo-marcador-emisor
+caso "patch marcador compactador" journal-compact.py m_learning_patch.py test-learning-patch.sh "a mano: nuevo con <topic>: cuarentena" nuevo-marcador-compactador
 
 echo
 echo "Enlace Quick Reference -> regla y learnings-migracion.py (2.51.0, F7)"
