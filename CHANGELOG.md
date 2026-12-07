@@ -56,6 +56,29 @@ la tarea recibida (H2) o decir `Ninguno` con trabajo aparcado (H1).
   anteriores al 11-nov no tienen los campos del sello (`hilo_trabajados`, 2.70.0) y el check no
   puede ver su hilo. Se mide en F7 del plan, con fichas escritas despues de esta version.
 
+## [2.78.0] - 2026-12-06
+Una linea vieja de `_learnings.md` fuera del Quick Reference (las secciones `## <tema>` con
+vinetas) no se podia corregir por el journal. Para que `migrar-tier2` moviera 8 lineas sin enlace,
+otro proyecto tuvo que editar el indice a mano y luego `--reseal` (`p-f559de70c1`, reportado por
+otra sesion).
+
+### Added
+- `learning.patch --seccion "<Titulo>" --match-prefix P --viejo ... --nuevo ...` cambia un trozo
+  exacto de una linea de la seccion `## <Titulo>` de `_learnings.md`. Tiene las mismas guardias que
+  los otros dos selectores. El titulo casa entero: `Despliegue` no es `Despliegue avanzado`. La
+  busqueda no sale de esa seccion. Se niega si la seccion no existe, si el titulo sale dos veces, o
+  si es Quick Reference (para eso esta `--quickref-prefix`), Topic Files o Related. `seccion` no va
+  con `topic` ni con `quickref_prefix`. El emisor imprime `l-indice`. El compactador lo comprueba
+  todo otra vez.
+- El dry-run de `migrar-tier2.py` imprime, debajo de cada linea de `_learnings.md` que no apunta a
+  ningun fichero, la orden `learning.patch` que le anade `[[learnings/<topic>]]`: con
+  `--quickref-prefix` en el Quick Reference y con `--seccion` en otra seccion. La orden se comprueba
+  con las funciones del compactador antes de imprimirla. Solo `<topic>` lo elige la persona. La
+  linea va aparte y sangrada, asi que la plantilla sigue agrupando los motivos igual.
+  `/migrar-tier2-3t` explica como usarla.
+- `test-learning-patch.sh` seccion 9, `test-migrar-tier2.sh` seccion 10 (de punta a punta y sin
+  nada fuera de banda) y 6 mutaciones nuevas en `m_learning_patch.py` y `m_migrar_tier2.py`.
+
 ## [2.77.0] - 2026-12-05
 `hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
 porque la sesion edito, fuera de memory/, un archivo que lo cita en su texto (`p-9a91222f5c`, F1 de

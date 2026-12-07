@@ -135,7 +135,8 @@ Tipos de evento:
                     servirla. --por (la regla viva que la reemplaza) es obligatorio con
                     duplicada|superada y no se admite con obsoleta. --quickref-prefix quita su
                     linea del Quick Reference (sin renumerar el resto). Imprime l-topic-<T>.
-  learning.patch    (--topic T --match-prefix P | --quickref-prefix QP)
+  learning.patch    (--topic T --match-prefix P | --quickref-prefix QP
+                     | --seccion "<Titulo>" --match-prefix P)
                     --viejo "<trozo>" --nuevo "<trozo>"                                  (2.69.0)
                     Cambia un trozo LITERAL de la primera linea de una regla, sin tocar su
                     numero, vineta, marca de retirada ni comentarios. Es la via para las reglas
@@ -144,6 +145,10 @@ Tipos de evento:
                     el texto de la regla y el nuevo ninguna; ninguno lleva saltos de linea,
                     vallas (``` ~~~), `<!--`, `-->` ni ⊘, y --nuevo no puede estar dentro de
                     --viejo. Se comprueba al emitir y otra vez al compactar.
+                    --seccion (2.78.0) busca la regla en la seccion '## <Titulo>' de
+                    _learnings.md (las legacy de vinetas); el titulo casa entero y no puede
+                    ser Quick Reference, Topic Files ni Related. Imprime l-indice. Sirve
+                    para darle a una linea el [[learnings/x]] que migrar-tier2 le pide.
   learning.update   --topic T [--match-prefix P --text "<nuevo>"]
                     [--quickref-prefix QP --quickref "<nuevo>"] [--title TT] [--when W]
                     [--match-prefix P --disparadores "<frases=...>"]                     (2.48.0)
@@ -1132,7 +1137,7 @@ FLAGS_DE = {
                         "when", "disparadores", "sin_disparadores", "quickref_regla",
                         "last_verified"},
     "learning.retire": {"topic", "match_prefix", "motivo", "por", "nota", "quickref_prefix"},
-    "learning.patch": {"topic", "match_prefix", "quickref_prefix", "viejo", "nuevo"},
+    "learning.patch": {"topic", "match_prefix", "quickref_prefix", "viejo", "nuevo", "seccion"},
     "plan.upsert": {"slug", "parent", "inline", "promote", "title", "status", "date", "sesion",
                     "pendientes", "learnings"},
     "plan.reopen": {"slug", "title"},
@@ -1247,6 +1252,8 @@ def main():
     # learning.patch: trozo literal de la primera linea de una regla (2.69.0)
     ap.add_argument("--viejo", default=None)
     ap.add_argument("--nuevo", default=None)
+    # learning.patch: seccion legacy de _learnings.md fuera del Quick Reference (2.78.0)
+    ap.add_argument("--seccion", default=None)
     pasados = flags_pasados(ap)
     a = ap.parse_args()
 
@@ -1488,13 +1495,25 @@ def main():
         # Los trozos van LITERALES (sin normalize_text): tienen que casar byte a byte con el fichero.
         mprefix = normalize_text(a.match_prefix or "")
         qprefix = normalize_text(a.quickref_prefix or "")
-        if bool(mprefix) == bool(qprefix):
+        jc = _compactador()
+        seccion = ""
+        if a.seccion is not None:
+            mal = jc.problema_seccion(a.seccion)
+            if mal:
+                sys.exit(f"journal-emit: {mal.replace(chr(39) + 'seccion' + chr(39), '--seccion')}")
+            if qprefix or a.topic:
+                sys.exit("journal-emit: --seccion busca en _learnings.md: va sola con --match-prefix, "
+                         "sin --topic ni --quickref-prefix")
+            if not mprefix:
+                sys.exit("journal-emit: --seccion necesita --match-prefix (el principio de la linea)")
+            seccion = jc.titulo_seccion(a.seccion)
+        elif bool(mprefix) == bool(qprefix):
             sys.exit("journal-emit: learning.patch necesita --match-prefix (regla del topic, con "
-                     "--topic) o --quickref-prefix (linea del Quick Reference), uno de los dos")
-        topic = check_slug(a.topic, "--topic") if (mprefix or a.topic) else ""
+                     "--topic, o de una --seccion de _learnings.md) o --quickref-prefix (linea del "
+                     "Quick Reference), uno de los dos")
+        topic = check_slug(a.topic, "--topic") if ((mprefix and not seccion) or a.topic) else ""
         if a.viejo is None or a.nuevo is None or not a.viejo.strip() or not a.nuevo.strip():
             sys.exit("journal-emit: learning.patch necesita --viejo y --nuevo, los dos con texto")
-        jc = _compactador()
         for flag, v in (("--viejo", a.viejo), ("--nuevo", a.nuevo)):
             mal = jc.problema_trozo(v, flag)
             if mal:
@@ -1505,7 +1524,16 @@ def main():
                      "'foo (ver #1) bar' --nuevo 'foo bar')")
         # Se comprueba ya contra el fichero de hoy, para que el error salga donde se puede corregir
         # (el compactador repite todo: es su propia frontera de confianza).
-        if mprefix:
+        salida = f"l-topic-{topic}" if topic else ("l-indice" if seccion else "l-quickref")
+        if seccion:
+            path = os.path.join(memory_dir, "_learnings.md")
+            lines = jc.read_lines(path) if os.path.isfile(path) else []
+            try:
+                start, end = jc.seccion_indice(lines, seccion)
+            except jc.Quarantine as e:
+                sys.exit(f"journal-emit: {e}")
+            donde = f"'## {seccion}'"
+        elif mprefix:
             path = os.path.join(memory_dir, "learnings", topic + ".md")
             if not os.path.isfile(path):
                 sys.exit(f"journal-emit: learnings/{topic}.md no existe")
@@ -1531,7 +1559,7 @@ def main():
             sys.exit(f"journal-emit: {e}")
         if ya:
             print("journal-emit: la regla ya tiene el trozo nuevo; no se emite nada", file=sys.stderr)
-            print(f"l-topic-{topic}" if topic else "l-quickref")
+            print(salida)
             return
         base["payload"] = {
             "topic": topic,
@@ -1540,8 +1568,10 @@ def main():
             "viejo": a.viejo,
             "nuevo": a.nuevo,
         }
+        if seccion:
+            base["payload"]["seccion"] = seccion
         write_event(memory_dir, base)
-        print(f"l-topic-{topic}" if topic else "l-quickref")
+        print(salida)
         return
 
     if a.type == "learning.update":

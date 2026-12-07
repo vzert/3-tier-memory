@@ -666,6 +666,8 @@ caso "migrar titulo sin recorte"   migrar-tier2.py m_migrar_tier2.py test-migrar
 caso "migrar enlace md md"         migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "enlace con .md: ningun destino .md.md" enlace-md-md
 caso "migrar aviso sin destino"    migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "aviso: calla con un learning cuyo destino no existe" aviso-destino-inexistente
 caso "migrar aviso padre sin id"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "aviso: calla con una sub-vineta cuyo padre no tiene _id" aviso-vineta-padre-sin-id
+caso "migrar enlace sin orden"     migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "sin enlace: dos ordenes, una por linea" enlace-sin-orden
+caso "migrar enlace sin seccion"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "la orden impresa la acepta el emisor" enlace-sin-seccion
 caso "ninguno plan sin prefijo"  checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "ligado con plan-<nombre>" plan-sin-prefijo
 caso "ninguno plan enlace"       checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "forma \[\[\.\./plans" plan-enlace-estricto
 caso "ninguno plan sin corte"    checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "antes de 2.63.33" plan-sin-corte
@@ -777,6 +779,10 @@ caso "valla a mitad de linea"  journal-compact.py m_valla_inicio.py test-learnin
 caso "valla sin marcador lista" journal-compact.py m_valla_inicio.py test-learning-update.sh "valla dentro de un item: cuarentena" sin-marcadores-de-lista
 caso "regla que es una valla"  journal-compact.py m_valla_inicio.py test-learning-update.sh "la regla misma abre una valla" regla-valla-pasa
 caso "patch prefijo ambiguo"  journal-compact.py m_learning_patch.py test-learning-patch.sh "prefijo de las dos \(a mano\)" sin-guarda-ambiguous
+caso "patch seccion por prefijo" journal-compact.py m_learning_patch.py test-learning-patch.sh "seccion: solo cambia esa linea de esa seccion" seccion-titulo-prefijo
+caso "patch seccion sin limite"  journal-compact.py m_learning_patch.py test-learning-patch.sh "seccion: solo cambia esa linea de esa seccion" seccion-todo-el-fichero
+caso "patch seccion vetada"      journal-compact.py m_learning_patch.py test-learning-patch.sh "a mano: seccion Quick Reference: cuarentena" seccion-sin-vetadas
+caso "patch seccion con topic"   journal-compact.py m_learning_patch.py test-learning-patch.sh "a mano: seccion con topic: cuarentena" seccion-con-topic
 
 echo
 echo "Enlace Quick Reference -> regla y learnings-migracion.py (2.51.0, F7)"
