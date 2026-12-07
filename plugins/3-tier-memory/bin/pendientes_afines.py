@@ -739,8 +739,11 @@ def revisar_tarea_principal(seccion, ficha_texto, todos, slug=None, hoy=None):
                     "el id tras `sigue` tiene que ser un pendiente abierto del hilo")
     # 2.87.0 (d94, p-ab7bf93ed0): `<recibido> cerrada.` sin un `sigue <id>` valido, con el recibido
     # cerrado y otro hijo del hilo (estricto, como `Ninguno`) abierto, deja el hilo vivo sin nombre.
+    # Solo con un recibido `p-`: es el que se puede ver cerrado en _pendientes.md. Con un plan como
+    # recibido, `cerrada` suele hablar de una fase (revisor r1 de 2.87.0) y la regla no aplica.
     otros = [x for x in eh["abiertos"] if x not in ids_rec]
-    if viva is tp and otros and not ids_rec & set(eh["abiertos"]) and CERRADA.search(_sin_tildes(tp)):
+    if (viva is tp and ids_rec and otros and not ids_rec & set(eh["abiertos"])
+            and CERRADA.search(_sin_tildes(tp))):
         return ("bloquea", "`cerrada` sin `sigue <id>` y el hilo sigue abierto",
                 [f"abiertos del hilo: {', '.join(otros)}"],
                 f"`<recibido> cerrada; sigue <tarea> ({eh['id'] if eh['id'] in otros else otros[0]})`")

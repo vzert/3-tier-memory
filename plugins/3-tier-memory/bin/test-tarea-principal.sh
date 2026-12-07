@@ -182,6 +182,11 @@ chk "abierta que menciona algo cerrado, con otro hijo abierto: pasa" "HECHO" "$(
 memoria "$(linea $HIJO1 'Vigilar I7' '_revisar: 2026-12-10_ — ')"
 ficha "$(bloque "webhooks demo ($REC) — Cerrado." "revisar el despliegue de webhooks demo.")" "$FM_HOY"
 chk "Cerrado (masculino, mayuscula) sin sigue con otro hijo abierto: bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
+# Revisor r1 de 2.87.0: con un plan como recibido (sin id `p-`) no hay pendiente que mirar si esta
+# cerrado; la regla nueva no aplica y un `cerrada` que habla de una fase no frena.
+memoria "$(linea $HIJO1 'Fase 3 del plan demo' '_relacionado: plan-demo_ — ')"
+ficha "$(bloque "plan demo (plan-demo) — abierta, es el próximo paso; la fase 2 quedó cerrada." "fase 3 del plan demo (plan-demo).")" "hilo_paso: plan-demo"
+chk "plan recibido abierto con una fase cerrada: pasa" "HECHO" "$(estado snippet.tarea_principal)"
 
 echo "== caso 6: lo lleva otra sesion =="
 memoria "$(linea $HIJO1 'Grupo siguiente de secretos')"

@@ -84,8 +84,9 @@ Reglas para llenar los slots:
   rechaza; tambien si no cita el `hilo_paso` sellado, si `cerrada; sigue <id>` apunta fuera del
   hilo, si el `Proximo paso` cita otra cosa y esta linea no lleva estado con fecha, o si trae el
   texto de la plantilla sin rellenar. El hilo sale del sello de la ficha, no del snippet. Desde
-  2.87.0 tambien si dice `cerrada` sin `sigue <id>` y otro pendiente del hilo sigue abierto: nombra
-  el que sigue (`<recibido> cerrada; sigue <id>`). Con el hilo cerrado, `cerrada.` sola vale.
+  2.87.0 tambien si el recibido es un pendiente `p-` ya cerrado, la linea dice `cerrada` sin
+  `sigue <id>` y otro pendiente del hilo sigue abierto: nombra el que sigue (`<recibido> cerrada;
+  sigue <id>`). Con el hilo cerrado, `cerrada.` sola vale.
 - `<next-step>`: la accion mas inmediata pendiente, en orden de preferencia:
   1. **Si esta sesion toco un plan `active` que tiene bloque `## Estado`** (ver Step 5), el
      `<next-step>` es `<Proxima accion del bloque> (plan-<slug>)`, ya actualizado con lo que esta

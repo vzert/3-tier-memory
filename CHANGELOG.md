@@ -11,14 +11,15 @@ frena el cierre de una sesion cuyo `## Como retomar` no nombra bien la tarea pri
   tambien `empates` (las formas de todos los hijos que vuelven esa fecha).
 - `cerrada` sin `sigue` (`p-ab7bf93ed0`, d94): `Tarea principal: <recibido> — cerrada.` sin un
   `sigue <id>` frena si el recibido esta cerrado y otro pendiente del hilo sigue abierto; la
-  correccion propone `cerrada; sigue <id>`. Con el hilo cerrado, `cerrada.` sola sigue pasando. Con
-  el recibido abierto no frena: un `cerrado` que habla de otra cosa no es el estado de la tarea.
+  correccion propone `cerrada; sigue <id>`. Con el hilo cerrado, `cerrada.` sola sigue pasando. Solo
+  aplica a un recibido con id `p-`: con el recibido abierto, o con un plan como recibido (sin id
+  `p-`), no frena, porque un `cerrado` que habla de otra cosa (una fase) no es el estado de la tarea.
 - Plantilla `checkpoint-3t-step8.md`: las dos reglas, donde describe lo que exige el audit.
 
 ### Tests
-- `test-tarea-principal.sh`: 12 asertos nuevos (52 en total); 4 rojos contra 2.83.0 y verdes con
+- `test-tarea-principal.sh`: 13 asertos nuevos (53 en total); 4 rojos contra 2.83.0 y verdes con
   el cambio. Mutaciones `tp-empate-primero`, `tp-empate-cualquier-fecha`, `tp-cerrada-sin-sigue`,
-  `tp-cerrada-rec-abierto`, `tp-cerrada-mayuscula`; `tp-hijo-antes` sigue la linea nueva.
+  `tp-cerrada-rec-abierto`, `tp-cerrada-plan`, `tp-cerrada-mayuscula`; `tp-hijo-antes` sigue la linea nueva.
 
 ## [2.83.0] - 2026-12-07
 Arreglo de una prueba de 2.79.0 en Windows. platforms.yml sobre c16e78f fallo en windows-latest:
