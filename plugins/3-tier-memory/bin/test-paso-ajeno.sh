@@ -10,7 +10,8 @@
 #   inventado (el repo es publico); los transcripts se arman aqui.
 # - Los tres son POR-DISEÑO, nunca SALTADO: viajan en la revision del cierre (d414).
 # - "Trabajado" = lo recibio o lo pidio el usuario, lo creo, o fuera del turno del checkpoint lo
-#   corrigio/cerro o edito fuera de memory/. Ligar, desbloquear, fechar o marcar no cuenta.
+#   corrigio/cerro o edito fuera de memory/ un archivo cuya ruta lo nombra (no un temporal: .goalspec/,
+#   scratchpad, el temp del sistema; 2.77.0). Citarlo en el texto, ligar, desbloquear, fechar o marcar no cuenta.
 # - Otra ventana = otro transcript del mismo directorio (o de uno que empieza por su nombre) de
 #   las ultimas 2 h con una herramienta de accion cuyo input nombra el id, sin un /checkpoint-3t
 #   despues (esa sesion ya cerro; su turno de cierre y sus ediciones a memory/ tampoco cuentan,
@@ -31,7 +32,9 @@ armar() {
 # tx ARCHIVO MODO...: arma un transcript. Modos: checkpoint-relate (forma del caso real: el id solo
 # aparece en el turno del /checkpoint-3t con relate, block --desbloquear y update), update-fuera
 # (update del id en un turno normal), prompt (el usuario nombra el id), alta (pendiente.add que
-# imprime el id), edita (Edit fuera de memory/ que nombra el id), mensaje (solo SendMessage),
+# imprime el id), edita (Edit fuera de memory/ de un archivo cuya ruta nombra el id), cita (Edit
+# fuera de memory/ que solo escribe el id en el texto), temporal (Write en .goalspec/ o en el
+# scratchpad cuya ruta nombra el id), mensaje (solo SendMessage),
 # accion (Bash con el id), cerro (un /checkpoint-3t al final). Cada registro lleva `timestamp`:
 # ahora, o TX_HACE segundos antes.
 tx() {
@@ -57,10 +60,23 @@ for m in modos:
         bash("python3 journal-emit.py --type pendiente.update --id " + ID + " --text x", "t1")
     if m == "alta":
         bash("python3 journal-emit.py --type pendiente.add --text demo", "t2", ID + "\n")
-    if m == "edita":
+    if m == "edita":  # 2.77.0: cuenta porque la ruta es la del pendiente (caso real: handoffs/<tema>-<id>/)
         r.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t3",
+                  "name": "Edit", "input": {"file_path": "/x/handoffs/tema-" + ID + "/plan.md",
+                                            "old_string": "a", "new_string": "b"}}]}})
+    if m == "cita":  # hasta 2.74.5 contaba: el id solo va en el texto («relacionado con p-…»)
+        r.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t6",
                   "name": "Edit", "input": {"file_path": "/x/src/app.py", "old_string": "a",
                                             "new_string": "# " + ID}}]}})
+    if m == "temporal":  # payload de goalspec y script del scratchpad con el id en la ruta y el texto
+        for tid, destino in (("t7", "/x/.goalspec/payload-" + ID + ".md"),
+                          ("t8", "/tmp/claude-1/s/9/scratchpad/medir-" + ID + ".py"),
+                          ("t9", "/private/var/folders/ab/xyz/T/tmp.Q1/payload-" + ID + ".md"),
+                          ("t10", "/var/folders/ab/xyz/T/tmp.Q2/" + ID + ".py"),
+                          ("t11", "C:\\Users\\x\\AppData\\Local\\Temp\\" + ID + ".txt"),
+                          ("t12", ".goalspec/payload-" + ID + ".md")):
+            r.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid,
+                      "name": "Write", "input": {"file_path": destino, "content": ID}}]}})
     if m == "mensaje":
         r.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t4",
                   "name": "SendMessage", "input": {"to": "x", "message": "lleva " + ID}}]}})
@@ -137,6 +153,12 @@ echo "== 2. trabajado: cada forma de trabajo lo vuelve HECHO =="
 for modo in update-fuera prompt alta edita; do
   armar; tx "$P/propia.jsonl" "$modo" checkpoint-relate
   chk "$modo" "HECHO|" "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
+done
+# 2.77.0 (p-9a91222f5c): citar el id en el texto, o escribirlo en un temporal, no es trabajarlo.
+for modo in cita temporal; do
+  armar; tx "$P/propia.jsonl" "$modo" checkpoint-relate
+  chk "$modo: no cuenta" "POR-DISEÑO|p-1c1c1c1c1c: solo block, solo relate, solo update en el cierre" \
+    "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
 done
 armar; tx "$P/propia.jsonl"
 chk "el id no aparece en la sesion" "POR-DISEÑO|p-1c1c1c1c1c: no aparece en ningun comando de la sesion" \

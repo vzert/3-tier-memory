@@ -604,6 +604,10 @@ caso "trabajo: echo hereda"        paso_ajeno.py m_trabajo_id.py test-hilo-propi
 caso "trabajo: variable no hereda"  paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "sin --type propio" trabajo-variable-no-hereda
 caso "trabajo: printf cuenta"       paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "printf de un id citado" trabajo-printf-cuenta
 caso "trabajo: sin variable"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "ids de un fichero" trabajo-sin-variable
+# 2.77.0 (p-9a91222f5c): un Edit/Write cuenta solo si la ruta nombra el id y no es un temporal.
+caso "trabajo: edit cualquier cita" paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "cita: no cuenta" edit-cualquier-cita
+caso "trabajo: edit temporal cuenta" paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "temporal: no cuenta" edit-temporal-cuenta
+caso "trabajo: edit nunca cuenta"   paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "edita: esperaba" edit-nunca
 
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
 caso "aviso sin comprobar hits"    print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "sin otras ventanas" aviso-siempre
