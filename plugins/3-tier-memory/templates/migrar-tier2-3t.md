@@ -115,3 +115,11 @@ Tell the user: lines moved, lines only shortened, errors, what is left and why (
 reason: `sin _id` → `journal-emit.py --type pendiente.adopt`; `no tiene tabla` →
 `repair-dualwrite.py`; no target file → the line points to no topic or research file), and where the
 backup is.
+
+A `_learnings.md` line with no target file comes with an indented line under it in the dry-run:
+`    enlazala (cambia <topic>): python3 .../journal-emit.py ... --type learning.patch ...` (2.78.0).
+That command adds `[[learnings/<topic>]]` to the end of the line through the journal: with
+`--quickref-prefix` in the Quick Reference, with `--seccion "<Titulo>"` in any other section. Never
+edit `_learnings.md` by hand or `--reseal` for this. Show these commands to the user and ask which
+topic each line belongs to (the topic file must exist). After their answer, run each command with
+`<topic>` replaced, compact, and run Step 1 again: those lines then show as `mueve`.

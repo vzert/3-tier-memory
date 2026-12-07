@@ -16,6 +16,9 @@
 # 5. insert_at_section_end deja la regla nueva como item, no como continuacion de un parrafo.
 # 6. UN PREFIJO DE DOS REGLAS (seccion 8, 2.69.3): el emisor se niega, el compactador lo pone en
 #    cuarentena como ambiguous y ninguna de las dos cambia; un prefijo mas largo toca solo la suya.
+# 7. --seccion (seccion 9, 2.78.0): una linea legacy de _learnings.md fuera del Quick Reference. El
+#    titulo casa entero, la busqueda no sale de su seccion, Quick Reference/Topic Files/Related y un
+#    titulo repetido se rechazan, y 'seccion' no va con 'topic' ni 'quickref_prefix'.
 set -e
 BIN="$(cd "$(dirname "$0")" && pwd)"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -390,6 +393,107 @@ emit --type learning.patch --topic gate --match-prefix "Siete gemela — dos" --
 compact
 chk "prefijo largo y unico: solo cambia la segunda gemela" \
   "8. **Siete gemela** — dos #8505 => 8. **Siete gemela** — dos #6740|0" "$(difiere "$T/antes.md" "$G")|$(cuar)"
+
+echo "== 9. --seccion: una linea legacy de _learnings.md fuera del Quick Reference (2.78.0) =="
+# Hueco #2 de otra sesion (p-f559de70c1): las secciones legacy '## <tema>' + vinetas no tenian evento, y
+# para que migrar-tier2 moviera una linea sin enlace hubo que editar el indice a mano y resellar.
+# 'Despliegue avanzado' empieza por 'Despliegue' y repite el prefijo: --seccion casa el titulo
+# ENTERO y solo busca dentro de su seccion.
+L="$M/_learnings.md"
+legado() {
+  fixture
+  cat > "$L" <<'IDX'
+# Learnings Index
+
+## Topic Files
+
+| Topic | File | When to consult |
+|---|---|---|
+| Gate | [[learnings/gate]] | antes de empujar |
+
+## Quick Reference
+
+1. **Regla legacy** — en el Quick Reference #8505
+
+## Despliegue
+
+- **Regla legacy** — sin enlace #8505
+- **Otra legacy** — b
+
+## Despliegue avanzado
+
+- **Regla legacy** — en la otra seccion #8505
+
+## Related
+IDX
+}
+duplicar_despliegue() {
+  python3 - "$L" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p, encoding="utf-8").read()
+s = s.replace("## Related\n", "## Despliegue\n\n- **Regla legacy** — repetida #8505\n\n## Related\n", 1)
+open(p, "w", encoding="utf-8").write(s)
+PY
+}
+legado; cp "$L" "$T/antes.md"
+emit --type learning.patch --seccion "Despliegue" --match-prefix "Regla legacy" \
+  --viejo "#8505" --nuevo "#8505 [[learnings/gate]]" > "$T/out" || true
+chk "seccion: el emisor imprime l-indice" "l-indice" "$(cat "$T/out")"
+compact
+chk "seccion: solo cambia esa linea de esa seccion" \
+  "- **Regla legacy** — sin enlace #8505 => - **Regla legacy** — sin enlace #8505 [[learnings/gate]]|0" \
+  "$(difiere "$T/antes.md" "$L")|$(cuar)"
+H=$(huella); replay; compact
+chk "seccion: replay noop" "$H|0" "$(huella)|$(cuar)"
+legado; cp "$L" "$T/antes.md"
+emit --type learning.patch --seccion "## Despliegue avanzado" --match-prefix "Regla legacy" \
+  --viejo "#8505" --nuevo "#6740" >/dev/null || true
+compact
+chk "seccion con '## ' delante: la de 'Despliegue avanzado'" \
+  "- **Regla legacy** — en la otra seccion #8505 => - **Regla legacy** — en la otra seccion #6740|0" \
+  "$(difiere "$T/antes.md" "$L")|$(cuar)"
+
+legado; H=$(huella)
+S=(--type learning.patch --match-prefix "Regla legacy" --viejo "#8505" --nuevo "#6740")
+nok "seccion Quick Reference (va con --quickref-prefix)" "${S[@]}" --seccion "Quick Reference"
+has "seccion Quick Reference: el error nombra --quickref-prefix" "$(cat "$T/err")" "quickref-prefix"
+nok "seccion Topic Files (es una tabla)" "${S[@]}" --seccion "Topic Files"
+nok "seccion Related" "${S[@]}" --seccion "Related"
+nok "seccion que no existe" "${S[@]}" --seccion "No existe"
+nok "seccion vacia" "${S[@]}" --seccion "  "
+nok "seccion con --topic" "${S[@]}" --seccion "Despliegue" --topic gate
+nok "seccion con --quickref-prefix" --type learning.patch --seccion "Despliegue" --quickref-prefix "Regla legacy" --viejo "#8505" --nuevo "#6740"
+nok "seccion sin --match-prefix" --type learning.patch --seccion "Despliegue" --viejo "#8505" --nuevo "#6740"
+nok "seccion: prefijo que solo esta en otra seccion" --type learning.patch --seccion "Despliegue" --match-prefix "Uno corto" --viejo "a" --nuevo "z"
+chk "seccion: ningun evento escrito y nada cambia" "0|$H" "$(pend)|$(huella)"
+legado; duplicar_despliegue; H=$(huella)
+nok "titulo de seccion repetido" "${S[@]}" --seccion "Despliegue"
+has "titulo repetido: el error dice ambiguous" "$(cat "$T/err")" "ambiguous"
+chk "titulo repetido: nada escrito" "0|$H" "$(pend)|$(huella)"
+
+amano_s() {  # amano_s <descripcion> <motivo esperado> <python que cambia el payload p> [antes de compactar]
+  legado
+  emit --type learning.patch --seccion "Despliegue" --match-prefix "Regla legacy" --viejo "#8505" --nuevo "#6740" >/dev/null || true
+  python3 - "$M/.journal/pending" "$3" <<'PY'
+import sys, json, glob
+f = glob.glob(sys.argv[1] + "/*.json")[0]
+ev = json.load(open(f, encoding="utf-8")); p = ev["payload"]
+exec(sys.argv[2])
+json.dump(ev, open(f, "w", encoding="utf-8"), ensure_ascii=False)
+PY
+  [ -n "${4:-}" ] && $4
+  H=$(huella)
+  compact
+  chk "$1: cuarentena y nada escrito" "1|$H" "$(cuar)|$(huella)"
+  has "$1: motivo" "$(motivo)" "$2"
+}
+amano_s "a mano: seccion Quick Reference" "malformed: learning.patch" 'p["seccion"] = "Quick Reference"'
+amano_s "a mano: seccion Topic Files" "malformed: learning.patch" 'p["seccion"] = "topic files"'
+amano_s "a mano: seccion con topic" "malformed: learning.patch" 'p["topic"] = "gate"'
+amano_s "a mano: seccion con quickref_prefix" "malformed: learning.patch" 'p["quickref_prefix"] = "Regla legacy"'
+amano_s "a mano: seccion que no es texto" "malformed: learning.patch" 'p["seccion"] = 3'
+amano_s "a mano: seccion que no existe" "no-anchor" 'p["seccion"] = "No existe"'
+amano_s "a mano: titulo repetido despues de emitir" "ambiguous" 'pass' duplicar_despliegue
 
 echo
 echo "pass=$pass fail=$fail"
