@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.82.0] - 2026-12-07
+## [2.86.0] - 2026-12-07
 El aviso de trabajo posterior al checkpoint (H6, 2.73.0) cuenta las escrituras por MCP
 (`p-7dfbd3f709`, opcion A de la decision d79). Medido en uso real: una sesion cambio produccion con
 siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo por un Bash de backup.
@@ -28,6 +28,16 @@ siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo po
   GraphQL no cuenta.
 - `tabs_create_mcp` (abrir una pestana del navegador) cuenta: un aviso de mas posible. Lo mismo un
   nombre con `pin`, `label` o `post` como sustantivo.
+## [2.83.0] - 2026-12-07
+Arreglo de una prueba de 2.79.0 en Windows. platforms.yml sobre c16e78f fallo en windows-latest:
+`test-tarea-principal.sh` comparaba «ninguno» con «ninguno\r». En Windows Python escribe CRLF y el
+`read` de bash deja el `\r` pegado al ultimo campo. El codigo que la prueba comprueba
+(`snippet.tarea_principal`, `PLANTILLA`) no cambia.
+
+### Fixed
+- `test-tarea-principal.sh`: el script que lee los marcadores de la plantilla escribe con
+  `newline='\n'`. Un aserto nuevo lo comprueba en Linux con un `sitecustomize` que pone la salida en
+  CRLF, como Windows: rojo antes del arreglo, verde despues. Mutacion `marcadores-crlf`.
 
 ## [2.79.0] - 2026-12-06
 F5 del plan de hilos, entrega 2 (`p-891d36d7bd`; diseno `research/diseno-cierre-hilos-f3` §6-§8,

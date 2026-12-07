@@ -2060,7 +2060,7 @@ chk "un MCP de lectura con un verbo de escritura despues (get_update_status): no
 chk "un MCP sin verbo (chatbase_chat): no es trabajo" "0" "$(caso_h6 mcp:mcp__chatbase__chatbase_chat)"
 chk "el verbo en el nombre del servidor no cuenta (mcp__deploy-bot__status)" "0" "$(caso_h6 mcp:mcp__deploy-bot__status)"
 chk "un MCP de escritura fallido: no es trabajo" "0" "$(cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue mcperr:mcp__chatbase__chatbase_update_source txt:ok; h6 "$(corre "$T/h.jsonl" false -)")"
-# Opcion B (decision del supervisor, 2.82.0): un MCP sin verbo conocido se lee por su entrada.
+# Opcion B (decision del supervisor, 2.86.0): un MCP sin verbo conocido se lee por su entrada.
 CF=mcp__plugin_cloudflare_cloudflare-api__execute
 chk "un execute generico con method POST: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method: \\\"POST\\\", path: '/zones/z/dns_records', body: {}})\"}")"
 chk "un execute generico con method DELETE: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({ method: 'DELETE', path: '/zones/z/dns_records/r' })\"}")"

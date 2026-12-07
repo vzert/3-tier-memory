@@ -744,7 +744,7 @@ if disparo and any(stop_final(r) for r in recs[ult_disparo + 1:]):
 #     POST/PUT/PATCH/DELETE, o en el codigo de un heredoc `open(…, 'w')`, `write_text(`,
 #     `method='PUT'`, `requests.post(`. Un comando que nombra `memory/` o `journal-` es
 #     mantenimiento de la memoria y no cuenta.
-#   - una herramienta MCP aplicada que escribe (2.82.0, p-7dfbd3f709): en d5707bc3 siete
+#   - una herramienta MCP aplicada que escribe (2.86.0, p-7dfbd3f709): en d5707bc3 siete
 #     `chatbase_update_source` cambiaron produccion y el aviso salio solo por un Bash de backup. Se
 #     lee el nombre de la herramienta (lo que va tras `mcp__<servidor>__`), partido en palabras por
 #     `_`, `-`, `.` y camelCase: decide el PRIMER verbo conocido. Si es de lectura (get, list,
@@ -801,7 +801,7 @@ _MCP_ESCRITURA = frozenset(
     "unlabel unpin unshare untrash update upload upsert write".split())
 
 
-# Opcion B (2.82.0): una herramienta generica sin verbo conocido (`execute` de una API, un `exec`) se
+# Opcion B (2.86.0): una herramienta generica sin verbo conocido (`execute` de una API, un `exec`) se
 # lee por su entrada: escribe si trae `method: POST|PUT|PATCH|DELETE` y esa peticion no va a GraphQL
 # (en la API de Cloudflare la lectura de analitica es un POST a /graphql). Medido el 2026-12-07 en
 # transcripciones reales: ~400 `execute`, ~25 % escriben; el resto son GET o POST a GraphQL.
