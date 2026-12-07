@@ -144,7 +144,8 @@ Tipos de evento:
                     bloque-multilinea o codigo-antes). El trozo viejo tiene que salir una vez en
                     el texto de la regla y el nuevo ninguna; ninguno lleva saltos de linea,
                     vallas (``` ~~~), `<!--`, `-->` ni ⊘, y --nuevo no puede estar dentro de
-                    --viejo. Se comprueba al emitir y otra vez al compactar.
+                    --viejo ni llevar [[learnings/<topic>]] sin cambiar (2.84.0). Se comprueba
+                    al emitir y otra vez al compactar.
                     --seccion (2.78.0) busca la regla en la seccion '## <Titulo>' de
                     _learnings.md (las legacy de vinetas); el titulo casa entero y no puede
                     ser Quick Reference, Topic Files ni Related. Imprime l-indice. Sirve
@@ -1518,6 +1519,9 @@ def main():
             mal = jc.problema_trozo(v, flag)
             if mal:
                 sys.exit(f"journal-emit: {mal}")
+        mal = jc.problema_nuevo(a.nuevo, "--nuevo")
+        if mal:
+            sys.exit(f"journal-emit: {mal}")
         if a.nuevo in a.viejo:
             sys.exit("journal-emit: --nuevo esta dentro de --viejo: el compactador no distinguiria el "
                      "replay del primer cambio. Alarga --nuevo con texto vecino (p. ej. --viejo "
