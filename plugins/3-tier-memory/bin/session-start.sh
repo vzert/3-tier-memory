@@ -734,10 +734,11 @@ fi
 ENCODED=$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')
 JSONL_DIR="$HOME/.claude/projects/$ENCODED"
 if [ -d "$JSONL_DIR" ]; then
-  REMAINING=$(_HOOK_INPUT="${_HOOK_INPUT:-}" python3 - "$JSONL_DIR" <<'PYEOF' 2>/dev/null
-import json, os, sys
+  REMAINING=$(_HOOK_INPUT="${_HOOK_INPUT:-}" python3 - "$JSONL_DIR" "${MEMORY_DIR:-}" <<'PYEOF' 2>/dev/null
+import json, os, re, sys
 
 d = sys.argv[1]
+memory_dir = sys.argv[2] if len(sys.argv) > 2 else ""
 
 
 def stem(name):
@@ -778,6 +779,50 @@ except Exception:
     done = set()  # sin progreso utilizable: nada resuelto
 
 pending -= done
+
+# Fichas SELLADAS (2.89.0). /checkpoint-3t Step 5c-bis escribe `session_id: <uuid>` en el
+# frontmatter de la ficha, pero nunca toca `.backfill-progress.json`. Antes este contador solo
+# leia el progreso, asi que toda sesion cerrada con checkpoint salia como pendiente hasta que
+# alguien corria /backfill-3t y este no encontraba nada que hacer: lo marcaba `already-in-memory`
+# por ese mismo sello (capa 1 de match-session-file.py). Medido en este repo: 21 de 28 "sesiones
+# sin procesar" tenian sello. Leer aqui el sello hace que el aviso y /backfill-3t coincidan.
+# Regla 135 ("sin prueba de identidad, no restes"): el sello ES la llave que el backfill acepta
+# como identidad, y se lee igual de estricto o mas — mismo patron y misma ventana de 600
+# caracteres que `fichas_existentes()` del matcher, y ademas solo DENTRO del frontmatter, para
+# que un `session_id:` citado en el cuerpo no silencie una sesion pendiente. No se replica la
+# capa 2 del matcher (leer transcripciones): es cara para un arranque, y lo que solo casa por esa
+# capa sigue contando de mas, que es el fallo visible.
+SESSION_ID_FM = re.compile(r'^\s*session_id\s*:\s*([0-9a-fA-F-]{8,})\s*$', re.M)
+sellados = set()
+try:
+    sdir = os.path.join(memory_dir, "sessions") if memory_dir else ""
+    if sdir and os.path.isdir(sdir):
+        for nombre in os.listdir(sdir):
+            p = os.path.join(sdir, nombre)
+            if not nombre.endswith(".md") or not os.path.isfile(p):
+                continue
+            try:
+                with open(p, encoding="utf-8", errors="replace") as fh:
+                    cabeza = fh.read(600)
+            except OSError:
+                continue
+            lineas = cabeza.split("\n")
+            if not lineas or lineas[0].strip() != "---":
+                continue
+            fm = []
+            for linea in lineas[1:]:
+                if linea.strip() == "---":
+                    break
+                fm.append(linea)
+            else:
+                continue  # sin cierre dentro de la ventana: no es frontmatter comprobable
+            g = SESSION_ID_FM.search("\n".join(fm))
+            if g:
+                sellados.add(g.group(1).strip())
+except Exception:
+    sellados = set()  # ante cualquier fallo no se resta nada
+
+pending -= sellados
 
 current = ""
 try:

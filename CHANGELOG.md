@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.89.0] - 2026-12-07
+El aviso de arranque `BACKFILL PENDIENTE` contaba las sesiones ya cerradas con `/checkpoint-3t`.
+El checkpoint sella `session_id` en la ficha, pero no escribe en `.backfill-progress.json`, y el
+aviso solo leia ese fichero. Despues `/backfill-3t` no encontraba nada que importar, porque si lee
+el sello. Medido en este repo: el aviso decia 28 y solo 7 estaban pendientes de verdad.
+
+### Fixed
+- `session-start.sh` descuenta las transcripciones cuyo id esta sellado en el frontmatter de una
+  ficha de `memory/sessions/`. Usa el mismo patron y la misma ventana de 600 caracteres que
+  `match-session-file.py`, y solo cuenta el sello dentro del frontmatter: un `session_id:` citado
+  en el cuerpo no silencia una sesion. Si falla la lectura, no descuenta nada.
+- `test-session-start-json.sh` seccion 3c: ficha sellada, id solo en el cuerpo, sin rastro, y el
+  caso todo resuelto.
+
 ## [2.84.0] - 2026-12-07
 La orden de enlace que imprime `migrar-tier2.py` (2.78.0) lleva `[[learnings/<topic>]]` para que la
 persona ponga el topic. Si se corria sin cambiar `<topic>`, `learning.patch` la aceptaba y el indice
