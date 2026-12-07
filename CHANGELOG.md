@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.83.0] - 2026-12-07
+Arreglo de una prueba de 2.79.0 en Windows. platforms.yml sobre c16e78f fallo en windows-latest:
+`test-tarea-principal.sh` comparaba «ninguno» con «ninguno\r». En Windows Python escribe CRLF y el
+`read` de bash deja el `\r` pegado al ultimo campo. El codigo que la prueba comprueba
+(`snippet.tarea_principal`, `PLANTILLA`) no cambia.
+
+### Fixed
+- `test-tarea-principal.sh`: el script que lee los marcadores de la plantilla escribe con
+  `newline='\n'`. Un aserto nuevo lo comprueba en Linux con un `sitecustomize` que pone la salida en
+  CRLF, como Windows: rojo antes del arreglo, verde despues. Mutacion `marcadores-crlf`.
+
 ## [2.79.0] - 2026-12-06
 F5 del plan de hilos, entrega 2 (`p-891d36d7bd`; diseno `research/diseno-cierre-hilos-f3` §6-§8,
 decisiones 3 y 6 de Victor del 2026-12-02). La entrega 1 (2.76.0) dio al cierre la linea

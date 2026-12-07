@@ -335,6 +335,7 @@ caso "principal: hilo con los nacidos" pendientes_afines.py m_tarea_principal.py
 caso "principal: ver tambien no es objetivo" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con ver tambien p-…: pasa" tp-ver-tambien
 caso "principal: plantilla, lista cerrada" pendientes_afines.py m_tarea_principal.py $TT "Tarea principal con <head>: pasa" plantilla-abierta
 caso "principal: plantilla de varias palabras" pendientes_afines.py m_tarea_principal.py $TT "todos los marcadores de la plantilla casan" plantilla-sin-varias
+caso "principal: salida sin CRLF" test-tarea-principal.sh m_tarea_principal.py $TT "con salida CRLF" marcadores-crlf
 caso "principal: corte por fecha" checkpoint-audit.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" audit-tp-siempre-antes
 caso "principal: bloquea, no avisa" checkpoint-audit.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" audit-tp-aviso
 caso "principal: ficha anterior al corte" checkpoint-audit.py m_tarea_principal.py $TT "ficha anterior al corte: no bloquea" audit-tp-sin-corte
