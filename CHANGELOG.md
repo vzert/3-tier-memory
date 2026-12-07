@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.82.0] - 2026-12-07
+El aviso de trabajo posterior al checkpoint (H6, 2.73.0) cuenta las escrituras por MCP
+(`p-7dfbd3f709`, opcion A de la decision d79). Medido en uso real: una sesion cambio produccion con
+siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo por un Bash de backup.
+
+### Changed
+- `checkpoint-close-guard.sh` → `es_trabajo`: una herramienta `mcp__<servidor>__<nombre>` aplicada
+  (con resultado y sin error) cuenta como trabajo si el PRIMER verbo conocido de su nombre (partido
+  por `_`, `-`, `.` y camelCase) es de escritura: update, create, delete, send, publish, upload,
+  archive, add, set… Si es de lectura (get, list, search, read, query…) o no hay verbo conocido, no
+  cuenta. El nombre del servidor no se lee.
+
+### Limites conocidos
+- Las herramientas genericas que ejecutan algo sin verbo de escritura en el nombre no cuentan:
+  `execute`, `exec`, `run_*`, `javascript_tool`, `batch`. `run` y `execute` quedaron fuera porque
+  tambien se usan para leer (una API generica, un sandbox), y darian avisos de mas.
+- `tabs_create_mcp` (abrir una pestana del navegador) cuenta: un aviso de mas posible.
+
 ## [2.79.0] - 2026-12-06
 F5 del plan de hilos, entrega 2 (`p-891d36d7bd`; diseno `research/diseno-cierre-hilos-f3` §6-§8,
 decisiones 3 y 6 de Victor del 2026-12-02). La entrega 1 (2.76.0) dio al cierre la linea

@@ -1974,6 +1974,8 @@ for op in ops:
     elif k == "write": tool("Write", {"file_path": v, "content": "x"})
     elif k == "bash": tool("Bash", {"command": v})
     elif k == "basherr": tool("Bash", {"command": v}, err=True)
+    elif k == "mcp": tool(v, {"sourceId": "s1", "text": "x"})
+    elif k == "mcperr": tool(v, {"sourceId": "s1"}, err=True)
 open(p, "w", encoding="utf-8").write("\n".join(L) + "\n")
 PYX
 }
@@ -2042,6 +2044,20 @@ PY")"
 chk "trabajo y despues la ficha actualizada por su cuenta: calla" "0" "$(caso_h6 edit:/repo/src/a.py edit:"$F")"
 chk "ficha actualizada y despues mas trabajo: avisa" "1" "$(caso_h6 edit:"$F" edit:/repo/src/a.py)"
 chk "journal-emit tras el checkpoint (memoria): no es trabajo" "0" "$(caso_h6 bash:"python3 \$J/journal-emit.py --type pendiente.add >> memory/journal/x.log")"
+
+echo "== F2/H6: escrituras por MCP (p-7dfbd3f709, d5707bc3: 7 chatbase_update_source en produccion) =="
+chk "un MCP que actualiza (chatbase_update_source): avisa" "1" "$(caso_h6 mcp:mcp__chatbase__chatbase_update_source)"
+chk "...y el aviso nombra el tool" "1" "$(cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue mcp:mcp__chatbase__chatbase_update_source txt:ok; corre "$T/h.jsonl" false - | grep -c 'chatbase_update_source')"
+chk "un MCP que crea (chatbase_create_source): avisa" "1" "$(caso_h6 mcp:mcp__chatbase__chatbase_create_source)"
+chk "un MCP que envia (Gmail send_message): avisa" "1" "$(caso_h6 mcp:mcp__claude_ai_Gmail__send_message)"
+chk "un MCP con verbo en camelCase (updateWorkflow): avisa" "1" "$(caso_h6 mcp:mcp__n8n__updateWorkflow)"
+chk "un MCP que lee (chatbase_get_source): no es trabajo" "0" "$(caso_h6 mcp:mcp__chatbase__chatbase_get_source)"
+chk "un MCP que lista (chatbase_list_sources): no es trabajo" "0" "$(caso_h6 mcp:mcp__chatbase__chatbase_list_sources)"
+chk "un MCP que busca (search_threads): no es trabajo" "0" "$(caso_h6 mcp:mcp__claude_ai_Gmail__search_threads)"
+chk "un MCP de lectura con un verbo de escritura despues (get_update_status): no es trabajo" "0" "$(caso_h6 mcp:mcp__x__get_update_status)"
+chk "un MCP sin verbo (chatbase_chat): no es trabajo" "0" "$(caso_h6 mcp:mcp__chatbase__chatbase_chat)"
+chk "el verbo en el nombre del servidor no cuenta (mcp__deploy-bot__status)" "0" "$(caso_h6 mcp:mcp__deploy-bot__status)"
+chk "un MCP de escritura fallido: no es trabajo" "0" "$(cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue mcperr:mcp__chatbase__chatbase_update_source txt:ok; h6 "$(corre "$T/h.jsonl" false -)")"
 
 echo "== F2/H6: la marca solo vale en el bloqueo propio =="
 # La expansion del skill (isMeta) cita la marca DESPUES de la invocacion, como la plantilla de 2.71

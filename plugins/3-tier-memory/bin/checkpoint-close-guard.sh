@@ -35,7 +35,7 @@
 # tras un mensaje de teammate o del supervisor (que no abre turno) volvia a pedir la revision en
 # cada Stop (p-c42ead8e3d, p-66dd0052b6).
 # Y una excepcion a «se calla» (H6, 2.73.0): si despues de ese cierre hay TRABAJO (Edit/Write fuera
-# de memory/, o un Bash que cambia algo; ver `es_trabajo`) bloquea una sola vez por checkpoint: pide
+# de memory/, un Bash que cambia algo o un MCP que escribe; ver `es_trabajo`) bloquea una sola vez por checkpoint: pide
 # decirle al usuario que la ficha no recoge ese trabajo y actualizarla en un turno propio. La marca MARCA_H6 en `hookErrors` de su propio bloqueo es lo que
 # hace que los Stop siguientes callen; un checkpoint nuevo reinicia la cuenta.
 #
@@ -744,6 +744,12 @@ if disparo and any(stop_final(r) for r in recs[ult_disparo + 1:]):
 #     POST/PUT/PATCH/DELETE, o en el codigo de un heredoc `open(…, 'w')`, `write_text(`,
 #     `method='PUT'`, `requests.post(`. Un comando que nombra `memory/` o `journal-` es
 #     mantenimiento de la memoria y no cuenta.
+#   - una herramienta MCP aplicada que escribe (2.82.0, p-7dfbd3f709): en d5707bc3 siete
+#     `chatbase_update_source` cambiaron produccion y el aviso salio solo por un Bash de backup. Se
+#     lee el nombre de la herramienta (lo que va tras `mcp__<servidor>__`), partido en palabras por
+#     `_`, `-`, `.` y camelCase: decide el PRIMER verbo conocido. Si es de lectura (get, list,
+#     search…) no cuenta; si es de escritura (update, create, delete, send…) cuenta. Sin verbo
+#     conocido (`chatbase_chat`) no cuenta. El nombre del servidor no se lee.
 # Limites declarados: un script que escribe sin esas formas (un `python3 aplicar.py`) no cuenta; una
 # redireccion a un archivo del scratchpad nombrado con variable si cuenta (un aviso de mas).
 MARCA_H6 = "3t-aviso-trabajo-posterior"  # unica: «trabajo-tras-checkpoint» ya sale en la plantilla del checkpoint
@@ -783,6 +789,29 @@ _CAMBIO_CODIGO = re.compile(
     r"|\bdocker\s+(?:compose\s+(?:up|down|restart)|run|restart|rm|stop|start)\b")
 
 
+_MCP_LECTURA = frozenset(
+    "get list search read query fetch find describe check count view show lookup inspect "
+    "preview estimate simulate validate whoami status stats".split())
+_MCP_ESCRITURA = frozenset(
+    "add append apply archive assign cancel clear create delete deploy disable drop duplicate edit "
+    "enable forward import insert label mark merge move patch pin post publish purge push put "
+    "register remove rename replace reply reset restore revoke save send set share submit trash "
+    "unlabel unpin unshare untrash update upload upsert write".split())
+
+
+def _mcp_escribe(nombre):
+    partes = nombre.split("__", 2)
+    if len(partes) < 3 or partes[0] != "mcp":
+        return False
+    for p in re.split(r"[_\-.]+|(?<=[a-z0-9])(?=[A-Z])", partes[2]):
+        p = p.lower()
+        if p in _MCP_LECTURA:
+            return False
+        if p in _MCP_ESCRITURA:
+            return True
+    return False
+
+
 def es_trabajo(nombre, inp):
     if nombre in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         ruta = str(inp.get("file_path") or inp.get("notebook_path") or "")
@@ -799,7 +828,7 @@ def es_trabajo(nombre, inp):
         shell = _COMILLAS.sub(lambda m: "/tmp/x" if re.match(r"['\"](?:/private)?/tmp/", m.group(0)) else "''",
                               _HEREDOC.sub(lambda m: m.group(1), cmd))
         return bool(_CAMBIO_SHELL.search(shell) or _CAMBIO_CODIGO.search(cmd))
-    return False
+    return _mcp_escribe(nombre)
 
 
 def _avisado(r):
