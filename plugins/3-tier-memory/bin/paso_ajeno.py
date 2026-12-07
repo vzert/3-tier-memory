@@ -121,6 +121,17 @@ def _es_memoria(ruta):
     return "/memory/" in (ruta or "").replace("\\", "/")
 
 
+# Estado de la corrida, no trabajo: el checkpoint de goalspec, el scratchpad de la sesion y el temp del
+# sistema (/tmp; en macOS tambien el TMPDIR de mktemp; en Windows el Temp del perfil). Un payload
+# o un script de prueba ahi cita ids de pendientes que la sesion no toco.
+TEMPORAL = re.compile(r"(?:^|/)\.goalspec/|/scratchpad/|^(?:/private)?/tmp/"
+                      r"|^(?:/private)?/var/folders/[^/]+/[^/]+/T/|/AppData/Local/Temp/", re.I)
+
+
+def _es_temporal(ruta):
+    return bool(TEMPORAL.search((ruta or "").replace("\\", "/")))
+
+
 def _es_prompt_real(r):
     """Mensaje que abre un turno (misma regla que es_prompt_real de checkpoint-close-guard.sh)."""
     if r.get("type") != "user" or r.get("isMeta"):
@@ -271,7 +282,9 @@ def trabajo_propio(transcript, ids, paso_recibido=None):
     """{id: (trabajado: bool, [que hizo])}. Trabajado = lo recibio o lo pidio el usuario, lo creo
     (`pendiente.add` que imprimio el id solo en su linea), o, en un turno que NO corrio /checkpoint-3t, lo corrigio o
     cerro (`update`/`resolve` sobre ESE id y que no fallo, `_trabajo_de`; citarlo en el texto no
-    cuenta) o edito fuera de memory/ algo que lo nombra. Lo que hace el cierre
+    cuenta) o edito fuera de memory/ un archivo cuya RUTA lo nombra (la carpeta o el archivo del
+    pendiente; no un temporal: `.goalspec/`, scratchpad, el temp del sistema: `TEMPORAL`). Citar el id en el texto que se
+    escribe no cuenta (2.77.0, p-9a91222f5c): medido, 21 de 31 eran menciones de otra tarea. Lo que hace el cierre
     (Step 3a corrige textos, liga, desbloquea, fecha, marca) es ordenar, no trabajar: en el caso
     real la sesion emitio `pendiente.update` sobre el pendiente ajeno en su checkpoint.
     Ligar, desbloquear, fechar, marcar o leer nunca cuentan.
@@ -355,10 +368,11 @@ def trabajo_propio(transcript, ids, paso_recibido=None):
                             m = MANTENIMIENTO.search(cmd)
                             res[i][1].append("solo " + (m.group(1) or "marcar-retomar"))
                 elif b.get("name") in HERRAMIENTAS_ACCION:
-                    s = json.dumps(inp, ensure_ascii=False)
+                    # Solo cuenta si el id va en la RUTA (la carpeta o el archivo del pendiente) y no
+                    # es un temporal (2.77.0, p-9a91222f5c): citarlo en el texto es mencionarlo.
+                    ruta = str(inp.get("file_path") or inp.get("notebook_path") or "")
                     for i in ids:
-                        if i in s and not en_cierre \
-                                and not _es_memoria(inp.get("file_path") or inp.get("notebook_path")):
+                        if i in ruta and not en_cierre and not _es_memoria(ruta) and not _es_temporal(ruta):
                             res[i][0] = True
                             res[i][1].append("edito " + os.path.basename(inp.get("file_path") or "?"))
     return {i: (v[0], list(dict.fromkeys(v[1]))) for i, v in res.items()}

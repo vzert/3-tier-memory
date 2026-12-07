@@ -549,7 +549,8 @@ def hilo(ficha_texto, pend_path, slug=None, hoy=None):
       - el `Proximo paso` que recibio en su snippet (`hilo_paso`): era su tarea, aunque sus
         comandos no nombren el id (medido: 2 de 2 continuaciones reales no lo nombraban);
       - lo que trabajo (`hilo_trabajados`, de stamp-hilo.py: lo creo, lo pidio el usuario, lo
-        corrigio o cerro, o edito fuera de memory/ algo que lo nombra, fuera del cierre);
+        corrigio o cerro, o edito fuera de memory/ un archivo cuya ruta lo nombra y no es temporal
+        (.goalspec/, scratchpad, el temp del sistema), fuera del cierre);
       - los pendientes de los planes que edito (`hilo_planes`) o que recibio como paso.
     Ya NO entran: el paso que la propia ficha escribe (hacia circular el chequeo: un paso ajeno
     quedaba "en el hilo" por estar escrito), los extras y `quedan N` heredados que la sesion no
