@@ -51,6 +51,10 @@ la tarea recibida (H2) o decir `Ninguno` con trabajo aparcado (H1).
   (23 de 31 desde el 12-nov): las fichas anteriores no tienen `hilo_trabajados` (2.70.0) y 34 de los
   47 restantes de esa epoca citan pendientes de otras fichas. Las 15 de «espera» y «otra sesion»
   salen «Ninguno» con la definicion de hilo de 2.70.0. El check solo bloquea fichas con sello.
+- Limite conocido, aceptado por el usuario (d57): el criterio de cierre de F5 pedia que los 97
+  «Ninguno» con trabajo aparcado salieran «Aparcado hasta»; el replay da 43 de 98. Las fichas
+  anteriores al 11-nov no tienen los campos del sello (`hilo_trabajados`, 2.70.0) y el check no
+  puede ver su hilo. Se mide en F7 del plan, con fichas escritas despues de esta version.
 
 ## [2.76.0] - 2026-12-06
 F5 del plan de hilos, entrega 1. El cierre del checkpoint cambia de forma
