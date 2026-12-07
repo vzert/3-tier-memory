@@ -122,4 +122,5 @@ That command adds `[[learnings/<topic>]]` to the end of the line through the jou
 `--quickref-prefix` in the Quick Reference, with `--seccion "<Titulo>"` in any other section. Never
 edit `_learnings.md` by hand or `--reseal` for this. Show these commands to the user and ask which
 topic each line belongs to (the topic file must exist). After their answer, run each command with
-`<topic>` replaced, compact, and run Step 1 again: those lines then show as `mueve`.
+`<topic>` replaced, compact, and run Step 1 again: those lines then show as `mueve`. A command
+run with `<topic>` left as is is refused by journal-emit (2.84.0): it would leave a broken link.
