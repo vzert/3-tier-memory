@@ -161,9 +161,12 @@ DESDE_NINGUNO_BLOQUEO = "2026-10-16"
 # Desde 2.63.22 un `Proximo paso` que otra ficha del mismo dia ya deja como el suyo sale como aviso
 # (snippet.paso_compartido). Incluye el caso real del 2026-10-20.
 DESDE_PASO_COMPARTIDO = "2026-10-20"
-# snippet.paso_no_trabajado / paso_otra_ventana / titulo_paso (2.63.43): auditoria del 2026-10-22,
+# snippet.paso_no_trabajado / paso_otra_ventana (2.63.43; titulo_paso, retirado en 2.79.0): auditoria del 2026-10-22,
 # 101 fichas de 4 proyectos. Incluye el caso real (una ficha de otro proyecto del 2026-10-22).
 DESDE_PASO_AJENO = "2026-10-22"
+# snippet.tarea_principal (F5 entrega 2 del plan de hilos, diseno de F3 §6): bloquea en fichas desde
+# la publicacion; las anteriores se escribieron con la plantilla sin `Tarea principal:`.
+DESDE_TAREA_PRINCIPAL = "2026-12-07"
 # pendientes.hilo_sin_reconciliar (2.64.0): incluye el caso real (2026-10-24).
 DESDE_HILO_SIN_RECONCILIAR = "2026-10-24"
 # Desde 2.63.33 (p-7fd6a82eaa) un snippet `ninguno` con un plan `active` enlazado en `## Plans` y
@@ -2037,31 +2040,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             and not re.match(r"(ninguno|nada accionable)", pp, re.I):
         ids_paso = list(dict.fromkeys(ID_PENDIENTE.findall(
             re.sub(r"\bver\s+tambi[eé]n\b.*", "", pp, flags=re.I))))
-        ret = next((l.strip().strip("*").strip() for l in sec_retomar.splitlines()
-                    if l.strip().strip("*").strip().lower().startswith("retomamos:")), "")
-        ids_ret = list(dict.fromkeys(ID_PENDIENTE.findall(ret)))
-        # titulo_paso: el `Retomamos:` nombra un pendiente y el paso otro sin liga directa entre ellos.
-        if ids_ret and ids_paso and not set(ids_ret) & set(ids_paso):
-            rel = {}
-            ruta_pend = os.path.join(memory_dir, "_pendientes.md")
-            if os.path.exists(ruta_pend):
-                rel = {pe["id"]: set(pe["rel"]) for pe in _afines_mod().pendientes(ruta_pend)}
-            ligados = any(b in rel.get(a, set()) or a in rel.get(b, set())
-                          for a in ids_ret for b in ids_paso)
-            if ligados:
-                h.append(Hallazgo(HECHO, "snippet.titulo_paso",
-                                  "el `Retomamos:` y el `Proximo paso` citan pendientes ligados"))
-            else:
-                h.append(Hallazgo(DISENO, "snippet.titulo_paso",
-                                  "el `Retomamos:` y el `Proximo paso` hablan de pendientes distintos "
-                                  "y sin liga (aviso, no bloquea)",
-                                  [f"Retomamos: {', '.join(ids_ret)} — Proximo paso: {', '.join(ids_paso)}"],
-                                  corrige="el que retome lee un titulo y recibe otro trabajo: pon en "
-                                          "`Retomamos:` el pendiente del paso, o cambia el paso al "
-                                          "trabajo del titulo"))
-        else:
-            h.append(Hallazgo(HECHO, "snippet.titulo_paso",
-                              "no aplica: el titulo no cita pendiente, o cita el del paso"))
+        # snippet.titulo_paso (2.63.43, aviso) se retiro en F5 entrega 2: con el cierre nuevo el
+        # titulo nombra el hilo y el paso puede ser otra cosa (caso 3 del diseno de F3). Lo
+        # sustituye snippet.tarea_principal, que bloquea (abajo, 8-sexies-quinquies-ter).
         if transcript and ids_paso:
             pa = _paso_ajeno_mod()
             af_p = _afines_mod()
@@ -2122,6 +2103,29 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             else:
                 h.append(Hallazgo(HECHO, "snippet.paso_otra_ventana",
                                   "ninguna otra sesion del proyecto corrio comandos con el paso"))
+
+    # 8-sexies-quinquies-ter. La tarea principal (F5 entrega 2 del plan de hilos, p-891d36d7bd;
+    # diseno [[research/diseno-cierre-hilos-f3]] §6, decision 3 de Victor del 2026-12-02: bloquea).
+    # Si la ficha recibio un paso (`hilo_paso`) o guarda su primera orden (`hilo_objetivo`), el
+    # cierre nombra la tarea principal con su estado: `Tarea principal:` en el bloque, o una linea
+    # de estado que la cita y lleva el estado del hijo que vuelve antes. «Ninguno» solo con el hilo
+    # cerrado. Mecanico sobre ids y fechas (pendientes_afines.revisar_tarea_principal); el hilo sale
+    # del sello, no de lo que dice el propio snippet (regla 476).
+    if "<filled in Step 8>" in sec_retomar or seccion_por_prefijo(secs, "Como retomar") is None:
+        h.append(Hallazgo(HECHO, "snippet.tarea_principal", "no aplica: sin `## Como retomar` rellenado"))
+    elif not (fecha_ficha and fecha_ficha >= DESDE_TAREA_PRINCIPAL):
+        h.append(Hallazgo(HECHO, "snippet.tarea_principal",
+                          f"no aplica: ficha anterior a {DESDE_TAREA_PRINCIPAL}"))
+    else:
+        af_t = _afines_mod()
+        ruta_t = os.path.join(memory_dir, "_pendientes.md")
+        todos_t = af_t.pendientes(ruta_t) if os.path.exists(ruta_t) else []
+        est_t, det_t, lin_t, cor_t = af_t.revisar_tarea_principal(sec_retomar, texto, todos_t, slug, ref)
+        if est_t == "bloquea":
+            h.append(Hallazgo(SALTADO, "snippet.tarea_principal", det_t, lin_t, corrige=cor_t))
+        else:
+            h.append(Hallazgo(HECHO, "snippet.tarea_principal",
+                              det_t if est_t == "ok" else "no aplica: " + det_t))
 
     # 8-sexies-quinquies-bis. Un plan, handoff o ficha editado cuyos pendientes abiertos nadie
     # reconcilio (2.64.0). Caso real (otro proyecto, 2026-10-24): el 🔔 mostro el texto viejo de un

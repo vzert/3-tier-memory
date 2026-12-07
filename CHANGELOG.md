@@ -13,6 +13,62 @@ quedaba con un enlace roto (`p-ea6b380abe`).
 - `test-learning-patch.sh` seccion 10 y 2 mutaciones nuevas en `m_learning_patch.py` (una en el
   emisor y otra en el compactador). `/migrar-tier2-3t` avisa del rechazo.
 
+## [2.79.0] - 2026-12-06
+F5 del plan de hilos, entrega 2 (`p-891d36d7bd`; diseno `research/diseno-cierre-hilos-f3` §6-§8,
+decisiones 3 y 6 de Victor del 2026-12-02). La entrega 1 (2.76.0) dio al cierre la linea
+`Tarea principal:` y las lineas de estado, pero nada las exigia: un cierre podia seguir sin nombrar
+la tarea recibida (H2) o decir `Ninguno` con trabajo aparcado (H1).
+
+### Added
+- `checkpoint-audit.py` → `snippet.tarea_principal`, que **bloquea** (`SALTADO`) en fichas desde
+  2026-12-07 cuando la ficha recibio un paso (`hilo_paso`) o guarda su primera orden
+  (`hilo_objetivo`) y: el bloque no lleva `Tarea principal:` con el hilo abierto; la linea no cita el
+  `hilo_paso` sellado; `cerrada; sigue <id>` apunta fuera del hilo; el `Proximo paso` cita otra cosa
+  y la tarea principal no lleva estado con fecha; la linea de una sola forma dice `Ninguno` con un
+  pendiente abierto del hilo, no nombra la tarea principal, o no lleva el estado y la fecha del
+  pendiente del hilo que vuelve antes; o `Tarea principal:` trae el texto de la plantilla. El hilo
+  sale del sello de la ficha (`hilo_paso`, `hilo_hoy`, `hilo_trabajados`, `hilo_planes`, lo nacido
+  en la sesion), no del snippet. Para `sigue <id>` vale tambien un pendiente ligado al recibido por
+  `_relacionado`.
+- `pendientes_afines.py`: funciones puras `miembros_abiertos`, `vuelta`, `estado_hilo` y
+  `revisar_tarea_principal` (reciben la lista de pendientes: el replay les pasa el estado de la fecha).
+- El prompt del recordatorio de calendario (Step 8c) lleva `Tarea principal: … (<id>)`, y
+  `recibido()` corta el campo en `Contexto:` y `Comprueba:`: antes los ids de `Comprueba: … Despues:
+  p-…` entraban en `hilo_paso`.
+- `test-tarea-principal.sh` (contra 2.76.0 caen sus asertos nuevos; los que pasan alli son de no
+  regresion) y `tools/mutaciones/m_tarea_principal.py` (una mutacion por pieza, todas caen).
+  `ver también p-…` en el `Proximo paso` es una referencia, no otro objetivo. La plantilla sin
+  rellenar se reconoce por sus marcadores: cualquier `<…>` de varias palabras y los de una palabra
+  que usan las plantillas (`<hilo>`, `<id>`, `<plan>`…), no cualquier `<palabra>`: `<head>` en un
+  snippet real no es plantilla (revisores r1 y r2). La prueba lee los marcadores de la plantilla.
+
+### Changed
+- Una linea de estado con el texto de la plantilla sin rellenar (`<quién>`, `[[sessions/<ficha>]]`,
+  `AAAA-MM-DD`) ya no es una linea de estado (`snippet.proximo_paso` SALTADO).
+
+### Removed
+- `snippet.titulo_paso` (aviso desde 2.63.43): con el cierre nuevo el titulo nombra el hilo y el
+  paso puede ser otra cosa (caso 3 del diseno). Lo sustituye `snippet.tarea_principal`. Fuera
+  tambien de la revision del cierre, de `test-paso-ajeno.sh` y de sus dos mutaciones.
+
+### Limites
+- Replay con el estado de la fecha de cada cierre (eventos del journal de otro proyecto hasta su
+  checkpoint; `research/evidence-auditoria-hilos-2026-11-27/f5_replay_tarea_principal.py` y `.out`):
+  los 25 casos de `cases_hilo.json` (17 sustituidos, 8 «Ninguno» aparcados) bloquean su cierre real
+  (en los sustituidos es trivial: ningun cierre anterior a 2.76.0 trae `Tarea principal:`) y aceptan
+  un cierre nuevo que el propio script arma con el estado del hilo (sintetico, no escrito por un
+  agente). De los 159 cierres «Ninguno» (158 en la auditoria: una ficha del
+  2026-11-27 se escribio despues de medirla), los 46 «todo
+  cerrado» siguen en «Ninguno» en 43; los 3 restantes, revisados a mano, si tenian trabajo del hilo
+  abierto (2 los bloquea el check). De los 98 «aparcado con fecha», el hilo ve trabajo abierto en 43
+  (23 de 31 desde el 12-nov): las fichas anteriores no tienen `hilo_trabajados` (2.70.0) y 34 de los
+  47 restantes de esa epoca citan pendientes de otras fichas. Las 15 de «espera» y «otra sesion»
+  salen «Ninguno» con la definicion de hilo de 2.70.0. El check solo bloquea fichas con sello.
+- Limite conocido, aceptado por el usuario (d57): el criterio de cierre de F5 pedia que los 97
+  «Ninguno» con trabajo aparcado salieran «Aparcado hasta»; el replay da 43 de 98. Las fichas
+  anteriores al 11-nov no tienen los campos del sello (`hilo_trabajados`, 2.70.0) y el check no
+  puede ver su hilo. Se mide en F7 del plan, con fichas escritas despues de esta version.
+
 ## [2.78.0] - 2026-12-06
 Una linea vieja de `_learnings.md` fuera del Quick Reference (las secciones `## <tema>` con
 vinetas) no se podia corregir por el journal. Para que `migrar-tier2` moviera 8 lineas sin enlace,

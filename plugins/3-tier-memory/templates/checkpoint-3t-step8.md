@@ -79,6 +79,11 @@ Reglas para llenar los slots:
   dejaba de nombrarla (H2, 7 de 64 cierres medidos). `stamp-hilo.py` sella la sesion siguiente
   desde esta linea (`hilo_paso`) y guarda el `Proximo paso` aparte (`hilo_hoy`). Con el hilo
   cerrado no hay bloque: es la linea `Ninguno` del caso 5.
+  **Desde 2.79.0 `checkpoint-audit.py` lo exige (`snippet.tarea_principal`, `SALTADO`, fichas desde
+  2026-12-07)**: con `hilo_paso` o `hilo_objetivo` y el hilo abierto, el bloque sin esta linea se
+  rechaza; tambien si no cita el `hilo_paso` sellado, si `cerrada; sigue <id>` apunta fuera del
+  hilo, si el `Proximo paso` cita otra cosa y esta linea no lleva estado con fecha, o si trae el
+  texto de la plantilla sin rellenar. El hilo sale del sello de la ficha, no del snippet.
 - `<next-step>`: la accion mas inmediata pendiente, en orden de preferencia:
   1. **Si esta sesion toco un plan `active` que tiene bloque `## Estado`** (ver Step 5), el
      `<next-step>` es `<Proxima accion del bloque> (plan-<slug>)`, ya actualizado con lo que esta
@@ -374,8 +379,7 @@ Reglas para llenar los slots:
   lleva; si lo lleva, rehaz tu paso o usa `Lo lleva otra sesión — <hilo>: <tarea> (p-…) en
   [[sessions/<ficha>]]` (caso real de otro proyecto,
   2026-10-20, dos cierres con 23 s de diferencia). Desde 2.63.43 la revision del cierre avisa
-  tambien (POR-DISEÑO) si el `Retomamos:` y el `Proximo paso` citan pendientes distintos sin liga
-  (`snippet.titulo_paso`), si esta sesion no recibio como paso, no creo y no trabajo el `p-…` del
+  tambien (POR-DISEÑO) si esta sesion no recibio como paso, no creo y no trabajo el `p-…` del
   paso — solo lo ligo, desbloqueo, fecho o corrigio en el cierre, o le llego en los extras del
   snippet — (`snippet.paso_no_trabajado`), o si otra ventana del proyecto corrio comandos con el en
   las ultimas 2 h y no ha cerrado (`snippet.paso_otra_ventana`). Desde 2.70.0 estos dos ultimos
@@ -492,7 +496,11 @@ Ninguno — <hilo> cerrado: <por que>.
 - `Lo lleva otra sesión` nombra la ficha de esa sesion (`[[sessions/<ficha>]]`), no "otra sesion" a
   secas: el que retome tiene que poder ir a verla. `Aparcado hasta` lleva la fecha `AAAA-MM-DD`
   justo detras y `Esperando a` su `revisar AAAA-MM-DD`: sin ese dato, o con un `Proximo paso:` debajo,
-  `checkpoint-audit.py` no la toma por el caso 5.
+  `checkpoint-audit.py` no la toma por el caso 5. Tampoco con el texto de la plantilla sin rellenar
+  (`<quien>`, `[[sessions/<ficha>]]`, `AAAA-MM-DD`): desde 2.79.0 eso no es una linea de estado.
+- Desde 2.79.0 la linea **bloquea** (`snippet.tarea_principal`) si la ficha tiene `hilo_paso` y dice
+  `Ninguno` con un pendiente abierto del hilo, si no cita el paso recibido ni un pendiente abierto
+  del hilo, o si su estado y su fecha no son los del pendiente del hilo que vuelve antes.
 - El `checkpoint-audit.py` acepta las cuatro y les aplica las mismas guardias que a `Ninguno`
   (`snippet.sigue_abierto`, `snippet.hilo`, `snippet.ninguno_defecto`, `snippet.ninguno_bloqueo`,
   `snippet.ninguno_plan_activo`): una linea de estado tampoco puede tapar trabajo hacible hoy.
@@ -726,6 +734,7 @@ Pega esto dentro del evento (es el prompt para el agente):
 ```
 Proyecto: <proyecto> — <ruta absoluta del proyecto>
 Retomamos: <pendiente en una linea> _id: p-…_
+Tarea principal: <tarea principal del hilo> (<id>)
 Contexto: memory/sessions/DATE-SLUG.md
 Comprueba: <que hay que mirar ese dia, con las cifras y el criterio si se acordo uno>
 Si ya no aplica, cierralo con /checkpoint-3t en vez de dejarlo abierto.
@@ -743,6 +752,11 @@ Si ya no aplica, cierralo con /checkpoint-3t en vez de dejarlo abierto.
   `[3-tier-memory]`, `[tienda-web]`. No inventes un nombre "bonito" ni uses el del repo remoto si
   difiere: el basename es lo que veras en la ruta y en el prompt, y dos nombres para el mismo
   proyecto son dos versiones de la verdad.
+- `Tarea principal:` (desde 2.79.0, decision 6 de Victor sobre el diseno de F3): la misma tarea
+  principal del snippet de 8a, con su id. El recordatorio suele citar un hijo del hilo en
+  `Retomamos:` (el que vuelve ese dia), y la sesion que abre desde el calendario se sellaria con el
+  hijo y perderia el hilo. Con esta linea `stamp-hilo.py` sella `hilo_paso` desde la tarea
+  principal y el id de `Retomamos:` va en `hilo_hoy`. Sin ella, se sella como antes.
 - `Proyecto:` (primera linea del fence): `<basename> — <ruta absoluta>`, con la ruta **tal cual**,
   sin `~` y sin variables. `Proyecto: tienda-web — /Users/ana/Projects/tienda-web`. El
   agente que recibe este prompt puede estar arrancado en cualquier sitio; `~` depende de que el
