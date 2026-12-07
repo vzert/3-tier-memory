@@ -784,7 +784,7 @@ pending -= done
 # frontmatter de la ficha, pero nunca toca `.backfill-progress.json`. Antes este contador solo
 # leia el progreso, asi que toda sesion cerrada con checkpoint salia como pendiente hasta que
 # alguien corria /backfill-3t y este no encontraba nada que hacer: lo marcaba `already-in-memory`
-# por ese mismo sello (capa 1 de match-session-file.py). Medido en este repo: 21 de 28 "sesiones
+# por ese mismo sello (capa 1 de match-session-file.py). Medido en este repo el 2026-12-07: 21 de 28 "sesiones
 # sin procesar" tenian sello. Leer aqui el sello hace que el aviso y /backfill-3t coincidan.
 # Regla 135 ("sin prueba de identidad, no restes"): el sello ES la llave que el backfill acepta
 # como identidad, y se lee igual de estricto o mas — mismo patron y misma ventana de 600
@@ -820,7 +820,7 @@ try:
             if g:
                 sellados.add(g.group(1).strip())
 except Exception:
-    sellados = set()  # ante cualquier fallo no se resta nada
+    sellados = set()  # fallo fuera de la lectura de una ficha: no se resta nada
 
 pending -= sellados
 
