@@ -260,6 +260,25 @@ python3 "$BIN/marcar-retomar.py" "$M/sessions/2026-10-17-dos.md" --hoy 2026-10-1
 chk "A apunta a la ficha nueva" "1" "$(linea "$A" | grep -c '_retomar: 2026-10-17 sessions/2026-10-17-dos_')"
 chk "con un solo campo" "1" "$(linea "$A" | grep -o '_retomar:' | wc -l | tr -d ' ')"
 
+echo "== 12-bis. F5: el paso recibido junto a una Tarea principal (hilo_hoy) tambien se consume =="
+# Con `Tarea principal:` stamp-hilo.py sella la tarea principal en `hilo_paso` y el `Proximo paso`
+# recibido en `hilo_hoy`. La marca `_retomar` estaba en el `Proximo paso` (A): si solo se leia
+# `hilo_paso` (F), A seguia marcado y el mod volvia a pegar un snippet ya hecho.
+fixture
+ficha 2026-10-16-uno "hacer $A (el paso A)."
+marcar "$M/sessions/2026-10-16-uno.md" >/dev/null
+ficha 2026-10-17-dos "medir $B."
+sellar 2026-10-17-dos "$F" 2026-10-16-uno
+python3 -I - "$M/sessions/2026-10-17-dos.md" "$A" <<'PY'
+import sys
+ruta, hoy = sys.argv[1], sys.argv[2]
+t = open(ruta, encoding="utf-8").read()
+open(ruta, "w", encoding="utf-8").write(t.replace("hilo_retoma:", f"hilo_hoy: {hoy}\nhilo_retoma:", 1))
+PY
+OUT=$(python3 "$BIN/marcar-retomar.py" "$M/sessions/2026-10-17-dos.md" --hoy 2026-10-17)
+chk "A, que llego en hilo_hoy, ya no tiene _retomar" "0" "$(linea "$A" | grep -c '_retomar:' || true)"
+chk "lo dice en una linea" "1" "$(printf '%s\n' "$OUT" | grep -c "🧹 $A: sin _retomar")"
+
 echo "== 13. una marca que otra sesion ya movio a su ficha no se toca =="
 fixture
 ficha 2026-10-16-uno "hacer $A (el paso A)."

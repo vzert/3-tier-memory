@@ -75,7 +75,7 @@ M = {
     "bash-sin-barras": [('str(inp.get("command") or "").replace("\\\\", "/")):', 'str(inp.get("command") or "")):')],
     "message-no-dict": [('if not isinstance(d, dict) or not isinstance(d.get("message"), dict):', "if False:"),
                         ('if not (isinstance(d, dict) and isinstance(d.get("message"), dict)):', "if False:")],
-    "audit-colapsado-sin-hilo": [('colapsado = ("```" not in sec_retomar', 'colapsado = False and ("```" not in sec_retomar')],
+    "audit-colapsado-sin-hilo": [('    colapsado = ("<filled in Step 8>" not in sec_retomar', '    colapsado = False and ("<filled in Step 8>" not in sec_retomar')],
     # 2.62.11: una decision del usuario no es bloqueo (test-ninguno-bloqueo.sh).
     "audit-sin-ninguno-bloqueo": [("        if es_ninguno_snip and bloq_ficha:", "        if False:")],
     "ninguno-bloqueo-solo-sesion": [("bloq_ficha = [i for i in dict.fromkeys(abiertos_ficha) if i in bloqueados]",

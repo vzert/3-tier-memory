@@ -23,6 +23,107 @@ otra sesion).
 - `test-learning-patch.sh` seccion 9, `test-migrar-tier2.sh` seccion 10 (de punta a punta y sin
   nada fuera de banda) y 6 mutaciones nuevas en `m_learning_patch.py` y `m_migrar_tier2.py`.
 
+## [2.77.0] - 2026-12-05
+`hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
+porque la sesion edito, fuera de memory/, un archivo que lo cita en su texto (`p-9a91222f5c`, F1 de
+`plan-tomado-por`). Un Edit/Write cuenta solo si el id va en la RUTA del archivo (la carpeta o el
+archivo del pendiente, p. ej. `handoffs/<tema>-p-…/`) y esa ruta no es un temporal
+(`.goalspec/`, el scratchpad de la sesion, el temp del sistema: `/tmp`, en macOS el TMPDIR de
+`mktemp`, en Windows el Temp del perfil). Caso real (2026-12-05): el payload de goalspec
+y un script del scratchpad citaban `p-fdfc2fa06c` y ese pendiente entro en `hilo_trabajados` sin
+que la sesion lo tocara; en la medicion de choques, los casos 1 y 6 eran documentos de otra tarea
+que solo mencionaban el id.
+
+### Changed
+- `paso_ajeno.trabajo_propio`: la rama de Edit/Write/MultiEdit/NotebookEdit mira `file_path` (o
+  `notebook_path`), no todo el input; nuevo `_es_temporal`. Decision del usuario (d31, 2026-12-05),
+  elegida entre esta regla y otra que solo quitaba los temporales.
+- `test-paso-ajeno.sh`: el modo `edita` era un Edit de `src/app.py` con `# <id>` en el texto; ahora
+  la ruta lleva el id. Cambio a proposito: esa forma es la de una cita y ahora no cuenta (modo
+  `cita`, nuevo). Modo `temporal`, nuevo: Writes con el id en la ruta y el texto en `.goalspec/`
+  (absoluta y relativa), el scratchpad, el TMPDIR de macOS (con y sin `/private`) y el Temp
+  de Windows; cae si cualquiera de ellos cuenta. Las dos pruebas nuevas caen contra el codigo de 2.74.5 y la de `edita` cae
+  contra un arreglo que no cuenta ninguna edicion. Tres mutaciones nuevas en
+  `tools/mutation-check.sh` (`m_trabajo_edit_ruta.py`).
+- Textos que describen la regla: `stamp-hilo.py`, `pendientes_afines.py`,
+  `templates/checkpoint-3t-step8.md`.
+
+### Fixed
+- `tools/replay-trabajo-propio.py`: con el uso que documenta (`VIEJO="$(mktemp)"`) se caia, porque
+  una ruta sin `.py` no da spec; ahora carga con `SourceFileLoader`. Una transcripcion borrada entre
+  el listado y la lectura (una sesion viva) se cuenta en `desaparecidas al leer` en vez de caer.
+
+### Medido
+- Replay (`tools/replay-trabajo-propio.py` contra el `paso_ajeno.py` de origin/main, `--excluir`
+  la sesion del cambio), corpus del 2026-12-05 18:27 (-06:00), 510 transcripciones: 1473 pares
+  (transcripcion, id) trabajados antes; 55 dejan de contar; 0 nuevos. De los 55, 17 son ids de
+  prueba (`p-a0000000…`, `p-0123456789`, `p-ffffffffff`…).
+- Clasificacion a mano (dos revisores leyeron cada caso en su transcripcion) de los 31 pares de
+  archivos del proyecto que contaban solo por una edicion: 21 citas, 7 trabajo real y 3 dudosos.
+  Los otros 19 pares de ese corpus eran temporales.
+- Choques entre sesiones (`medir_choques.py` de la medicion de `plan-tomado-por`, 400 sesiones): los
+  candidatos bajan de 15 a 13; salen los casos 1 y 6 (falsos) y siguen los reales 3, 7, 10 y 12.
+
+### Limites conocidos
+- Deja de contar 6 trabajos reales y 3 dudosos de esos 31: sesiones que avanzaron un pendiente
+  editando archivos cuya ruta no lo nombra, sin que el usuario lo nombrara y sin un
+  `pendiente.update`/`resolve` fuera del cierre. El usuario lo eligio sabiendolo (d31).
+- Un archivo cuya ruta lleva el id sigue contando aunque la edicion sea de otra tarea: 1 caso en el
+  corpus (una sesion que edito la carpeta de otra tarea con el id del pendiente en su nombre).
+- `paso_ajeno.otras_ventanas` (el aviso de "otra ventana") y `hilos_sin_reconciliar` tienen su
+  propia copia de la regla vieja (el id en cualquier parte del input); no cambian aqui
+  (`hilos_sin_reconciliar`: `p-4991dc38a9`).
+
+## [2.76.0] - 2026-12-06
+F5 del plan de hilos, entrega 1. El cierre del checkpoint cambia de forma
+(H1 y H2 de la auditoria de hilos; diseno aprobado por Victor el 2026-12-02,
+`research/diseno-cierre-hilos-f3`). Hasta ahora, si hoy no habia nada que hacer, el cierre decia
+`Ninguno — …` aunque el hilo tuviera trabajo aparcado con fecha, y cuando la tarea recibida quedaba
+aparcada otro pendiente subia a `Proximo paso` y el snippet dejaba de nombrarla.
+
+### Changed
+- El cierre de una linea empieza por el estado de la tarea principal: `Aparcado hasta AAAA-MM-DD —
+  …`, `Esperando a <quien> (revisar AAAA-MM-DD) — …`, `Lo lleva otra sesión — … en
+  [[sessions/<ficha>]]`, o `Ninguno — <hilo> cerrado: …` solo si del hilo no queda nada abierto.
+  `checkpoint-audit.py` acepta las cuatro (`pendientes_afines.forma_una_linea`; sin tildes ni
+  mayusculas, la palabra primera). Cada una lleva su dato: `Aparcado hasta` la fecha justo detras,
+  `Esperando a` su `revisar AAAA-MM-DD`, `Lo lleva otra sesión` la ficha `[[sessions/<ficha>]]` con
+  nombre; sin el, o con otra etiqueta del snippet (`Proximo paso:`) escondida debajo, tambien tras
+  una vineta, no es el caso 5 (adversario externo, dos rondas antes de publicar). Les aplica las guardias que hasta ahora solo miraban `Ninguno`:
+  `snippet.hilo`, `snippet.sigue_abierto`, `snippet.ninguno_defecto`, `snippet.ninguno_bloqueo` y
+  `snippet.ninguno_plan_activo`. Antes, `Aparcado hasta …` salia SALTADO en `snippet.proximo_paso`.
+- El snippet lleva una linea nueva, `Tarea principal: <tarea> (<id>) — <estado>`, debajo de
+  `Retomamos:` (Step 8 de la plantilla). `stamp-hilo.py` sella `hilo_paso` desde ella y guarda el
+  `Proximo paso` recibido en un campo nuevo, `hilo_hoy`, cuando es otra cosa. Sin la linea, el sello
+  es el de siempre. Antes, en el caso 3 del diseno, el sello tomaba el pendiente secundario como paso
+  recibido.
+- Los que preguntan «¿esto lo recibio la sesion?» leen `hilo_paso` y `hilo_hoy`
+  (`pendientes_afines.recibidos_sello`): el hilo (`pendientes_afines.hilo`), `marcar-retomar.py` (la
+  marca `_retomar` consumida), `snippet-vigente.py`, `snippet.paso_no_trabajado` del audit y el mod
+  pendientes (`pendientes-ahora.py`, con caida a `paso` si el 3-tier-memory instalado es anterior;
+  el mod sube a 0.3.3 para que las instalaciones lo reciban).
+- `checkpoint-close-guard.sh`: un Edit que solo toca `Tarea principal:` tambien pide la revision del
+  cierre (`MARCAS_EDIT`). Sus consejos de rehacer el paso proponen la linea de estado.
+- Con el estado `cerrada; sigue <id>` la tarea principal es el id que sigue
+  (`pendientes_afines.tarea_viva`): el cerrado no se sella ni dispara el aviso de snippet viejo.
+- Los consejos (`corrige`) del audit que proponian `ninguno — …` para trabajo aparcado o de otra
+  sesion (`snippet.proximo_paso` por espera de uso, `paso_compartido`, `paso_no_trabajado`,
+  `paso_otra_ventana`, `ninguno_plan_activo`) proponen ahora la linea de estado.
+- `print-como-retomar.py` no cambia: ya imprimia cualquier linea sin bloque como el caso 5.
+
+### Pruebas
+- `test-linea-estado.sh` nueva, en rojo contra 2.74.4. `test-marcar-retomar.sh` seccion 12-bis
+  (2 asertos, rojos antes) y `test-hilo-propio.sh` (la linea de estado que piden los avisos se
+  acepta). 20 mutaciones nuevas (`m_linea_estado.py`).
+
+### Limites
+- Nada bloquea todavia que el cierre lleve `Tarea principal:`, ni que esa linea cite el paso
+  sellado: eso es `snippet.tarea_principal`, la entrega 2 de F5. Tambien quedan para la entrega 2:
+  retirar `snippet.titulo_paso`, la linea `Tarea principal:` en el prompt del recordatorio de
+  calendario, y el replay sobre los cierres reales.
+- Un Edit que cambia solo la linea de estado (sin `## Como retomar` ni `Tarea principal:` en el
+  texto nuevo) no dispara la revision del cierre; con `Ninguno` pasaba igual.
+
 ## [2.75.0] - 2026-12-05
 `/consolidate-3t` dejaba de servir en un topic escrito en vinetas o en pasos: de 71 pares de un
 proyecto real, 2 eran duplicados. Los otros 69 eran pasos de una lista, keywords sueltas, filas de

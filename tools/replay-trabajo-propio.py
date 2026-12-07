@@ -18,13 +18,16 @@ cifra vale con la fecha y hora que imprime la primera linea.
 import argparse
 import datetime
 import glob
+import importlib.machinery
 import importlib.util
 import os
 import re
 
 
 def carga(ruta, nombre):
-    spec = importlib.util.spec_from_file_location(nombre, ruta)
+    # Con un cargador explicito: la ruta de `mktemp` no termina en .py y sin el spec sale None (2.77.0).
+    spec = importlib.util.spec_from_file_location(
+        nombre, ruta, loader=importlib.machinery.SourceFileLoader(nombre, ruta))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -40,13 +43,17 @@ def main():
     v, n = carga(a.viejo, "pa_viejo"), carga(a.nuevo, "pa_nuevo")
     ficheros = sorted(f for f in glob.glob(os.path.join(a.raiz, "*", "*.jsonl"))
                       if not any(os.path.basename(f).startswith(x) for x in a.excluir))
-    antes, perdidos, ganados = 0, [], []
+    antes, perdidos, ganados, desaparecidos = 0, [], [], 0
     for f in ficheros:
         ids = set()
-        with open(f, encoding="utf-8", errors="replace") as fh:
-            for linea in fh:
-                if "pendiente.update" in linea or "pendiente.resolve" in linea:
-                    ids |= set(re.findall(r"p-[0-9a-f]{10}", linea))
+        try:
+            with open(f, encoding="utf-8", errors="replace") as fh:
+                for linea in fh:
+                    if "pendiente.update" in linea or "pendiente.resolve" in linea:
+                        ids |= set(re.findall(r"p-[0-9a-f]{10}", linea))
+        except FileNotFoundError:  # borrada entre el glob y la lectura (2.77.0): se cuenta, no se cae
+            desaparecidos += 1
+            continue
         if not ids:
             continue
         ids = sorted(ids)
@@ -62,7 +69,7 @@ def main():
                 ganados.append(etiqueta)
     ahora = datetime.datetime.now().astimezone().isoformat(timespec="minutes")
     print(f"corpus {ahora}: {len(ficheros)} transcripciones | trabajados antes: {antes} | "
-          f"dejan de contar: {len(perdidos)} | nuevos: {len(ganados)}")
+          f"dejan de contar: {len(perdidos)} | nuevos: {len(ganados)} | desaparecidas al leer: {desaparecidos}")
     for p in perdidos:
         print("  -", *p)
     for g in ganados:
