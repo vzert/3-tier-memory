@@ -174,9 +174,16 @@ for l in open(sys.argv[2], encoding="utf-8").read().splitlines():
         ms.update(re.findall(r"<[^<>`]{1,60}>", l))
 faltan = sorted(x for x in ms if not m.PLANTILLA.search(x))
 html = sum(bool(m.PLANTILLA.search(x)) for x in ["<head>", "<div>", '<a href="x">', "<br/>", "<p-0123456789>"])
+sys.stdout.reconfigure(newline="\n")  # en Windows, sin esto sale CRLF y `read` guarda el \r (2.83.0)
 print(len(ms), html, " ".join(faltan) or "ninguno")
 PY
 read -r NMARC NHTML FALTAN < <(python3 "$T/marcadores.py" "$BIN/pendientes_afines.py" "$PLUG/templates/checkpoint-3t-step8.md")
+# 2.83.0: en Windows Python escribe CRLF y `read` deja el \r pegado al ultimo campo (platforms de
+# c16e78f: «salio 'ninguno\r'»). marcadores.py escribe con newline='\n'; este aserto lo comprueba en
+# Linux con un sitecustomize que pone la salida en CRLF, como Windows.
+mkdir -p "$T/crlf"; printf 'import sys\nsys.stdout.reconfigure(newline="\\r\\n")\n' > "$T/crlf/sitecustomize.py"
+read -r _ _ FALTAN_CRLF < <(PYTHONPATH="$T/crlf" python3 "$T/marcadores.py" "$BIN/pendientes_afines.py" "$PLUG/templates/checkpoint-3t-step8.md")
+chk "con salida CRLF (Windows) el ultimo campo no trae \\r" "ninguno" "$FALTAN_CRLF"
 chk "todos los marcadores de la plantilla casan" "ninguno" "$FALTAN"
 chk "se leyeron al menos 10 marcadores" "1" "$([ "${NMARC:-0}" -ge 10 ] && echo 1 || echo "$NMARC")"
 chk "el HTML de un snippet real no es plantilla" "0" "$NHTML"
