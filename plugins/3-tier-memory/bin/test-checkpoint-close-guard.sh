@@ -2069,6 +2069,11 @@ chk "un execute generico con POST a GraphQL (lectura): no es trabajo" "0" "$(cas
 chk "GraphQL y despues un PUT en la misma llamada: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => { await cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}}); const pad = '$(printf 'x%.0s' $(seq 1 300))'; await cloudflare.request({method: 'PUT', path: '/zones/z/settings/ssl', body: {}}) }\"}")"
 chk "n8n execute_workflow: avisa siempre" "1" "$(caso_h6 mcpin:"mcp__n8n-zap__execute_workflow|{\"workflowId\": \"w1\", \"executionMode\": \"manual\"}")"
 chk "un MCP de lectura con method POST en la entrada: sigue sin contar" "0" "$(caso_h6 mcpin:"mcp__x__get_report|{\"method\": \"POST\"}")"
+# Revisor externo r2: el metodo como clave de un diccionario, no dentro de un texto.
+chk "un MCP sin verbo con {\"method\": \"POST\"}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"POST\", \"path\": \"/items\"}")"
+chk "un MCP sin verbo con el metodo anidado {request: {method: DELETE}}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|{\"request\": {\"method\": \"DELETE\", \"path\": \"/items/1\"}}")"
+chk "un MCP sin verbo con {\"method\": \"GET\"}: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"GET\", \"path\": \"/items\"}")"
+chk "un MCP sin verbo con {\"method\": \"POST\"} a GraphQL: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"POST\", \"path\": \"/graphql\"}")"
 
 echo "== F2/H6: la marca solo vale en el bloqueo propio =="
 # La expansion del skill (isMeta) cita la marca DESPUES de la invocacion, como la plantilla de 2.71

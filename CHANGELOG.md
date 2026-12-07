@@ -13,11 +13,13 @@ siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo po
   servidor no se lee.
 - Sin verbo conocido (opcion B, decision del supervisor): `execute_workflow` (correr un flujo de n8n)
   cuenta siempre; cualquier otra cuenta si su entrada trae `method: POST|PUT|PATCH|DELETE` y esa
-  peticion no va a GraphQL. `run` y `execute` no son verbos de escritura: medido en transcripciones
-  reales, de 397 llamadas a `execute` de la API de Cloudflare 299 leen (157 GET y 142 POST a GraphQL)
-  y 98 escriben; contarlas todas daria unos 300 avisos de mas. Con la regla de la entrada cuentan
-  esas 98, las 40 de `execute_workflow` y 412 `javascript_tool` del navegador que hacen fetch con
-  POST/PUT/PATCH (en la muestra, correr, archivar o cambiar flujos de n8n).
+  peticion no va a GraphQL. El metodo se lee dentro de un texto (`method: 'POST'` en un codigo) o
+  como clave de la entrada (`{"method": "POST"}`). `run` y `execute` no son verbos de escritura:
+  medido el 2026-12-07 en transcripciones reales (el corpus crece, y una sesion reanudada se cuenta
+  dos veces), hay ~400 llamadas a `execute` de la API de Cloudflare y ~25 % escriben; el resto son GET
+  o POST a GraphQL, y contarlas todas daria unos 300 avisos de mas. Con la regla de la entrada
+  cuentan esas escrituras, ~40 `execute_workflow` y ~400 `javascript_tool` del navegador que hacen
+  fetch con un metodo que escribe (en la muestra, correr, archivar o cambiar flujos de n8n).
 
 ### Limites conocidos
 - Una herramienta generica que escribe sin `method:` en su entrada (un `exec` de SQL, un cliente con

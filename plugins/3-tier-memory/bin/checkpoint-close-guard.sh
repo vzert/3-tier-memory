@@ -803,8 +803,8 @@ _MCP_ESCRITURA = frozenset(
 
 # Opcion B (2.82.0): una herramienta generica sin verbo conocido (`execute` de una API, un `exec`) se
 # lee por su entrada: escribe si trae `method: POST|PUT|PATCH|DELETE` y esa peticion no va a GraphQL
-# (en la API de Cloudflare la lectura de analitica es un POST a /graphql). Medido en transcripciones
-# reales: de 397 `execute`, 157 GET y 142 POST a GraphQL leen; unas 98 escriben.
+# (en la API de Cloudflare la lectura de analitica es un POST a /graphql). Medido el 2026-12-07 en
+# transcripciones reales: ~400 `execute`, ~25 % escriben; el resto son GET o POST a GraphQL.
 _MCP_METODO = re.compile(r"""\bmethod["']?\s*[:=]\s*["'`](POST|PUT|PATCH|DELETE)["'`]""", re.I)
 # Herramientas sin verbo de escritura que siempre cambian algo: correr un flujo de n8n.
 _MCP_SIEMPRE = frozenset({"execute_workflow"})
@@ -815,8 +815,12 @@ def _textos(v):
     if isinstance(v, str):
         yield v
     elif isinstance(v, dict):
-        for x in v.values():
-            yield from _textos(x)
+        for k, x in v.items():
+            # El metodo como clave (`{"method": "POST"}`, revisor externo r2): se lee como en un texto.
+            if isinstance(k, str) and k.lower() == "method" and isinstance(x, str):
+                yield f'method: "{x}"'
+            else:
+                yield from _textos(x)
     elif isinstance(v, (list, tuple)):
         for x in v:
             yield from _textos(x)
