@@ -27,6 +27,8 @@ M = {
     "tp-ver-tambien": [('anclas(VER_TAMBIEN.sub("", campo(sec, "proximo paso:")', 'anclas((lambda x: x)(campo(sec, "proximo paso:")')],
     "plantilla-abierta": [('PLANTILLA = re.compile(r"<[a-záéíóúñ]', 'PLANTILLA = re.compile(r"<[a-z]+>|<[a-záéíóúñ]')],
     "plantilla-sin-varias": [('(?: [a-záéíóúñ0-9-]+)+>|"', '(?: [a-záéíóúñ0-9-]+)+>NUNCA|"')],
+    # test-tarea-principal.sh (2.83.0): la salida de marcadores.py sin CRLF en Windows
+    "marcadores-crlf": [('sys.stdout.reconfigure(newline="\\n")  # en Windows', 'pass  # en Windows')],
     # checkpoint-audit.py
     "audit-tp-siempre-antes": [("    elif not (fecha_ficha and fecha_ficha >= DESDE_TAREA_PRINCIPAL):", "    elif True:")],
     "audit-tp-aviso": [('            h.append(Hallazgo(SALTADO, "snippet.tarea_principal", det_t, lin_t, corrige=cor_t))',

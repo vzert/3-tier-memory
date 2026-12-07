@@ -33,7 +33,7 @@ Que NO hace (lo lista como `no-migrable: <motivo>` y no lo toca):
     Para una linea de _learnings.md sin enlace, el dry-run imprime debajo, sangrada, la orden
     `learning.patch` (--quickref-prefix o --seccion) que le anade `[[learnings/<topic>]]` por el
     journal (2.78.0, p-f559de70c1): antes habia que editar el indice a mano y resellar.
-    Hay que cambiar `<topic>` antes de correrla: tal cual, el emisor la rechaza (2.81.0).
+    Hay que cambiar `<topic>` antes de correrla: tal cual, el emisor la rechaza (2.84.0).
 
 Escribe a mano bajo el lock del journal (`.journal/.lock`), como repair-dualwrite.py y
 repair-research-index.py, y re-sella las huellas de lo que escribe. Con eventos sin compactar en
@@ -428,7 +428,7 @@ def orden_enlace(jc, mem, lines, i):
     El prefijo crece hasta ser unico en la seccion y el trozo viejo es el final de la regla, el mas
     corto que sale una sola vez; las dos cosas se comprueban con las funciones del compactador, asi
     que la orden impresa es la que el emisor acepta una vez cambiado `<topic>`, que lo elige la
-    persona. Con `<topic>` sin cambiar el emisor la rechaza (2.81.0, p-ea6b380abe): dejaria un
+    persona. Con `<topic>` sin cambiar el emisor la rechaza (2.84.0, p-ea6b380abe): dejaria un
     enlace roto."""
     _n, t = jc.rule_text(lines[i])
     if not t:

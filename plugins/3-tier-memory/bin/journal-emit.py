@@ -144,7 +144,7 @@ Tipos de evento:
                     bloque-multilinea o codigo-antes). El trozo viejo tiene que salir una vez en
                     el texto de la regla y el nuevo ninguna; ninguno lleva saltos de linea,
                     vallas (``` ~~~), `<!--`, `-->` ni ⊘, y --nuevo no puede estar dentro de
-                    --viejo ni llevar [[learnings/<topic>]] sin cambiar (2.81.0). Se comprueba
+                    --viejo ni llevar [[learnings/<topic>]] sin cambiar (2.84.0). Se comprueba
                     al emitir y otra vez al compactar.
                     --seccion (2.78.0) busca la regla en la seccion '## <Titulo>' de
                     _learnings.md (las legacy de vinetas); el titulo casa entero y no puede
