@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""«Tomado por» (C1 de plans/plan-tomado-por, 2.88.0): marca que sesion viva trabaja cada pendiente
+y avisa a las dos cuando otra ventana viva del mismo proyecto llega al mismo id.
+
+Por que (medido el 2026-12-05 en 395 sesiones de esta maquina): 3 choques reales entre sesiones
+vivas sobre el mismo pendiente. En uno (otro proyecto) la sesion B borro el pool de prueba de
+la sesion A sin saber que A lo tenia; la que borro fue la que tomo el pendiente PRIMERO, asi que
+avisar solo al que llega no basta (decision d24 del usuario). Este modulo avisa a las dos:
+- al que llega: «p-… lo trabaja tambien la ventana <nombre> desde las <hora>»;
+- al que ya estaba, una vez por par (id, otra sesion): «te lo tomaron».
+Solo avisa, nunca bloquea.
+
+La marca: `~/.claude/projects/<proyecto codificado>/.tomados.json`, fuera de memory/ (local a la
+maquina, como el indice de recall), con la forma
+`{id: [{sesion, nombre, desde, ultimo, transcript, avisados: [sesion, …]}]}`. La escriben dos
+sesiones a la vez, asi que va con un candado (`.tomados.json.lock`, creado con O_EXCL; sin candado
+en 2 s no se hace nada) y con escritura atomica (temporal + os.replace).
+
+Que marca (lo mismo que cuenta `paso_ajeno.trabajo_propio`: nada desde el turno de `/checkpoint-3t`,
+tecleado o lanzado con Skill, hasta el siguiente prompt):
+- UserPromptSubmit: los ids del prompt. En un snippet `Retomamos:`, solo los de la tarea recibida
+  (`pendientes_afines.recibido(...)["recibidos"]`): los extras y `quedan N` son sugerencias. Un
+  mensaje inyectado (otra sesion, task-notification) no marca.
+- PostToolUse Bash: el id de un `pendiente.update`/`resolve` que salio bien (`paso_ajeno._trabajo_de`)
+  y el que un `pendiente.add` imprime solo en su linea. Leer, grep, relate, block, window, retomar,
+  marcar-retomar o un commit no marcan.
+- PostToolUse Edit/Write/MultiEdit/NotebookEdit: el id en la RUTA, fuera de memory/ y fuera de un
+  temporal (regla B de 2.77.0, `paso_ajeno._es_temporal`).
+- Un `session.add` que salio bien (el cierre) quita las marcas de la sesion, y ninguna herramienta
+  la vuelve a marcar hasta su siguiente prompt (`.tomados.cerradas.json`, {sesion: hora}, 48 h).
+
+Viva: si `~/.claude/sessions/*.json` (archivo interno de Claude Code, no documentado) tiene una
+entrada con su `sessionId`, la sesion vive si ese `pid` vive. Si no la tiene (o en Windows, donde
+`os.kill(pid, 0)` no sirve para mirar), vive si su transcript o su marca se movieron en las
+ultimas 2 h. Una marca de una sesion muerta se ignora y se borra.
+
+Limites: no ve otra maquina (el VPS); no ve una sesion que trabaja sin nombrar el id; un pid
+reutilizado por otro proceso hace pasar por viva a una sesion muerta; una sesion cerrada sin
+`/checkpoint-3t` cuyo archivo de pid ya no existe cuenta como viva hasta 2 h tras su ultimo
+movimiento. Falla abierto: cualquier error deja el hook sin salida y con exit 0.
+"""
+# sella-huellas: no (escribe solo su propio archivo de marcas, fuera de memory/)
+import json
+import os
+import re
+import sys
+import time
+
+for _flujo in (sys.stdout, sys.stderr):
+    if hasattr(_flujo, "reconfigure"):
+        _flujo.reconfigure(encoding="utf-8")
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paso_ajeno as pa  # noqa: E402
+
+ID_PEND = re.compile(r"\bp-[0-9a-f]{10}(?![0-9a-f])")
+SESSION_ADD = re.compile(r"--type[\s=]+[\"']?session\.add\b")
+VIDA_ACTIVIDAD = 2 * 3600
+ESPERA_CANDADO = 2.0
+CANDADO_VIEJO = 10.0
+EDICION = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+
+
+# --- Que marca un evento ------------------------------------------------------------------------
+
+# Mensajes que no teclea el usuario: los de `paso_ajeno.INYECTADO` y el envoltorio de un mensaje de
+# otra sesion o de un subagente (en el transcript van con isMeta y `trabajo_propio` tampoco los
+# cuenta). El envoltorio se busca en CUALQUIER parte del prompt, no solo al principio: llega dentro de
+# un <system-reminder> (revisor externo de 2.88.0, sobre un transcript real de lookout). Si no, un id
+# que el supervisor nombra en un mensaje marcaria a esta sesion y avisaria en falso a la otra ventana.
+INYECTADO_PROMPT = re.compile(r"^\s*(?:<<autonomous-loop|<system-reminder>)"
+                              r"|<cross-session-message\b|<agent-message\b|<teammate-message\b"
+                              r"|<task-notification>")
+
+
+def _ids_prompt(prompt):
+    if not prompt or pa.INYECTADO.match(prompt) or INYECTADO_PROMPT.search(prompt):
+        return set()
+    if "Retomamos:" in prompt:
+        try:
+            import pendientes_afines as af
+            return {i for i in af.recibido(prompt)["recibidos"] if ID_PEND.fullmatch(i)}
+        except Exception:
+            return set()
+    return set(ID_PEND.findall(prompt))
+
+
+# El turno de cierre: `/checkpoint-3t` tecleado (el prompt, o su etiqueta <command-name>) o lanzado
+# con la herramienta Skill. `trabajo_propio` no cuenta lo que se hace en ese turno (Step 3a corrige
+# textos y cierra pendientes ajenos: es ordenar, no trabajar), asi que la marca tampoco.
+PROMPT_CIERRE = re.compile(r"^\s*/(?:[\w.-]+:)?checkpoint-3t\b")
+
+
+def _es_cierre(datos):
+    ev = datos.get("hook_event_name")
+    if ev == "UserPromptSubmit":
+        p = str(datos.get("prompt") or "")
+        return bool(PROMPT_CIERRE.match(p) or pa.TAG_CHECKPOINT.search(p))
+    if ev == "PostToolUse" and datos.get("tool_name") == "Skill":
+        inp = datos.get("tool_input") or {}
+        return isinstance(inp, dict) and str(inp.get("skill", "")).split(":")[-1] == "checkpoint-3t"
+    return False
+
+
+def _salida(resp):
+    if isinstance(resp, str):
+        return resp
+    if isinstance(resp, dict):
+        return "\n".join(str(resp.get(k) or "") for k in ("stdout", "stderr", "output", "error"))
+    if isinstance(resp, list):
+        return "\n".join(x.get("text", "") for x in resp if isinstance(x, dict))
+    return ""
+
+
+def eventos(datos):
+    """(ids que la sesion trabajo en este evento, quitar sus marcas: bool)."""
+    ev = datos.get("hook_event_name")
+    if ev == "UserPromptSubmit":
+        return _ids_prompt(str(datos.get("prompt") or "")), False
+    if ev != "PostToolUse":
+        return set(), False
+    nombre = datos.get("tool_name")
+    inp = datos.get("tool_input") or {}
+    if not isinstance(inp, dict):
+        return set(), False
+    if nombre == "Bash":
+        cmd = str(inp.get("command") or "")
+        salida = _salida(datos.get("tool_response"))
+        es_error = isinstance(datos.get("tool_response"), dict) and bool(
+            datos["tool_response"].get("is_error") or datos["tool_response"].get("interrupted"))
+        ids = set()
+        if pa.TRABAJO.search(cmd):
+            hecho, _ = pa._trabajo_de(cmd, salida, es_error)
+            ids |= hecho
+        if pa.ALTA.search(cmd) and not es_error:
+            ids |= {ln.strip() for ln in salida.splitlines() if pa.ID_SOLO.fullmatch(ln.strip())}
+        quitar = bool(SESSION_ADD.search(cmd)) and not es_error and not pa.FALLO_EMIT.search(salida)
+        return ids, quitar
+    if nombre in EDICION:
+        ruta = str(inp.get("file_path") or inp.get("notebook_path") or "")
+        # Una ruta relativa (`memory/…`) tambien es memoria: `_es_memoria` solo mira `/memory/`.
+        if pa._es_memoria(ruta) or ruta.replace("\\", "/").lstrip("./").startswith("memory/") \
+                or pa._es_temporal(ruta):
+            return set(), False
+        return set(ID_PEND.findall(ruta)), False
+    return set(), False
+
+
+# --- Vida ---------------------------------------------------------------------------------------
+
+def leer_sesiones(dir_sesiones):
+    """{sessionId: (pid, nombre)} de `~/.claude/sessions/*.json`. {} si no hay o no se lee."""
+    out = {}
+    try:
+        nombres = os.listdir(dir_sesiones)
+    except OSError:
+        return out
+    for n in nombres:
+        if not n.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(dir_sesiones, n), encoding="utf-8") as f:
+                d = json.load(f)
+            out[str(d["sessionId"])] = (int(d["pid"]), str(d.get("name") or ""))
+        except Exception:
+            continue
+    return out
+
+
+def _pid_vivo(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def viva(entrada, sesiones, ahora):
+    sid = entrada.get("sesion")
+    if sid in sesiones and os.name != "nt":
+        return _pid_vivo(sesiones[sid][0])
+    ultimo = float(entrada.get("ultimo") or 0)
+    try:
+        ultimo = max(ultimo, os.path.getmtime(entrada.get("transcript") or ""))
+    except (OSError, TypeError, ValueError):
+        pass
+    return ahora - ultimo <= VIDA_ACTIVIDAD
+
+
+# --- Archivo con candado ------------------------------------------------------------------------
+
+def _con_candado(ruta, fn):
+    candado = ruta + ".lock"
+    limite = time.time() + ESPERA_CANDADO
+    while True:
+        try:
+            os.close(os.open(candado, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+            break
+        except FileExistsError:
+            try:
+                if time.time() - os.path.getmtime(candado) > CANDADO_VIEJO:
+                    os.remove(candado)  # lo dejo un proceso muerto
+                    continue
+            except OSError:
+                pass
+            if time.time() > limite:
+                return None
+            time.sleep(0.02)
+        except OSError:
+            return None
+    try:
+        return fn()
+    finally:
+        try:
+            os.remove(candado)
+        except OSError:
+            pass
+
+
+def _cargar(ruta):
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(d, dict):
+        return {}
+    return {k: [e for e in v if isinstance(e, dict) and e.get("sesion")]
+            for k, v in d.items() if isinstance(v, list)}
+
+
+def _ruta_cerradas(ruta):
+    """Sesiones que ya corrieron su `session.add`: {sesion: hora}. Archivo aparte para que
+    `.tomados.json` siga siendo solo {id: [marcas]}."""
+    return ruta[:-5] + ".cerradas.json" if ruta.endswith(".json") else ruta + ".cerradas"
+
+
+def _cargar_cerradas(ruta):
+    try:
+        with open(_ruta_cerradas(ruta), encoding="utf-8") as f:
+            d = json.load(f)
+        return {str(k): float(v) for k, v in d.items()} if isinstance(d, dict) else {}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _guardar(ruta, datos):
+    tmp = "%s.%d.tmp" % (ruta, os.getpid())
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(datos, f, ensure_ascii=False, indent=1, sort_keys=True)
+    os.replace(tmp, ruta)
+
+
+# --- Avisos -------------------------------------------------------------------------------------
+
+def _hora(t):
+    return time.strftime("%H:%M", time.localtime(float(t)))
+
+
+def aviso_llega(i, otra):
+    return ("⚠ tomado por: %s lo trabaja también la ventana «%s» desde las %s (último: %s). "
+            "Lo que haga ahí es suyo: coordina antes de tocar lo mismo."
+            % (i, otra["nombre"], _hora(otra["desde"]), _hora(otra["ultimo"])))
+
+
+def aviso_tomado(i, otra):
+    return ("⚠ te lo tomaron: la ventana «%s» tomó %s a las %s; lo que haga ahí es suyo. "
+            "Antes de borrar o sobrescribir algo de %s, comprueba que no es suyo."
+            % (otra["nombre"], i, _hora(otra["desde"]), i))
+
+
+def procesar(datos, ruta, dir_sesiones, ahora=None):
+    """Aplica el evento del hook a la marca y devuelve las lineas de aviso para esta sesion."""
+    sid = str(datos.get("session_id") or "")
+    if not sid:
+        return []
+    ids, quitar = eventos(datos)
+    ahora = ahora if ahora is not None else time.time()
+
+    def paso():
+        nonlocal ids
+        marcas = _cargar(ruta)
+        cerradas = _cargar_cerradas(ruta)
+        cierre = _es_cierre(datos)
+        # El cierre manda: un resolve en el mismo comando que el session.add (o despues, en el mismo
+        # turno) no vuelve a marcar. Caso 12 del replay real: `resolve` y `session.add` en un solo
+        # Bash del cierre quitaban la marca y la volvian a poner, y el aviso salia otra vez.
+        # Un prompt nuevo de la sesion la reabre: si sigue trabajando, vuelve a marcar.
+        # Desde el turno de `/checkpoint-3t` (antes del session.add) tampoco marca, pero las marcas que
+        # ya tenia siguen hasta el session.add: como `trabajo_propio`, lo del cierre no cuenta.
+        cambia_cerradas = False
+        if quitar:
+            ids = set()  # el cierre manda
+            cerradas[sid] = ahora
+            cambia_cerradas = True
+        elif cierre:
+            ids = set()  # turno de /checkpoint-3t
+            cerradas[sid] = ahora
+            cambia_cerradas = True
+        elif datos.get("hook_event_name") == "UserPromptSubmit" and sid in cerradas:
+            del cerradas[sid]
+            cambia_cerradas = True
+        elif sid in cerradas:
+            ids = set()
+        for s in [s for s, t in cerradas.items() if ahora - t > 48 * 3600]:
+            del cerradas[s]
+            cambia_cerradas = True
+        if cambia_cerradas:
+            _guardar(_ruta_cerradas(ruta), cerradas)
+        if not ids and not quitar and not any(e["sesion"] == sid for v in marcas.values() for e in v):
+            return []
+        sesiones = leer_sesiones(dir_sesiones)
+        nombre = (sesiones.get(sid, (0, ""))[1]) or sid[:8]
+        antes = json.dumps(marcas, sort_keys=True)
+        # Fuera las marcas de sesiones muertas (la propia esta viva: es la que corre el hook).
+        vivas = {}
+        for i, lista in marcas.items():
+            quedan = [e for e in lista if e["sesion"] == sid or viva(e, sesiones, ahora)]
+            if quitar:
+                quedan = [e for e in quedan if e["sesion"] != sid]
+            if quedan:
+                vivas[i] = quedan
+        marcas = vivas
+        for i in sorted(ids):
+            lista = marcas.setdefault(i, [])
+            mia = next((e for e in lista if e["sesion"] == sid), None)
+            if mia is None:
+                lista.append({"sesion": sid, "nombre": nombre, "desde": ahora, "ultimo": ahora,
+                              "transcript": datos.get("transcript_path") or "", "avisados": []})
+            else:
+                mia["ultimo"] = ahora
+                mia["nombre"] = nombre
+        avisos = []
+        for i in sorted(marcas):
+            mia = next((e for e in marcas[i] if e["sesion"] == sid), None)
+            if mia is None:
+                continue
+            for otra in marcas[i]:
+                if otra["sesion"] == sid or otra["sesion"] in mia.get("avisados", []):
+                    continue
+                mia.setdefault("avisados", []).append(otra["sesion"])
+                if float(otra.get("desde") or 0) <= float(mia.get("desde") or 0):
+                    avisos.append(aviso_llega(i, otra))
+                else:
+                    avisos.append(aviso_tomado(i, otra))
+        if json.dumps(marcas, sort_keys=True) != antes:
+            _guardar(ruta, marcas)
+        return avisos
+
+    return _con_candado(ruta, paso) or []
+
+
+def main():
+    try:
+        datos = json.loads(sys.stdin.read() or "{}")
+        if not isinstance(datos, dict):
+            return
+        ruta = sys.argv[1]
+        dir_sesiones = sys.argv[2]
+        ahora = float(os.environ["THREET_TOMADOS_AHORA"]) if os.environ.get("THREET_TOMADOS_AHORA") else None
+        avisos = procesar(datos, ruta, dir_sesiones, ahora)
+    except Exception:
+        return
+    if not avisos:
+        return
+    texto = "\n".join(avisos)
+    if datos.get("hook_event_name") == "PostToolUse":
+        # El texto plano de un PostToolUse no llega al modelo; el additionalContext si (learning 298).
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                 "additionalContext": texto}}, ensure_ascii=False))
+    else:
+        print(texto)
+
+
+if __name__ == "__main__":
+    main()
