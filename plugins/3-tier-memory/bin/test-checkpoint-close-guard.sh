@@ -1976,6 +1976,8 @@ for op in ops:
     elif k == "basherr": tool("Bash", {"command": v}, err=True)
     elif k == "mcp": tool(v, {"sourceId": "s1", "text": "x"})
     elif k == "mcperr": tool(v, {"sourceId": "s1"}, err=True)
+    elif k == "mcpin":
+        nom, _, js = v.partition("|"); tool(nom, json.loads(js))
 open(p, "w", encoding="utf-8").write("\n".join(L) + "\n")
 PYX
 }
@@ -2058,6 +2060,15 @@ chk "un MCP de lectura con un verbo de escritura despues (get_update_status): no
 chk "un MCP sin verbo (chatbase_chat): no es trabajo" "0" "$(caso_h6 mcp:mcp__chatbase__chatbase_chat)"
 chk "el verbo en el nombre del servidor no cuenta (mcp__deploy-bot__status)" "0" "$(caso_h6 mcp:mcp__deploy-bot__status)"
 chk "un MCP de escritura fallido: no es trabajo" "0" "$(cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue mcperr:mcp__chatbase__chatbase_update_source txt:ok; h6 "$(corre "$T/h.jsonl" false -)")"
+# Opcion B (decision del supervisor, 2.82.0): un MCP sin verbo conocido se lee por su entrada.
+CF=mcp__plugin_cloudflare_cloudflare-api__execute
+chk "un execute generico con method POST: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method: \\\"POST\\\", path: '/zones/z/dns_records', body: {}})\"}")"
+chk "un execute generico con method DELETE: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({ method: 'DELETE', path: '/zones/z/dns_records/r' })\"}")"
+chk "un execute generico con method GET: no es trabajo" "0" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method:\\\"GET\\\", path:\\\"/zones\\\"})\"}")"
+chk "un execute generico con POST a GraphQL (lectura): no es trabajo" "0" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}})\"}")"
+chk "GraphQL y despues un PUT en la misma llamada: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => { await cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}}); const pad = '$(printf 'x%.0s' $(seq 1 300))'; await cloudflare.request({method: 'PUT', path: '/zones/z/settings/ssl', body: {}}) }\"}")"
+chk "n8n execute_workflow: avisa siempre" "1" "$(caso_h6 mcpin:"mcp__n8n-zap__execute_workflow|{\"workflowId\": \"w1\", \"executionMode\": \"manual\"}")"
+chk "un MCP de lectura con method POST en la entrada: sigue sin contar" "0" "$(caso_h6 mcpin:"mcp__x__get_report|{\"method\": \"POST\"}")"
 
 echo "== F2/H6: la marca solo vale en el bloqueo propio =="
 # La expansion del skill (isMeta) cita la marca DESPUES de la invocacion, como la plantilla de 2.71

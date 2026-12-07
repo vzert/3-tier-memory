@@ -9,14 +9,23 @@ siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo po
 - `checkpoint-close-guard.sh` → `es_trabajo`: una herramienta `mcp__<servidor>__<nombre>` aplicada
   (con resultado y sin error) cuenta como trabajo si el PRIMER verbo conocido de su nombre (partido
   por `_`, `-`, `.` y camelCase) es de escritura: update, create, delete, send, publish, upload,
-  archive, add, set… Si es de lectura (get, list, search, read, query…) o no hay verbo conocido, no
-  cuenta. El nombre del servidor no se lee.
+  archive, add, set… Si es de lectura (get, list, search, read, query…), no cuenta. El nombre del
+  servidor no se lee.
+- Sin verbo conocido (opcion B, decision del supervisor): `execute_workflow` (correr un flujo de n8n)
+  cuenta siempre; cualquier otra cuenta si su entrada trae `method: POST|PUT|PATCH|DELETE` y esa
+  peticion no va a GraphQL. `run` y `execute` no son verbos de escritura: medido en transcripciones
+  reales, de 397 llamadas a `execute` de la API de Cloudflare 299 leen (157 GET y 142 POST a GraphQL)
+  y 98 escriben; contarlas todas daria unos 300 avisos de mas. Con la regla de la entrada cuentan
+  esas 98, las 40 de `execute_workflow` y 412 `javascript_tool` del navegador que hacen fetch con
+  POST/PUT/PATCH (en la muestra, correr, archivar o cambiar flujos de n8n).
 
 ### Limites conocidos
-- Las herramientas genericas que ejecutan algo sin verbo de escritura en el nombre no cuentan:
-  `execute`, `exec`, `run_*`, `javascript_tool`, `batch`. `run` y `execute` quedaron fuera porque
-  tambien se usan para leer (una API generica, un sandbox), y darian avisos de mas.
-- `tabs_create_mcp` (abrir una pestana del navegador) cuenta: un aviso de mas posible.
+- Una herramienta generica que escribe sin `method:` en su entrada (un `exec` de SQL, un cliente con
+  `.post(` ) no cuenta.
+- GraphQL se reconoce por la palabra `graphql` a menos de 120 caracteres del `method:`; una mutacion
+  GraphQL no cuenta.
+- `tabs_create_mcp` (abrir una pestana del navegador) cuenta: un aviso de mas posible. Lo mismo un
+  nombre con `pin`, `label` o `post` como sustantivo.
 
 ## [2.79.0] - 2026-12-06
 F5 del plan de hilos, entrega 2 (`p-891d36d7bd`; diseno `research/diseno-cierre-hilos-f3` §6-§8,

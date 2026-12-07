@@ -749,7 +749,9 @@ if disparo and any(stop_final(r) for r in recs[ult_disparo + 1:]):
 #     lee el nombre de la herramienta (lo que va tras `mcp__<servidor>__`), partido en palabras por
 #     `_`, `-`, `.` y camelCase: decide el PRIMER verbo conocido. Si es de lectura (get, list,
 #     search…) no cuenta; si es de escritura (update, create, delete, send…) cuenta. Sin verbo
-#     conocido (`chatbase_chat`) no cuenta. El nombre del servidor no se lee.
+#     conocido, cuenta `execute_workflow` (correr un flujo) o una entrada con `method: POST|PUT|
+#     PATCH|DELETE` que no va a GraphQL (opcion B); si no, no cuenta (`chatbase_chat`). El nombre del
+#     servidor no se lee.
 # Limites declarados: un script que escribe sin esas formas (un `python3 aplicar.py`) no cuenta; una
 # redireccion a un archivo del scratchpad nombrado con variable si cuenta (un aviso de mas).
 MARCA_H6 = "3t-aviso-trabajo-posterior"  # unica: «trabajo-tras-checkpoint» ya sale en la plantilla del checkpoint
@@ -799,7 +801,28 @@ _MCP_ESCRITURA = frozenset(
     "unlabel unpin unshare untrash update upload upsert write".split())
 
 
-def _mcp_escribe(nombre):
+# Opcion B (2.82.0): una herramienta generica sin verbo conocido (`execute` de una API, un `exec`) se
+# lee por su entrada: escribe si trae `method: POST|PUT|PATCH|DELETE` y esa peticion no va a GraphQL
+# (en la API de Cloudflare la lectura de analitica es un POST a /graphql). Medido en transcripciones
+# reales: de 397 `execute`, 157 GET y 142 POST a GraphQL leen; unas 98 escriben.
+_MCP_METODO = re.compile(r"""\bmethod["']?\s*[:=]\s*["'`](POST|PUT|PATCH|DELETE)["'`]""", re.I)
+# Herramientas sin verbo de escritura que siempre cambian algo: correr un flujo de n8n.
+_MCP_SIEMPRE = frozenset({"execute_workflow"})
+
+
+def _textos(v):
+    """Los textos de la entrada tal cual: `json.dumps` escaparia las comillas (`\\"POST\\"`)."""
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for x in v.values():
+            yield from _textos(x)
+    elif isinstance(v, (list, tuple)):
+        for x in v:
+            yield from _textos(x)
+
+
+def _mcp_escribe(nombre, inp=None):
     partes = nombre.split("__", 2)
     if len(partes) < 3 or partes[0] != "mcp":
         return False
@@ -808,6 +831,12 @@ def _mcp_escribe(nombre):
         if p in _MCP_LECTURA:
             return False
         if p in _MCP_ESCRITURA:
+            return True
+    if partes[2].lower() in _MCP_SIEMPRE:
+        return True
+    texto = "\n".join(_textos(inp))
+    for m in _MCP_METODO.finditer(texto):
+        if "graphql" not in texto[max(0, m.start() - 120):m.end() + 120].lower():
             return True
     return False
 
@@ -828,7 +857,7 @@ def es_trabajo(nombre, inp):
         shell = _COMILLAS.sub(lambda m: "/tmp/x" if re.match(r"['\"](?:/private)?/tmp/", m.group(0)) else "''",
                               _HEREDOC.sub(lambda m: m.group(1), cmd))
         return bool(_CAMBIO_SHELL.search(shell) or _CAMBIO_CODIGO.search(cmd))
-    return _mcp_escribe(nombre)
+    return _mcp_escribe(nombre, inp)
 
 
 def _avisado(r):
