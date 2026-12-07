@@ -1,8 +1,8 @@
 import io, sys
 # Snippet con paso ajeno (2.63.43, auditoria de 101 fichas del 2026-10-22). Cada mutacion apaga una
 # pieza y su aserto tiene que caer: (1) paso_ajeno.py, que lee el trabajo de la sesion y las otras
-# ventanas; (2) checkpoint-audit.py, los avisos snippet.titulo_paso / paso_no_trabajado /
-# paso_otra_ventana; (3) checkpoint-close-guard.sh, que pasa el transcript y lleva el aviso a la
+# ventanas; (2) checkpoint-audit.py, los avisos paso_no_trabajado / paso_otra_ventana
+# (snippet.titulo_paso se retiro en 2.79.0); (3) checkpoint-close-guard.sh, que pasa el transcript y lleva el aviso a la
 # revision del cierre.
 #
 # Uso: m_paso_ajeno.py <fichero> <mutacion>
@@ -34,8 +34,6 @@ M = {
     "audit-sin-paso-no-trabajado": [("            elif ajenos:", "            elif False:")],
     "audit-ilegible-afirma": [("            if propio is None:", "            if False:")],
     "audit-sin-otra-ventana": [("            if choques:", "            if False:")],
-    "audit-titulo-sin-liga": [("            ligados = any(", "            ligados = False and any(")],
-    "audit-sin-titulo-paso": [("            if ligados:", "            if True:")],
     # checkpoint-close-guard.sh
     "guard-sin-ajeno": [("        if avisos_ajeno:", "        if False:")],
     "guard-sin-transcript": [('                           + (["--transcript", tpath] if tpath else []),',
