@@ -19,6 +19,9 @@
 # 7. --seccion (seccion 9, 2.78.0): una linea legacy de _learnings.md fuera del Quick Reference. El
 #    titulo casa entero, la busqueda no sale de su seccion, Quick Reference/Topic Files/Related y un
 #    titulo repetido se rechazan, y 'seccion' no va con 'topic' ni 'quickref_prefix'.
+# 8. EL MARCADOR <topic> (seccion 10, p-ea6b380abe): un --nuevo con '[[learnings/<topic>' sin cambiar
+#    (la orden de enlace de migrar-tier2 corrida tal cual) se rechaza al emitir y al compactar; un
+#    --viejo con el marcador si pasa (es lo que arregla un enlace ya roto).
 set -e
 BIN="$(cd "$(dirname "$0")" && pwd)"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -494,6 +497,35 @@ amano_s "a mano: seccion con quickref_prefix" "malformed: learning.patch" 'p["qu
 amano_s "a mano: seccion que no es texto" "malformed: learning.patch" 'p["seccion"] = 3'
 amano_s "a mano: seccion que no existe" "no-anchor" 'p["seccion"] = "No existe"'
 amano_s "a mano: titulo repetido despues de emitir" "ambiguous" 'pass' duplicar_despliegue
+
+echo "== 10. --nuevo con el marcador [[learnings/<topic>]] sin cambiar (p-ea6b380abe) =="
+# La orden de enlace de migrar-tier2 (2.78.0) lleva '[[learnings/<topic>]]' para que la persona ponga
+# el topic. Corrida sin cambiarlo, el indice quedaba con un enlace roto.
+legado; H=$(huella)
+nok "marcador: --seccion con <topic>" --type learning.patch --seccion "Despliegue" --match-prefix "Regla legacy" \
+  --viejo "#8505" --nuevo "#8505 [[learnings/<topic>]]"
+has "marcador: el error nombra el marcador" "$(cat "$T/err")" "learnings/<topic>"
+nok "marcador: --quickref-prefix con <topic>" --type learning.patch --quickref-prefix "Regla legacy" \
+  --viejo "#8505" --nuevo "#8505 [[learnings/<topic>]]"
+nok "marcador: con alias [[learnings/<topic>|x]]" --type learning.patch --seccion "Despliegue" --match-prefix "Regla legacy" \
+  --viejo "#8505" --nuevo "#8505 [[learnings/<topic>|ver]]"
+chk "marcador: ningun evento escrito y nada cambia" "0|$H" "$(pend)|$(huella)"
+# Un --viejo con el marcador SI pasa: arregla un enlace que ya se rompio.
+legado
+python3 - "$L" <<'PY2'
+import sys, io
+p = sys.argv[1]; s = io.open(p, encoding="utf-8", newline="").read()
+s = s.replace("- **Regla legacy** — sin enlace #8505", "- **Regla legacy** — sin enlace #8505 [[learnings/<topic>]]", 1)
+io.open(p, "w", encoding="utf-8", newline="").write(s)
+PY2
+cp "$L" "$T/antes.md"
+emit --type learning.patch --seccion "Despliegue" --match-prefix "Regla legacy" \
+  --viejo "[[learnings/<topic>]]" --nuevo "[[learnings/gate]]" >/dev/null || true
+compact
+chk "marcador en --viejo: arregla el enlace roto" \
+  "- **Regla legacy** — sin enlace #8505 [[learnings/<topic>]] => - **Regla legacy** — sin enlace #8505 [[learnings/gate]]|0" \
+  "$(difiere "$T/antes.md" "$L")|$(cuar)"
+amano_s "a mano: nuevo con <topic>" "learnings/<topic>" 'p["nuevo"] = "#8505 [[learnings/<topic>]]"'
 
 echo
 echo "pass=$pass fail=$fail"

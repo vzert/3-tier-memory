@@ -3111,6 +3111,20 @@ def problema_trozo(s, que):
     return None
 
 
+# El marcador que imprime migrar-tier2 en su orden de enlace (`[[learnings/<topic>]]`, 2.78.0): si
+# la orden se corre sin cambiar `<topic>`, el indice queda con un enlace roto (p-ea6b380abe). Se
+# mira solo en 'nuevo': un 'viejo' con el marcador es justo lo que arregla un enlace ya roto.
+MARCADOR_TOPIC = "[[learnings/<topic>"
+
+
+def problema_nuevo(s, que):
+    """Texto del problema de un 'nuevo' de learning.patch que trae el marcador sin cambiar, o None."""
+    if isinstance(s, str) and MARCADOR_TOPIC in s:
+        return (f"{que} lleva '[[learnings/<topic>]]' sin cambiar: pon el topic de verdad (el "
+                f"nombre de learnings/<topic>.md), o el indice queda con un enlace roto")
+    return None
+
+
 def sueltas(texto):
     """Rachas de comillas invertidas que no cierran ningun code span (learning_marks.code_spans)."""
     spans = learning_marks.code_spans(texto)
@@ -4826,6 +4840,9 @@ def validate(ev):
                 raise Quarantine(f"malformed: learning.patch: {mal}")
         if not p["viejo"].strip() or not p["nuevo"].strip():
             raise Quarantine("malformed: learning.patch con 'viejo' o 'nuevo' vacio")
+        mal = problema_nuevo(p["nuevo"], "'nuevo'")
+        if mal:
+            raise Quarantine(f"malformed: learning.patch: {mal}")
         if p["nuevo"] in p["viejo"]:
             raise Quarantine("malformed: learning.patch con 'nuevo' dentro de 'viejo' — no se "
                              "distinguiria el replay del primer cambio; alarga 'nuevo' con texto vecino")
