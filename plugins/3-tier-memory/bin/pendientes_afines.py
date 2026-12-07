@@ -438,6 +438,7 @@ def campo(snippet, inicio):
 
 
 SIGUE = re.compile(r"\bcerrad[oa]s?\b[^\n]*?\bsigue\b", re.I)
+CERRADA = re.compile(r"\bcerrad[oa]s?\b", re.I)
 
 
 def tarea_viva(linea):
@@ -647,17 +648,22 @@ def vuelta(p, hoy):
 
 
 def estado_hilo(ficha_texto, todos, slug=None, hoy=None, amplio=False):
-    """{abiertos, forma, fecha, id}: la forma que toca al cierre segun el estado del hilo.
+    """{abiertos, forma, fecha, id, empates}: la forma que toca al cierre segun el estado del hilo.
     forma = `ninguno` (nada abierto del hilo), `hoy` (algo hacible: va un bloque), o la del hijo que
-    vuelve antes (regla 6 de §3.1): `aparcado` / `esperando`, con su fecha y su id."""
+    vuelve antes (regla 6 de §3.1): `aparcado` / `esperando`, con su fecha y su id.
+    empates (2.87.0, d93): las formas (`aparcado`/`esperando`) de todos los hijos que vuelven esa
+    misma fecha. Con un aparcado y un esperando el mismo dia las dos son ciertas y las dos valen; hasta
+    2.86 solo valia la primera por orden alfabetico (p-30c927d042)."""
     hoy = hoy or datetime.date.today().isoformat()
     abiertos = miembros_abiertos(ficha_texto, todos, slug, amplio)
     if not abiertos:
-        return {"abiertos": [], "forma": "ninguno", "fecha": None, "id": None}
+        return {"abiertos": [], "forma": "ninguno", "fecha": None, "id": None, "empates": set()}
     vueltas = sorted(((vuelta(p, hoy), p["id"]) for p in abiertos),
                      key=lambda v: (v[0][0] != "hoy", v[0][1] or "9999-99-99", v[0][0]))
     (forma, fecha), pid = vueltas[0]
-    return {"abiertos": [p["id"] for p in abiertos], "forma": forma, "fecha": fecha, "id": pid}
+    empates = {f for (f, d), _ in vueltas if fecha and d == fecha and f in ("aparcado", "esperando")}
+    return {"abiertos": [p["id"] for p in abiertos], "forma": forma, "fecha": fecha, "id": pid,
+            "empates": empates}
 
 
 def revisar_tarea_principal(seccion, ficha_texto, todos, slug=None, hoy=None):
@@ -698,7 +704,7 @@ def revisar_tarea_principal(seccion, ficha_texto, todos, slug=None, hoy=None):
             plano = " ".join(_sin_tildes(sec.replace("*", "")).lower().split())
             m = FECHA_DE_LINEA.search(plano)
             fecha_l = m and (m.group(1) or m.group(2))
-            if forma != eh["forma"] or fecha_l != eh["fecha"]:
+            if forma not in (eh["empates"] or {eh["forma"]}) or fecha_l != eh["fecha"]:
                 return ("bloquea", "la linea de estado no lleva el estado del hijo que vuelve antes",
                         [f"vuelve antes {eh['id']}: {eh['forma']} {eh['fecha']}; la linea dice {forma} {fecha_l}"],
                         f"empieza por {sugerida}")
@@ -731,6 +737,13 @@ def revisar_tarea_principal(seccion, ficha_texto, todos, slug=None, hoy=None):
             return ("bloquea", "`cerrada; sigue <id>` apunta a un pendiente que no es del hilo",
                     [f"sigue {', '.join(sorted(ids_v))}; del hilo: {', '.join(sorted(del_hilo)) or 'nada'}"],
                     "el id tras `sigue` tiene que ser un pendiente abierto del hilo")
+    # 2.87.0 (d94, p-ab7bf93ed0): `<recibido> cerrada.` sin un `sigue <id>` valido, con el recibido
+    # cerrado y otro hijo del hilo (estricto, como `Ninguno`) abierto, deja el hilo vivo sin nombre.
+    otros = [x for x in eh["abiertos"] if x not in ids_rec]
+    if viva is tp and otros and not ids_rec & set(eh["abiertos"]) and CERRADA.search(_sin_tildes(tp)):
+        return ("bloquea", "`cerrada` sin `sigue <id>` y el hilo sigue abierto",
+                [f"abiertos del hilo: {', '.join(otros)}"],
+                f"`<recibido> cerrada; sigue <tarea> ({eh['id'] if eh['id'] in otros else otros[0]})`")
     # `ver también p-…` es una referencia, no otro objetivo (VER_TAMBIEN; revisor r1 de 2.79.0).
     ids_pp, planes_pp = anclas(VER_TAMBIEN.sub("", campo(sec, "proximo paso:") or campo(sec, "próximo paso:") or ""))
     otra = (ids_pp - ids_tp) or ({canonica(x) or x for x in planes_pp} - {canonica(x) or x for x in planes_tp})

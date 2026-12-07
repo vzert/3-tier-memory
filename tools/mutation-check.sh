@@ -322,6 +322,11 @@ caso "principal: calendario corta en Comprueba" pendientes_afines.py m_tarea_pri
 caso "principal: Ninguno con hilo abierto" pendientes_afines.py m_tarea_principal.py $TT "Ninguno con el recibido abierto: bloquea" tp-ninguno-abierto
 caso "principal: linea que no la nombra" pendientes_afines.py m_tarea_principal.py $TT "linea de estado que no nombra la tarea principal" tp-linea-sin-cita
 caso "principal: hijo que vuelve antes" pendientes_afines.py m_tarea_principal.py $TT "estado de un hijo que vuelve despues" tp-hijo-antes
+caso "principal: empate aparcado/esperando" pendientes_afines.py m_tarea_principal.py $TT "empate: Esperando a con la fecha comun pasa" tp-empate-primero
+caso "principal: empate solo la misma fecha" pendientes_afines.py m_tarea_principal.py $TT "sin empate: Esperando a con la fecha del aparcado bloquea" tp-empate-cualquier-fecha
+caso "principal: cerrada sin sigue" pendientes_afines.py m_tarea_principal.py $TT "cerrada sin sigue con otro hijo abierto: bloquea" tp-cerrada-sin-sigue
+caso "principal: cerrada con el recibido abierto" pendientes_afines.py m_tarea_principal.py $TT "abierta que menciona algo cerrado" tp-cerrada-rec-abierto
+caso "principal: Cerrado con mayuscula" pendientes_afines.py m_tarea_principal.py $TT "Cerrado (masculino, mayuscula)" tp-cerrada-mayuscula
 caso "principal: falta la linea" pendientes_afines.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" tp-falta-linea
 caso "principal: plantilla en el bloque" pendientes_afines.py m_tarea_principal.py $TT "Tarea principal con la plantilla sin rellenar: bloquea" tp-plantilla-bloque
 caso "principal: no cita el recibido" pendientes_afines.py m_tarea_principal.py $TT "otro pendiente en el lugar del recibido" tp-no-cita

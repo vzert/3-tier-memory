@@ -8,9 +8,11 @@
 #       - el bloque no lleva `Tarea principal:` con el hilo abierto;
 #       - `Tarea principal:` no cita el `hilo_paso` sellado (H2: otro pendiente subio a su lugar);
 #       - `cerrada; sigue <id>` apunta a un id que no es del hilo;
+#       - `cerrada` sin `sigue <id>` con el recibido cerrado y otro hijo del hilo abierto (2.87.0, d94);
 #       - el `Proximo paso` cita otra cosa y la tarea principal no lleva estado con fecha;
 #       - la linea de una sola forma dice `Ninguno` con un pendiente abierto del hilo (H1), no nombra
-#         la tarea principal, o no lleva el estado y la fecha del hijo que vuelve antes (regla 6);
+#         la tarea principal, o no lleva el estado y la fecha del hijo que vuelve antes (regla 6;
+#         con un aparcado y un esperando en la misma fecha valen los dos, 2.87.0, d93);
 #       - `Tarea principal:` trae el texto de la plantilla sin rellenar.
 #  2. La linea de estado con el texto de la plantilla (`<quién>`, `[[sessions/<ficha>]]`,
 #     `AAAA-MM-DD`) no es una linea de estado (snippet.proximo_paso SALTADO).
@@ -135,6 +137,51 @@ chk "cerrada; sigue <id de otro hilo>: bloquea" "SALTADO" "$(estado snippet.tare
 memoria "$(linea $HIJO1 'Vigilar I7' '_revisar: 2026-12-10_ — ')" "$(linea $AJENO 'El paraguas' "_relacionado: ${REC}_ — ")"
 ficha "$(bloque "webhooks demo ($REC) cerrada; sigue el paraguas ($AJENO), aparcada hasta 2026-12-10." "revisar otra cosa ($HIJO1).")" "$FM_HOY"
 chk "cerrada; sigue <id ligado al recibido por _relacionado>: pasa" "HECHO" "$(estado snippet.tarea_principal)"
+
+echo "== caso 5 empate: aparcado y esperando vuelven la misma fecha (2.87.0, d93) =="
+# Antes de 2.87.0 estado_hilo desempataba por orden alfabetico y solo `Aparcado` pasaba
+# (p-30c927d042). Decision del usuario (d93): con la fecha empatada, pasan las dos formas.
+memoria "$(linea $HIJO1 'Vigilar I7' '_revisar: 2026-12-10_ — ')" \
+        "$(linea $HIJO2 'I6 espera a dev' '_bloqueado: dev_ — _revisar: 2026-12-10_ — ')"
+ficha "Aparcado hasta 2026-12-10 — webhooks demo ($REC) cerrado; sigue vigilar I7 ($HIJO1); I6 espera a dev, revisar 2026-12-10 ($HIJO2)." "$FM_HOY"
+chk "empate: Aparcado hasta con la fecha comun pasa" "HECHO" "$(estado snippet.tarea_principal)"
+ficha "Esperando a dev (revisar 2026-12-10) — webhooks demo ($REC) cerrado; sigue I6 ($HIJO2); vigilar I7 aparcado hasta 2026-12-10 ($HIJO1)." "$FM_HOY"
+chk "empate: Esperando a con la fecha comun pasa" "HECHO" "$(estado snippet.tarea_principal)"
+ficha "Esperando a dev (revisar 2026-12-12) — webhooks demo ($REC) cerrado; sigue I6 ($HIJO2)." "$FM_HOY"
+chk "empate: Esperando a con otra fecha bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
+memoria "$(linea $HIJO2 'I6 espera a dev' '_bloqueado: dev_ — _revisar: 2026-12-10_ — ')" \
+        "$(linea $HIJO1 'Vigilar I7' '_revisar: 2026-12-10_ — ')"
+ficha "Aparcado hasta 2026-12-10 — webhooks demo ($REC) cerrado; sigue vigilar I7 ($HIJO1); I6 espera a dev, revisar 2026-12-10 ($HIJO2)." "$FM_HOY"
+chk "empate en otro orden de filas: Aparcado hasta pasa" "HECHO" "$(estado snippet.tarea_principal)"
+memoria "$(linea $HIJO1 'Vigilar I7' '_revisar: 2026-12-10_ — ')" \
+        "$(linea $HIJO2 'I6 espera a dev' '_bloqueado: dev_ — _revisar: 2026-12-12_ — ')"
+ficha "Esperando a dev (revisar 2026-12-10) — webhooks demo ($REC) cerrado; sigue I6 ($HIJO2)." "$FM_HOY"
+chk "sin empate: Esperando a con la fecha del aparcado bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
+
+echo "== caso 5 cerrada: 'cerrada.' sin sigue con otro hijo abierto (2.87.0, d94) =="
+# Antes de 2.87.0 pasaba y el hilo vivo quedaba sin nombre (p-ab7bf93ed0). Decision del usuario
+# (d94): se frena si otro hijo del hilo sigue abierto; con el hilo cerrado, `cerrada.` sola pasa.
+memoria "$(linea $HIJO1 'Vigilar I7' '_revisar: 2026-12-10_ — ')"
+ficha "$(bloque "webhooks demo ($REC) — cerrada." "revisar el despliegue de webhooks demo.")" "$FM_HOY"
+chk "cerrada sin sigue con otro hijo abierto: bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
+ficha "$(bloque "webhooks demo ($REC) — cerrada; sigue sin id." "revisar el despliegue de webhooks demo.")" "$FM_HOY"
+chk "cerrada; sigue sin id con otro hijo abierto: bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
+ficha "$(bloque "webhooks demo ($REC) — cerrada; sigue vigilar I7 ($HIJO1), aparcada hasta 2026-12-10." "revisar el despliegue de webhooks demo.")" "$FM_HOY"
+chk "cerrada; sigue <hijo abierto>: pasa" "HECHO" "$(estado snippet.tarea_principal)"
+memoria "$(linea $AJENO 'Algo de otro hilo')"
+ficha "$(bloque "webhooks demo ($REC) — cerrada." "revisar el despliegue de webhooks demo.")" "$FM_HOY"
+chk "cerrada sin sigue con el hilo cerrado: pasa" "HECHO" "$(estado snippet.tarea_principal)"
+memoria "$(linea $REC 'Publicar webhooks demo')"
+ficha "$(bloque "webhooks demo ($REC) — abierta, es el próximo paso." "publicarlo ($REC).")" "$FM_REC"
+chk "abierta (no cerrada) con el recibido abierto: pasa" "HECHO" "$(estado snippet.tarea_principal)"
+# Limite: la regla mira si el recibido esta cerrado en _pendientes.md. Con el recibido abierto, un
+# `cerrado` que habla de otra cosa no frena (evita el falso bloqueo).
+memoria "$(linea $REC 'Publicar webhooks demo')" "$(linea $HIJO1 'Vigilar I7' '_revisar: 2026-12-10_ — ')"
+ficha "$(bloque "webhooks demo ($REC) — abierta, es el próximo paso; el ticket viejo quedó cerrado." "publicarlo ($REC).")" "$FM_HOY"
+chk "abierta que menciona algo cerrado, con otro hijo abierto: pasa" "HECHO" "$(estado snippet.tarea_principal)"
+memoria "$(linea $HIJO1 'Vigilar I7' '_revisar: 2026-12-10_ — ')"
+ficha "$(bloque "webhooks demo ($REC) — Cerrado." "revisar el despliegue de webhooks demo.")" "$FM_HOY"
+chk "Cerrado (masculino, mayuscula) sin sigue con otro hijo abierto: bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
 
 echo "== caso 6: lo lleva otra sesion =="
 memoria "$(linea $HIJO1 'Grupo siguiente de secretos')"

@@ -83,7 +83,9 @@ Reglas para llenar los slots:
   2026-12-07)**: con `hilo_paso` o `hilo_objetivo` y el hilo abierto, el bloque sin esta linea se
   rechaza; tambien si no cita el `hilo_paso` sellado, si `cerrada; sigue <id>` apunta fuera del
   hilo, si el `Proximo paso` cita otra cosa y esta linea no lleva estado con fecha, o si trae el
-  texto de la plantilla sin rellenar. El hilo sale del sello de la ficha, no del snippet.
+  texto de la plantilla sin rellenar. El hilo sale del sello de la ficha, no del snippet. Desde
+  2.87.0 tambien si dice `cerrada` sin `sigue <id>` y otro pendiente del hilo sigue abierto: nombra
+  el que sigue (`<recibido> cerrada; sigue <id>`). Con el hilo cerrado, `cerrada.` sola vale.
 - `<next-step>`: la accion mas inmediata pendiente, en orden de preferencia:
   1. **Si esta sesion toco un plan `active` que tiene bloque `## Estado`** (ver Step 5), el
      `<next-step>` es `<Proxima accion del bloque> (plan-<slug>)`, ya actualizado con lo que esta
@@ -492,7 +494,8 @@ Ninguno — <hilo> cerrado: <por que>.
 - `Ninguno` **solo** con el hilo cerrado: ningun pendiente abierto del hilo, ni con fecha, ni
   bloqueado, ni en otra sesion. Un hilo con trabajo aparcado es `Aparcado hasta`, nunca `Ninguno`.
 - Un hilo con hijos en estados distintos toma el estado del que vuelve antes y lo nombra; los demas
-  van detras, cada uno con su id y su fecha.
+  van detras, cada uno con su id y su fecha. Si un hijo aparcado y otro esperando vuelven la misma
+  fecha, vale empezar por cualquiera de los dos (desde 2.87.0).
 - `Lo lleva otra sesión` nombra la ficha de esa sesion (`[[sessions/<ficha>]]`), no "otra sesion" a
   secas: el que retome tiene que poder ir a verla. `Aparcado hasta` lleva la fecha `AAAA-MM-DD`
   justo detras y `Esperando a` su `revisar AAAA-MM-DD`: sin ese dato, o con un `Proximo paso:` debajo,
@@ -500,7 +503,8 @@ Ninguno — <hilo> cerrado: <por que>.
   (`<quien>`, `[[sessions/<ficha>]]`, `AAAA-MM-DD`): desde 2.79.0 eso no es una linea de estado.
 - Desde 2.79.0 la linea **bloquea** (`snippet.tarea_principal`) si la ficha tiene `hilo_paso` y dice
   `Ninguno` con un pendiente abierto del hilo, si no cita el paso recibido ni un pendiente abierto
-  del hilo, o si su estado y su fecha no son los del pendiente del hilo que vuelve antes.
+  del hilo, o si su estado y su fecha no son los del pendiente del hilo que vuelve antes (con dos
+  que vuelven la misma fecha, el de cualquiera de ellos).
 - El `checkpoint-audit.py` acepta las cuatro y les aplica las mismas guardias que a `Ninguno`
   (`snippet.sigue_abierto`, `snippet.hilo`, `snippet.ninguno_defecto`, `snippet.ninguno_bloqueo`,
   `snippet.ninguno_plan_activo`): una linea de estado tampoco puede tapar trabajo hacible hoy.

@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.87.0] - 2026-12-07
+Dos ajustes de `snippet.tarea_principal` (2.79.0), decididos por el usuario (d93, d94). La regla
+frena el cierre de una sesion cuyo `## Como retomar` no nombra bien la tarea principal del hilo.
+
+### Changed
+- Empate de fechas (`p-30c927d042`, d93): con un hijo del hilo aparcado y otro esperando que
+  vuelven la misma fecha, la linea de estado puede empezar por `Aparcado hasta` o por `Esperando a`.
+  Hasta 2.86 solo pasaba `Aparcado`, por el orden alfabetico de `estado_hilo`, que ahora devuelve
+  tambien `empates` (las formas de todos los hijos que vuelven esa fecha).
+- `cerrada` sin `sigue` (`p-ab7bf93ed0`, d94): `Tarea principal: <recibido> — cerrada.` sin un
+  `sigue <id>` frena si el recibido esta cerrado y otro pendiente del hilo sigue abierto; la
+  correccion propone `cerrada; sigue <id>`. Con el hilo cerrado, `cerrada.` sola sigue pasando. Con
+  el recibido abierto no frena: un `cerrado` que habla de otra cosa no es el estado de la tarea.
+- Plantilla `checkpoint-3t-step8.md`: las dos reglas, donde describe lo que exige el audit.
+
+### Tests
+- `test-tarea-principal.sh`: 12 asertos nuevos (52 en total); 4 rojos contra 2.83.0 y verdes con
+  el cambio. Mutaciones `tp-empate-primero`, `tp-empate-cualquier-fecha`, `tp-cerrada-sin-sigue`,
+  `tp-cerrada-rec-abierto`, `tp-cerrada-mayuscula`; `tp-hijo-antes` sigue la linea nueva.
+
 ## [2.83.0] - 2026-12-07
 Arreglo de una prueba de 2.79.0 en Windows. platforms.yml sobre c16e78f fallo en windows-latest:
 `test-tarea-principal.sh` comparaba «ninguno» con «ninguno\r». En Windows Python escribe CRLF y el
