@@ -15,7 +15,10 @@
 set -u
 BIN="$(cd "$(dirname "$0")" && pwd)"
 T=$(mktemp -d)
-sleep 600 & VIVO=$!
+# El pid vivo va FUERA de la tabla de trabajos de esta shell: con `sleep 600 &` el bash 3.2 de macOS
+# imprimia «Terminated: 15 sleep 600» al matarlo en el trap de salida, DESPUES de RESULTADO, y
+# run-tests lo leia como «sin linea de resumen» (platforms en main tras 2.88.0, 2.94.0).
+VIVO=$(sh -c 'sleep 600 >/dev/null 2>&1 & echo $!')
 trap 'kill $VIVO 2>/dev/null; rm -rf "$T"' EXIT
 sh -c 'exit 0' & MUERTO=$!; wait $MUERTO 2>/dev/null
 pass=0; fail=0

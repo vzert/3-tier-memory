@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.94.0] - 2026-12-08
+`test-tomado-por.sh` en verde en macOS. Tras 2.88.0, el job de macOS de platforms en main fallaba
+con «rc=0 sin linea de resumen»: los 42 asertos pasaban, pero el bash 3.2 de macOS imprimia
+«Terminated: 15 sleep 600» al matar, en el trap de salida, el `sleep` que hace de pid vivo, y esa
+linea salia DESPUES de `RESULTADO`.
+
+### Fixed
+- El `sleep` que hace de pid vivo se lanza fuera de la tabla de trabajos de la shell
+  (`VIVO=$(sh -c 'sleep 600 >/dev/null 2>&1 & echo $!')`): el trap lo sigue matando y bash ya no
+  avisa de su fin. Las demas pruebas de bin/ y tools/ que lanzan un `sleep` de fondo lo matan con
+  `kill` y `wait … 2>/dev/null`, que calla ese aviso; esta era la unica que lo mataba en el trap sin `wait`.
+
 ## [2.88.0] - 2026-12-07
 «Tomado por» (`p-fdfc2fa06c`, C1 de `plan-tomado-por`): cuando dos ventanas vivas del mismo proyecto
 trabajan el mismo pendiente, ahora lo saben las dos. La que llega recibe «⚠ tomado por: p-… lo
