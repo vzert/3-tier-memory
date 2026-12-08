@@ -327,7 +327,7 @@ caso "principal: empate solo la misma fecha" pendientes_afines.py m_tarea_princi
 caso "principal: cerrada sin sigue" pendientes_afines.py m_tarea_principal.py $TT "cerrada sin sigue con otro hijo abierto: bloquea" tp-cerrada-sin-sigue
 caso "principal: cerrada con el recibido abierto" pendientes_afines.py m_tarea_principal.py $TT "abierta que menciona algo cerrado" tp-cerrada-rec-abierto
 caso "principal: cerrada con un plan recibido" pendientes_afines.py m_tarea_principal.py $TT "plan recibido abierto con una fase cerrada" tp-cerrada-plan
-caso "principal: Cerrado con mayuscula" pendientes_afines.py m_tarea_principal.py $TT "Cerrado (masculino, mayuscula)" tp-cerrada-mayuscula
+caso "principal: Cerrado con mayuscula" pendientes_afines.py m_tarea_principal.py $TT "Cerrado .masculino, mayuscula. sin sigue" tp-cerrada-mayuscula
 caso "principal: falta la linea" pendientes_afines.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" tp-falta-linea
 caso "principal: plantilla en el bloque" pendientes_afines.py m_tarea_principal.py $TT "Tarea principal con la plantilla sin rellenar: bloquea" tp-plantilla-bloque
 caso "principal: no cita el recibido" pendientes_afines.py m_tarea_principal.py $TT "otro pendiente en el lugar del recibido" tp-no-cita
