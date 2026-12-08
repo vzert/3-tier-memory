@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.86.0] - 2026-12-07
+## [2.90.0] - 2026-12-07
 El aviso de trabajo posterior al checkpoint (H6, 2.73.0) cuenta las escrituras por MCP
 (`p-7dfbd3f709`, opcion A de la decision d79). Medido en uso real: una sesion cambio produccion con
 siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo por un Bash de backup.
