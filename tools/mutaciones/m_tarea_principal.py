@@ -11,7 +11,15 @@ M = {
     "etiqueta-sin-comprueba": [('r"contexto:|comprueba:)", re.I)', 'r"contexto:)", re.I)')],
     "tp-ninguno-abierto": [('            if eh["abiertos"]:', "            if False:")],
     "tp-linea-sin-cita": [("        if not (cita(ids_l, planes_l) or ids_l & del_hilo):", "        if False:")],
-    "tp-hijo-antes": [('            if forma != eh["forma"] or fecha_l != eh["fecha"]:', "            if False:")],
+    "tp-hijo-antes": [('            if forma not in (eh["empates"] or {eh["forma"]}) or fecha_l != eh["fecha"]:', "            if False:")],
+    # 2.87.0 (d93): en empate de fecha valen aparcado y esperando; solo los del mismo dia
+    "tp-empate-primero": [('            if forma not in (eh["empates"] or {eh["forma"]}) or', '            if forma != eh["forma"] or')],
+    "tp-empate-cualquier-fecha": [("if fecha and d == fecha and f in", "if fecha and f in")],
+    # 2.87.0 (d94): `cerrada.` sin sigue con otro hijo abierto; no frena con el recibido abierto
+    "tp-cerrada-sin-sigue": [("    if (viva is tp and ids_rec and otros", "    if (False and ids_rec and otros")],
+    "tp-cerrada-rec-abierto": [("ids_rec and otros and not ids_rec & set(eh[\"abiertos\"])", "ids_rec and otros")],
+    "tp-cerrada-plan": [("    if (viva is tp and ids_rec and otros", "    if (viva is tp and otros")],
+    "tp-cerrada-mayuscula": [("CERRADA = re.compile(r\"\\bcerrad[oa]s?\\b\", re.I)", "CERRADA = re.compile(r\"\\bcerrad[oa]s?\\b\")")],
     "tp-falta-linea": [("        if (ids_rec or planes_rec) and not hilo_abierto:", "        if True:")],
     "tp-plantilla-bloque": [("    if PLANTILLA.search(tp):", "    if False:")],
     "tp-no-cita": [("    if not cita(ids_tp, planes_tp):", "    if False:")],
