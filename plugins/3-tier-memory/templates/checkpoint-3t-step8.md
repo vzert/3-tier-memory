@@ -567,6 +567,12 @@ pierde entre los demas pendientes (decision de Victor, 2026-10-16). Es un campo 
 de otra sesion ni saca el pendiente del hilo. Si un id tiene `_revisar` futuro, no lo marca y lo
 avisa con `⚠`: el `Proximo paso` no debe ser trabajo de fecha futura (regla de 8a), corrige el paso.
 Un paso sin `p-…` (un plan, o la linea de estado del caso 5) no marca nada y no imprime nada.
+Avisa tambien si OTRA ventana viva del proyecto tiene marcado en `.tomados.json` un id del paso
+(2.93.0, `p-f6e7be7f35`, sobre el «tomado por» de 2.88.0): `⚠ tomado por: p-…, el Proximo paso, lo
+trabaja la ventana viva «<nombre>» desde las <hora>`. Preguntale por SendMessage si lo lleva; si lo
+lleva, rehaz el paso o usa `Lo lleva otra sesión — …` (regla de `snippet.paso_compartido`). Solo
+avisa: no cambia la marca ni el codigo de salida, y no cuenta la marca de esta sesion (la reconoce
+por el `session_id` del frontmatter; sin el no consulta).
 La `Tarea principal:` aparcada no se marca: ya tiene su `_revisar` y su recordatorio. Su salida (`📌`, `·`,
 `⚠`) no va en el cierre; si sale `⚠`, arregla el paso antes de 8b. La marca entra en el commit de
 8f con lo demas. Si reescribes el snippet despues, vuelve a correrlo: la marca nombra esta ficha.
