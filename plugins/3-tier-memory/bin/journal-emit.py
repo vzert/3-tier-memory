@@ -132,13 +132,15 @@ Tipos de evento:
                     [--por N | --por-prefijo P] [--nota "<una linea>"] [--quickref-prefix QP]
                                                                                        (2.45.0)
                     Retira una regla SIN borrarla ni renumerarla: anade al final de su linea
-                    `— ⊘ RETIRADA (FECHA, <motivo>[ por #N]): <nota>`. El recall deja de
-                    servirla. La regla viva que la reemplaza es obligatoria con
+                    `— ⊘ RETIRADA (FECHA, <motivo>[ por #N| por «P»]): <nota>`. El recall deja
+                    de servirla. La regla viva que la reemplaza es obligatoria con
                     duplicada|superada y no se admite con obsoleta: --por N por su numero, o
                     --por-prefijo P por el inicio de su texto (2.91.0; la via para una regla
                     escrita como vineta, que no tiene numero). Con --por-prefijo la marca dice
-                    `por #N` si la regla es numerada y `por «P»` si es vineta. --quickref-prefix quita su
-                    linea del Quick Reference (sin renumerar el resto). Imprime l-topic-<T>.
+                    `por #N` si la regla es numerada con un numero unico, y si no `por «P»`,
+                    con P sin enfasis, comillas invertidas, parentesis, comillas angulares ni
+                    corchetes, y cortado a 80 caracteres. --quickref-prefix quita su linea del
+                    Quick Reference (sin renumerar el resto). Imprime l-topic-<T>.
   learning.patch    (--topic T --match-prefix P | --quickref-prefix QP
                      | --seccion "<Titulo>" --match-prefix P)
                     --viejo "<trozo>" --nuevo "<trozo>"                                  (2.69.0)

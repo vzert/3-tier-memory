@@ -38,14 +38,15 @@ Fase 2 (sesiones, reglas, planes, research) — mismo principio, anclas de tabla
                    Idempotente por texto normalizado. --supersedes N (2.45.0) retira N en el
                    MISMO escrito del topic file (`superada por #M`, M el numero nuevo): o las
                    dos cosas o ninguna.
-  learning.retire  (2.45.0) anade `— ⊘ RETIRADA (FECHA, motivo[ por #N]): nota` al final de la
-                   regla anclada por prefijo, conservando su numero (I1); --quickref-prefix quita
-                   esa linea del Quick Reference sin renumerar. --por N tiene que ser una regla
-                   viva del mismo topic; un ciclo va a cuarentena. --por-prefijo P (2.91.0) la
-                   nombra por el inicio de su texto, para una vineta sin numero: una sola regla,
-                   distinta y viva; la marca dice `por #N` si es numerada y `por «P»` si no. Replay = noop. Una regla que
-                   rewrite_rule no puede reescribir (2.69.0) recibe la marca solo en su PRIMERA
-                   linea, con las guardias de learning.patch.
+  learning.retire  (2.45.0) anade `— ⊘ RETIRADA (FECHA, motivo[ por #N| por «P»]): nota` al
+                   final de la regla anclada por prefijo, conservando su numero (I1);
+                   --quickref-prefix quita esa linea del Quick Reference sin renumerar. --por N
+                   tiene que ser una regla viva del mismo topic; un ciclo va a cuarentena.
+                   --por-prefijo P (2.91.0) la nombra por el inicio de su texto, para una vineta
+                   sin numero: una sola regla, distinta y viva; la marca dice `por #N` si es
+                   numerada con numero unico y si no `por «P»`, con P limpio (ref_por_prefijo).
+                   Replay = noop. Una regla que rewrite_rule no puede reescribir (2.69.0) recibe
+                   la marca solo en su PRIMERA linea, con las guardias de learning.patch.
   learning.patch   (2.69.0) cambia un trozo literal `viejo` por `nuevo` en la PRIMERA linea de la
                    regla anclada por prefijo (--match-prefix en el topic, o --quickref-prefix en el
                    Quick Reference). No pasa por regla_reescribible: es la via para las reglas que

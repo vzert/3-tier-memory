@@ -10,8 +10,9 @@ cuarentena («no hay regla #N»). En sms-masivos/seo hubo que retirar 3 vinetas 
 - `learning.retire --por-prefijo P`: nombra la regla que queda por el inicio de su texto, igual que
   `--match-prefix` (sin enfasis, sin mayusculas). Tiene que casar una sola regla del mismo topic,
   distinta de la que se retira y viva; si no, cuarentena `ambiguous`, `ciclo` o `no-anchor`, sin
-  escribir nada. La marca dice `por «P»` si la regla es vineta, y `por #N` si es numerada con un
-  numero unico (la misma marca que `--por N`). `--por` y `--por-prefijo` no van juntos; `obsoleta`
+  escribir nada. La marca dice `por #N` si la regla es numerada con un numero unico (la misma
+  marca que `--por N`), y si no `por «P»`, con P sin enfasis, comillas invertidas, parentesis,
+  comillas angulares ni corchetes, y cortado a 80 caracteres. `--por` y `--por-prefijo` no van juntos; `obsoleta`
   no lleva ninguno.
 - `test-learning-retire.sh` seccion 16 (roja antes del arreglo) y 3 mutaciones en
   `m_learning_retire.py`: sin comprobar que sea otra regla, que sea una sola o que siga viva.
