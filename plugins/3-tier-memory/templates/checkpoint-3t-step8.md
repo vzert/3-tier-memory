@@ -568,7 +568,7 @@ de otra sesion ni saca el pendiente del hilo. Si un id tiene `_revisar` futuro, 
 avisa con `⚠`: el `Proximo paso` no debe ser trabajo de fecha futura (regla de 8a), corrige el paso.
 Un paso sin `p-…` (un plan, o la linea de estado del caso 5) no marca nada y no imprime nada.
 Avisa tambien si OTRA ventana viva del proyecto tiene marcado en `.tomados.json` un id del paso
-(2.89.0, `p-f6e7be7f35`, sobre el «tomado por» de 2.88.0): `⚠ tomado por: p-…, el Proximo paso, lo
+(2.93.0, `p-f6e7be7f35`, sobre el «tomado por» de 2.88.0): `⚠ tomado por: p-…, el Proximo paso, lo
 trabaja la ventana viva «<nombre>» desde las <hora>`. Preguntale por SendMessage si lo lleva; si lo
 lleva, rehaz el paso o usa `Lo lleva otra sesión — …` (regla de `snippet.paso_compartido`). Solo
 avisa: no cambia la marca ni el codigo de salida, y no cuenta la marca de esta sesion (la reconoce

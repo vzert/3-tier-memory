@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.89.0] - 2026-12-07
+## [2.93.0] - 2026-12-08
 El cierre avisa si el `Proximo paso` que elige ya lo trabaja otra ventana viva (`p-f6e7be7f35`,
 sobre el «tomado por» de 2.88.0). Antes el snippet podia mandar a la sesion siguiente a un pendiente
 que otra ventana tenia marcado en `.tomados.json`, y nadie lo veia hasta que la otra llegaba.
