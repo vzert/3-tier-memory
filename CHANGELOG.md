@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.90.0] - 2026-12-07
+## [2.92.0] - 2026-12-08
 El aviso de trabajo posterior al checkpoint (H6, 2.73.0) cuenta las escrituras por MCP
 (`p-7dfbd3f709`, opcion A de la decision d79). Medido en uso real: una sesion cambio produccion con
 siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo por un Bash de backup.
@@ -28,6 +28,27 @@ siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo po
   GraphQL no cuenta.
 - `tabs_create_mcp` (abrir una pestana del navegador) cuenta: un aviso de mas posible. Lo mismo un
   nombre con `pin`, `label` o `post` como sustantivo.
+## [2.87.0] - 2026-12-07
+Dos ajustes de `snippet.tarea_principal` (2.79.0), decididos por el usuario (d93, d94). La regla
+frena el cierre de una sesion cuyo `## Como retomar` no nombra bien la tarea principal del hilo.
+
+### Changed
+- Empate de fechas (`p-30c927d042`, d93): con un hijo del hilo aparcado y otro esperando que
+  vuelven la misma fecha, la linea de estado puede empezar por `Aparcado hasta` o por `Esperando a`.
+  Hasta 2.86 solo pasaba `Aparcado`, por el orden alfabetico de `estado_hilo`, que ahora devuelve
+  tambien `empates` (las formas de todos los hijos que vuelven esa fecha).
+- `cerrada` sin `sigue` (`p-ab7bf93ed0`, d94): `Tarea principal: <recibido> — cerrada.` sin un
+  `sigue <id>` frena si el recibido esta cerrado y otro pendiente del hilo sigue abierto; la
+  correccion propone `cerrada; sigue <id>`. Con el hilo cerrado, `cerrada.` sola sigue pasando. Solo
+  aplica a un recibido con id `p-`: con el recibido abierto, o con un plan como recibido (sin id
+  `p-`), no frena, porque un `cerrado` que habla de otra cosa (una fase) no es el estado de la tarea.
+- Plantilla `checkpoint-3t-step8.md`: las dos reglas, donde describe lo que exige el audit.
+
+### Tests
+- `test-tarea-principal.sh`: 13 asertos nuevos (53 en total); 4 rojos contra 2.83.0 y verdes con
+  el cambio. Mutaciones `tp-empate-primero`, `tp-empate-cualquier-fecha`, `tp-cerrada-sin-sigue`,
+  `tp-cerrada-rec-abierto`, `tp-cerrada-plan`, `tp-cerrada-mayuscula`; `tp-hijo-antes` sigue la linea nueva.
+
 ## [2.84.0] - 2026-12-07
 La orden de enlace que imprime `migrar-tier2.py` (2.78.0) lleva `[[learnings/<topic>]]` para que la
 persona ponga el topic. Si se corria sin cambiar `<topic>`, `learning.patch` la aceptaba y el indice
