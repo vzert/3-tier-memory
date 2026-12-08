@@ -322,6 +322,12 @@ caso "principal: calendario corta en Comprueba" pendientes_afines.py m_tarea_pri
 caso "principal: Ninguno con hilo abierto" pendientes_afines.py m_tarea_principal.py $TT "Ninguno con el recibido abierto: bloquea" tp-ninguno-abierto
 caso "principal: linea que no la nombra" pendientes_afines.py m_tarea_principal.py $TT "linea de estado que no nombra la tarea principal" tp-linea-sin-cita
 caso "principal: hijo que vuelve antes" pendientes_afines.py m_tarea_principal.py $TT "estado de un hijo que vuelve despues" tp-hijo-antes
+caso "principal: empate aparcado/esperando" pendientes_afines.py m_tarea_principal.py $TT "empate: Esperando a con la fecha comun pasa" tp-empate-primero
+caso "principal: empate solo la misma fecha" pendientes_afines.py m_tarea_principal.py $TT "sin empate: Esperando a con la fecha del aparcado bloquea" tp-empate-cualquier-fecha
+caso "principal: cerrada sin sigue" pendientes_afines.py m_tarea_principal.py $TT "cerrada sin sigue con otro hijo abierto: bloquea" tp-cerrada-sin-sigue
+caso "principal: cerrada con el recibido abierto" pendientes_afines.py m_tarea_principal.py $TT "abierta que menciona algo cerrado" tp-cerrada-rec-abierto
+caso "principal: cerrada con un plan recibido" pendientes_afines.py m_tarea_principal.py $TT "plan recibido abierto con una fase cerrada" tp-cerrada-plan
+caso "principal: Cerrado con mayuscula" pendientes_afines.py m_tarea_principal.py $TT "Cerrado .masculino, mayuscula. sin sigue" tp-cerrada-mayuscula
 caso "principal: falta la linea" pendientes_afines.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" tp-falta-linea
 caso "principal: plantilla en el bloque" pendientes_afines.py m_tarea_principal.py $TT "Tarea principal con la plantilla sin rellenar: bloquea" tp-plantilla-bloque
 caso "principal: no cita el recibido" pendientes_afines.py m_tarea_principal.py $TT "otro pendiente en el lugar del recibido" tp-no-cita
@@ -609,6 +615,19 @@ caso "trabajo: sin variable"        paso_ajeno.py m_trabajo_id.py test-hilo-prop
 caso "trabajo: edit cualquier cita" paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "cita: no cuenta" edit-cualquier-cita
 caso "trabajo: edit temporal cuenta" paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "temporal: no cuenta" edit-temporal-cuenta
 caso "trabajo: edit nunca cuenta"   paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "edita: esperaba" edit-nunca
+# 2.88.0 (p-fdfc2fa06c, C1 de plan-tomado-por): marca «tomado por» y avisos a las dos ventanas.
+caso "tomado: sin te lo tomaron"    tomados.py m_tomados.py test-tomado-por.sh "3: B recibe «te lo tomaron»" sin-te-lo-tomaron
+caso "tomado: avisa siempre"        tomados.py m_tomados.py test-tomado-por.sh "sale una sola vez" avisa-siempre
+caso "tomado: vida sin pid"         tomados.py m_tomados.py test-tomado-por.sh "12: A recibe el aviso aunque B lleve 3 h" vida-sin-pid
+caso "tomado: muerta sigue viva"    tomados.py m_tomados.py test-tomado-por.sh "muerta: el pid muerto no avisa" muerta-viva
+caso "tomado: temporal marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" temporal-marca
+caso "tomado: update fallido marca" tomados.py m_tomados.py test-tomado-por.sh "7: el update de B que fallo no marca" update-fallido-marca
+caso "tomado: cierre fallido quita" tomados.py m_tomados.py test-tomado-por.sh "session.add que fallo no quita" cierre-fallido-quita
+caso "tomado: el cierre remarca"    tomados.py m_tomados.py test-tomado-por.sh "resolve y session.add en un comando no repite" cierre-remarca
+caso "tomado: checkpoint marca"     tomados.py m_tomados.py test-tomado-por.sh "un update del cierre sobre el id de otra ventana no avisa" checkpoint-marca
+caso "tomado: envuelto marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" envuelto-marca
+caso "tomado: memoria relativa"     tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" memoria-relativa-marca
+caso "tomado: extras marcan"       tomados.py m_tomados.py test-tomado-por.sh "el extra del snippet no se marca" extras-marcan
 
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
 caso "aviso sin comprobar hits"    print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "sin otras ventanas" aviso-siempre

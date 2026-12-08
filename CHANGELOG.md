@@ -14,6 +14,71 @@ el sello. Medido en este repo el 2026-12-07: el aviso decia 28 y solo 7 estaban 
 - `test-session-start-json.sh` seccion 3c: ficha sellada, id solo en el cuerpo, sin rastro, y el
   caso todo resuelto.
 
+## [2.88.0] - 2026-12-07
+«Tomado por» (`p-fdfc2fa06c`, C1 de `plan-tomado-por`): cuando dos ventanas vivas del mismo proyecto
+trabajan el mismo pendiente, ahora lo saben las dos. La que llega recibe «⚠ tomado por: p-… lo
+trabaja también la ventana <nombre> desde las <hora>»; la que ya estaba recibe, una sola vez por
+ventana, «⚠ te lo tomaron: la ventana <nombre> tomó p-… a las <hora>; lo que haga ahí es suyo».
+Solo avisa, nunca bloquea. Medido el 2026-12-05 en 395 sesiones de una maquina: 3 choques reales,
+uno con daño (una sesion borro el pool de prueba de otra que lo tenia); la que borro habia tomado
+el pendiente primero, por eso el aviso llega tambien a la que ya estaba (decision d24).
+
+### Added
+- `bin/tomados.py` y el hook `bin/tomado-por.sh` (UserPromptSubmit y PostToolUse de
+  Bash|Edit|Write|MultiEdit|NotebookEdit|Skill). La marca vive fuera de memory/, en
+  `~/.claude/projects/<proyecto>/.tomados.json`, con un candado y escritura atomica porque la
+  escriben varias sesiones a la vez.
+- Marca lo mismo que cuenta como trabajo `paso_ajeno.trabajo_propio`: el id en el prompt (de un
+  snippet `Retomamos:`, solo la tarea recibida, no los extras), un `pendiente.add`/`update`/`resolve`
+  que salio bien, y un Edit/Write con el id en la ruta, fuera de memory/ y de un temporal (regla de
+  2.77.0). Leer, grep, relate, block, window, retomar, marcar-retomar, un commit, un mensaje de otra
+  sesion o un update que fallo no marcan. Como en `trabajo_propio`, nada de lo que se hace en el
+  turno de `/checkpoint-3t` (tecleado o lanzado con la herramienta Skill) marca, hasta el siguiente
+  prompt: el cierre corrige y cierra pendientes ajenos, y eso es ordenar, no trabajar. Las marcas
+  que la sesion ya tenia siguen hasta su `session.add`; un `session.add` que salio bien las quita
+  (archivo `.tomados.cerradas.json`). Lo destapo el replay de las transcripciones reales: en el
+  caso 12 un solo Bash del cierre hacia `resolve` y `session.add`, y el aviso salia otra vez.
+- Vida: la sesion vive si su `pid` en `~/.claude/sessions/*.json` (archivo interno de Claude Code,
+  sin documentar) vive; sin ese archivo, o en Windows, si se movio en las ultimas 2 h. Una marca de
+  una sesion muerta se borra.
+- `test-tomado-por.sh`: los casos 3, 7, 12 y 13 de la medicion, reconstruidos como eventos de hook
+  con ids inventados; 8 procesos que marcan a la vez; falla abierto; lo que no marca; el cierre.
+  Contra 2.77.0 falla en 22 de 42 asertos (los otros 20 esperan silencio). Doce mutaciones nuevas
+  en `tools/mutation-check.sh` (`m_tomados.py`). En Windows Python escribe CRLF (2.83.0): dentro de la prueba, `python3`
+  sale sin `\r`; con la salida en CRLF simulada en Linux pasa entera. Ademas, un replay local de las transcripciones
+  reales de los cuatro casos (no publicado: son datos privados) da los avisos a las horas de la medicion
+  del plan, con unos segundos de diferencia: caso 3, la que llega a las 00:00:58 y la que borro despues a las 00:02:41;
+  caso 7, las dos a las 06:05; caso 12, 21:59:37 y 00:52:40; caso 13, 21:47:27 y 21:51:04.
+
+### Limites
+- No ve otra maquina (el VPS) ni una sesion que trabaja sin nombrar el id. Un pid reutilizado hace
+  pasar por viva a una sesion muerta. Una sesion cerrada sin `/checkpoint-3t` cuyo archivo de pid ya
+  no existe cuenta como viva hasta 2 h tras su ultimo movimiento.
+- Un pane abierto antes de actualizar el plugin no carga el hook nuevo: el aviso sale en las
+  sesiones que arrancan despues.
+- No avisa antes de borrar (C2, decision d29: no por ahora).
+
+## [2.87.0] - 2026-12-07
+Dos ajustes de `snippet.tarea_principal` (2.79.0), decididos por el usuario (d93, d94). La regla
+frena el cierre de una sesion cuyo `## Como retomar` no nombra bien la tarea principal del hilo.
+
+### Changed
+- Empate de fechas (`p-30c927d042`, d93): con un hijo del hilo aparcado y otro esperando que
+  vuelven la misma fecha, la linea de estado puede empezar por `Aparcado hasta` o por `Esperando a`.
+  Hasta 2.86 solo pasaba `Aparcado`, por el orden alfabetico de `estado_hilo`, que ahora devuelve
+  tambien `empates` (las formas de todos los hijos que vuelven esa fecha).
+- `cerrada` sin `sigue` (`p-ab7bf93ed0`, d94): `Tarea principal: <recibido> — cerrada.` sin un
+  `sigue <id>` frena si el recibido esta cerrado y otro pendiente del hilo sigue abierto; la
+  correccion propone `cerrada; sigue <id>`. Con el hilo cerrado, `cerrada.` sola sigue pasando. Solo
+  aplica a un recibido con id `p-`: con el recibido abierto, o con un plan como recibido (sin id
+  `p-`), no frena, porque un `cerrado` que habla de otra cosa (una fase) no es el estado de la tarea.
+- Plantilla `checkpoint-3t-step8.md`: las dos reglas, donde describe lo que exige el audit.
+
+### Tests
+- `test-tarea-principal.sh`: 13 asertos nuevos (53 en total); 4 rojos contra 2.83.0 y verdes con
+  el cambio. Mutaciones `tp-empate-primero`, `tp-empate-cualquier-fecha`, `tp-cerrada-sin-sigue`,
+  `tp-cerrada-rec-abierto`, `tp-cerrada-plan`, `tp-cerrada-mayuscula`; `tp-hijo-antes` sigue la linea nueva.
+
 ## [2.84.0] - 2026-12-07
 La orden de enlace que imprime `migrar-tier2.py` (2.78.0) lleva `[[learnings/<topic>]]` para que la
 persona ponga el topic. Si se corria sin cambiar `<topic>`, `learning.patch` la aceptaba y el indice
