@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.89.0] - 2026-12-07
+El aviso de arranque `BACKFILL PENDIENTE` contaba las sesiones ya cerradas con `/checkpoint-3t`.
+El checkpoint sella `session_id` en la ficha, pero no escribe en `.backfill-progress.json`, y el
+aviso solo leia ese fichero. Despues `/backfill-3t` no encontraba nada que importar, porque si lee
+el sello. Medido en este repo el 2026-12-07: el aviso decia 28 y solo 7 estaban pendientes de verdad.
+
+### Fixed
+- `session-start.sh` descuenta las transcripciones cuyo id esta sellado en el frontmatter de una
+  ficha de `memory/sessions/`. Usa el mismo patron y la misma ventana de 600 caracteres que
+  `match-session-file.py`, y solo cuenta el sello dentro del frontmatter: un `session_id:` citado
+  en el cuerpo no silencia una sesion. Una ficha que no se puede leer no descuenta su sesion; si falla el bloque entero, no descuenta ninguna.
+- `test-session-start-json.sh` seccion 3c: ficha sellada, id solo en el cuerpo, sin rastro, y el
+  caso todo resuelto.
+
 ## [2.88.0] - 2026-12-07
 «Tomado por» (`p-fdfc2fa06c`, C1 de `plan-tomado-por`): cuando dos ventanas vivas del mismo proyecto
 trabajan el mismo pendiente, ahora lo saben las dos. La que llega recibe «⚠ tomado por: p-… lo
