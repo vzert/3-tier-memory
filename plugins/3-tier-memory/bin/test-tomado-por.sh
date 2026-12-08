@@ -56,7 +56,10 @@ d=json.loads(sys.argv[3]); d.update(session_id=sys.argv[1], cwd=sys.argv[2], tra
 print(json.dumps(d))" "$1" "$P" "$3" "$T/tx-$1.jsonl")
   printf '%s' "$js" | THREET_TOMADOS_AHORA=$((AHORA + $2)) CLAUDE_PROJECT_DIR="$P" bash "$BIN/tomado-por.sh"
 }
-prompt() { python3 -c 'import json,sys;print(json.dumps({"hook_event_name":"UserPromptSubmit","prompt":sys.argv[1]}))' "$1"; }
+# El texto va por stdin, no como argumento: Git Bash convierte un argumento que empieza por «/» en una
+# ruta de Windows antes de pasarlo a python3, y «/checkpoint-3t» no llegaba como tal (platforms en main
+# tras 2.88.0, 2.94.0). Un prompt real llega por el stdin del hook, sin esa conversion.
+prompt() { printf '%s' "$1" | python3 -c 'import json,sys;print(json.dumps({"hook_event_name":"UserPromptSubmit","prompt":sys.stdin.read()}))'; }
 bash_ev() { python3 -c 'import json,sys;print(json.dumps({"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":sys.argv[1]},"tool_response":{"stdout":sys.argv[2],"stderr":sys.argv[3] if len(sys.argv)>3 else ""}}))' "$@"; }
 # edit_ev RUTA [HERRAMIENTA] [TEXTO]: un Edit/Write; TEXTO va en new_string (citar el id no marca).
 edit_ev() { python3 -c 'import json,sys;print(json.dumps({"hook_event_name":"PostToolUse","tool_name":sys.argv[2],"tool_input":{"file_path":sys.argv[1],"old_string":"a","new_string":sys.argv[3]},"tool_response":{}}))' "$1" "${2:-Edit}" "${3:-b}"; }
