@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.91.0] - 2026-12-07
+`learning.retire --motivo duplicada|superada` exigia `--por N`, el numero de la regla que queda. Un
+topic escrito con vinetas no tiene numeros: `--por` no podia nombrar esa regla y el compactador iba a
+cuarentena («no hay regla #N»). En sms-masivos/seo hubo que retirar 3 vinetas duplicadas como
+`obsoleta`, que no era el motivo real (hueco seo-16 #3, `p-38dff6817d`).
+
+### Added
+- `learning.retire --por-prefijo P`: nombra la regla que queda por el inicio de su texto, igual que
+  `--match-prefix` (sin enfasis, sin mayusculas). Tiene que casar una sola regla del mismo topic,
+  distinta de la que se retira y viva; si no, cuarentena `ambiguous`, `ciclo` o `no-anchor`, sin
+  escribir nada. La marca dice `por «P»` si la regla es vineta, y `por #N` si es numerada con un
+  numero unico (la misma marca que `--por N`). `--por` y `--por-prefijo` no van juntos; `obsoleta`
+  no lleva ninguno.
+- `test-learning-retire.sh` seccion 16 (roja antes del arreglo) y 3 mutaciones en
+  `m_learning_retire.py`: sin comprobar que sea otra regla, que sea una sola o que siga viva.
+  `/consolidate-3t`, `/checkpoint-3t` y el pie del recall nombran `--por-prefijo`.
+
 ## [2.84.0] - 2026-12-07
 La orden de enlace que imprime `migrar-tier2.py` (2.78.0) lleva `[[learnings/<topic>]]` para que la
 persona ponga el topic. Si se corria sin cambiar `<topic>`, `learning.patch` la aceptaba y el indice

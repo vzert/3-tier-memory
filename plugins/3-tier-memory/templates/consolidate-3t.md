@@ -240,6 +240,8 @@ When merging:
     [--quickref-prefix "<its Quick Reference line>"]
   ```
   The compactor appends `— ⊘ RETIRADA (YYYY-MM-DD, duplicada por #M): merged into #M` to N's line.
+  In a topic written as bullets (no numbers), name M by its text instead: `--por-prefijo "<first
+  words of M>"` in place of `--por M` (2.91.0); the mark then reads `duplicada por «<prefix>»`.
 - Tier 2: if the canonical rule M is in the Quick Reference and its line changes, use
   `learning.update --topic <topic> --quickref-prefix "<M's line today>" --quickref "<new line>"`
   (the retired rule's line goes away with `--quickref-prefix` on the retire). No direct edit of

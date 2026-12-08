@@ -54,7 +54,7 @@ LEE = {
                     "sin-disparadores supersedes decision solo-vecinos quickref-prefix nota",
     "learning.update": "topic text quickref match-prefix quickref-prefix title when disparadores "
                        "sin-disparadores quickref-regla last-verified",
-    "learning.retire": "topic match-prefix motivo por nota quickref-prefix",
+    "learning.retire": "topic match-prefix motivo por por-prefijo nota quickref-prefix",
     "learning.patch": "topic match-prefix quickref-prefix viejo nuevo seccion",
     "plan.upsert": "slug parent inline promote title status date sesion pendientes learnings",
     "plan.reopen": "slug title",
@@ -69,7 +69,7 @@ m = re.search(r"--type \{([^}]*)\}", HELP)
 tipos = m.group(1).split(",") if m else []
 flags = sorted(set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", HELP)) - COMUNES)
 chk("el --help trae los 20 tipos", len(tipos) == 20, f"{len(tipos)}: {tipos}")
-chk("el --help trae los 60 flags", len(flags) == 60, f"{len(flags)}")
+chk("el --help trae los 61 flags", len(flags) == 61, f"{len(flags)}")
 chk("LEE cubre los mismos tipos que el emisor", set(tipos) == set(LEE),
     f"sobran {set(LEE) - set(tipos)}, faltan {set(tipos) - set(LEE)}")
 fuera = sorted({f for v in LEE.values() for f in v} - set(flags))
@@ -203,6 +203,8 @@ CONTROL = {
                                               "--quickref-regla", "ninguna"],
     ("learning.retire", "--por"): ["--topic", "uno", "--match-prefix", RV, "--motivo", "duplicada",
                                    "--por", "2"],
+    ("learning.retire", "--por-prefijo"): ["--topic", "uno", "--match-prefix", RV, "--motivo",
+                                           "duplicada", "--por-prefijo", "Otra regla"],
 }
 # Flags del tipo que su propia rama rechaza, con su mensaje: el flag es del tipo, el uso no.
 RAMA = {

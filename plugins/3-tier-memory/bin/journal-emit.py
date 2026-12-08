@@ -129,11 +129,15 @@ Tipos de evento:
                     Van al final de la linea como comentario HTML: el recall indexa las frases y
                     no las muestra. Medido en F4: no subieron el recall de prompt al criterio.
   learning.retire   --topic T --match-prefix P --motivo obsoleta|duplicada|superada
-                    [--por N] [--nota "<una linea>"] [--quickref-prefix QP]           (2.45.0)
+                    [--por N | --por-prefijo P] [--nota "<una linea>"] [--quickref-prefix QP]
+                                                                                       (2.45.0)
                     Retira una regla SIN borrarla ni renumerarla: anade al final de su linea
                     `— ⊘ RETIRADA (FECHA, <motivo>[ por #N]): <nota>`. El recall deja de
-                    servirla. --por (la regla viva que la reemplaza) es obligatorio con
-                    duplicada|superada y no se admite con obsoleta. --quickref-prefix quita su
+                    servirla. La regla viva que la reemplaza es obligatoria con
+                    duplicada|superada y no se admite con obsoleta: --por N por su numero, o
+                    --por-prefijo P por el inicio de su texto (2.91.0; la via para una regla
+                    escrita como vineta, que no tiene numero). Con --por-prefijo la marca dice
+                    `por #N` si la regla es numerada y `por «P»` si es vineta. --quickref-prefix quita su
                     linea del Quick Reference (sin renumerar el resto). Imprime l-topic-<T>.
   learning.patch    (--topic T --match-prefix P | --quickref-prefix QP
                      | --seccion "<Titulo>" --match-prefix P)
@@ -1137,7 +1141,8 @@ FLAGS_DE = {
     "learning.update": {"topic", "text", "quickref", "match_prefix", "quickref_prefix", "title",
                         "when", "disparadores", "sin_disparadores", "quickref_regla",
                         "last_verified"},
-    "learning.retire": {"topic", "match_prefix", "motivo", "por", "nota", "quickref_prefix"},
+    "learning.retire": {"topic", "match_prefix", "motivo", "por", "por_prefijo", "nota",
+                        "quickref_prefix"},
     "learning.patch": {"topic", "match_prefix", "quickref_prefix", "viejo", "nuevo", "seccion"},
     "plan.upsert": {"slug", "parent", "inline", "promote", "title", "status", "date", "sesion",
                     "pendientes", "learnings"},
@@ -1238,6 +1243,7 @@ def main():
     # learning.retire / learning.add --supersedes (2.45.0)
     ap.add_argument("--motivo", default="")
     ap.add_argument("--por", default="")
+    ap.add_argument("--por-prefijo", dest="por_prefijo", default="")
     ap.add_argument("--supersedes", default="")
     # learning.add: dedup al emitir (2.47.0)
     ap.add_argument("--decision", default="")
@@ -1467,23 +1473,29 @@ def main():
         mprefix = normalize_text(a.match_prefix or "")
         motivo = (a.motivo or "").strip().lower()
         por = numero_regla(a.por, "--por")
+        por_prefijo = normalize_text(a.por_prefijo or "")
         if not mprefix:
             sys.exit("journal-emit: learning.retire necesita --match-prefix (el prefijo del texto "
                      "ACTUAL de la regla) — una regla no tiene id, sin ancla no se sabe cual retirar")
         if motivo not in MOTIVOS_RETIRO:
             sys.exit(f"journal-emit: --motivo debe ser uno de {MOTIVOS_RETIRO}")
-        if motivo == "obsoleta" and por:
-            sys.exit("journal-emit: --motivo obsoleta no lleva --por (nada la reemplaza); si otra "
-                     "regla la reemplaza, el motivo es duplicada o superada")
-        if motivo != "obsoleta" and not por:
-            sys.exit(f"journal-emit: --motivo {motivo} necesita --por N (la regla viva que la "
-                     f"reemplaza, en el mismo topic)")
+        if por and por_prefijo:
+            sys.exit("journal-emit: --por y --por-prefijo no van juntos: nombra la regla que la "
+                     "reemplaza de una sola forma")
+        if motivo == "obsoleta" and (por or por_prefijo):
+            sys.exit("journal-emit: --motivo obsoleta no lleva --por ni --por-prefijo (nada la "
+                     "reemplaza); si otra regla la reemplaza, el motivo es duplicada o superada")
+        if motivo != "obsoleta" and not (por or por_prefijo):
+            sys.exit(f"journal-emit: --motivo {motivo} necesita --por N o --por-prefijo P (la "
+                     f"regla viva que la reemplaza, en el mismo topic; --por-prefijo para una "
+                     f"regla escrita como vineta)")
         base["payload"] = {
             "topic": topic,
             "match_prefix": mprefix,
             "numero": numero_por_prefijo(memory_dir, topic, mprefix),
             "motivo": motivo,
             "por": por,
+            "por_prefijo": por_prefijo,
             "nota": una_linea(a.nota or ""),
             "quickref_prefix": normalize_text(a.quickref_prefix or ""),
             "fecha": date.today().isoformat(),
