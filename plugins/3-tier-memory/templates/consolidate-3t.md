@@ -270,7 +270,8 @@ its number, and with `--quickref-prefix` removes N from the Quick Reference (whi
 only current truth). The recall index skips retired rules. The newer rule stays as-is. This
 preserves history (why the old belief existed) while making the current truth unambiguous. Older
 markers written by hand (`— ⊘ SUPERSEDED by [[…]]`, `— ⊘ SUPERSEDED (FECHA, …)`) count as
-retired too.
+retired too. If M is a bullet with no number, use `--por-prefijo "<first words of M>"` in place of
+`--por M` (2.91.0); the marker then reads `superada por «<prefix>»`.
 
 ## Step 2b: Corrections by adding — fold the correction into the original (H11)
 
@@ -297,6 +298,8 @@ O keeps its number, so every citation of O now reads the corrected rule; C keeps
 its text (why the old belief existed) behind the marker. If O no longer applies at all, do not
 fold: retire O as `obsoleta` instead and leave C. If the title only LOOKS like a correction (it
 names a rule but does not correct it), say so and skip it — the notice reads titles, not meaning.
+If O is a bullet with no number, retire C with `--por-prefijo "<first words of O>"` in place of
+`--por O` (2.91.0).
 
 ## Step 3: Reflection — sessions → higher-level rules
 
