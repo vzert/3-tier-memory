@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.89.0] - 2026-12-07
+El cierre avisa si el `Proximo paso` que elige ya lo trabaja otra ventana viva (`p-f6e7be7f35`,
+sobre el «tomado por» de 2.88.0). Antes el snippet podia mandar a la sesion siguiente a un pendiente
+que otra ventana tenia marcado en `.tomados.json`, y nadie lo veia hasta que la otra llegaba.
+
+### Added
+- `tomados.consulta` y `tomados.ruta_marcas`: leen las marcas sin tomar el candado ni escribir, y
+  devuelven `⚠ tomado por: p-…, el Proximo paso, lo trabaja la ventana viva «<nombre>» desde las
+  <hora>` por cada id del paso que tenga marcado otra sesion viva. No cuentan la marca propia (por
+  el `session_id` de la ficha; sin el no consultan), la de una sesion muerta ni la de una que ya
+  cerro con session.add. Falla abierto.
+- `marcar-retomar.py` (Step 8a2) llama a la consulta con los ids del paso. Solo avisa: la marca
+  `_retomar` y el codigo de salida no cambian.
+- `test-step8-tomados.sh` (15 asertos; 4 caen sobre 2.88.0) y 7 mutaciones en
+  `tools/mutaciones/m_step8_tomados.py`.
+
 ## [2.88.0] - 2026-12-07
 «Tomado por» (`p-fdfc2fa06c`, C1 de `plan-tomado-por`): cuando dos ventanas vivas del mismo proyecto
 trabajan el mismo pendiente, ahora lo saben las dos. La que llega recibe «⚠ tomado por: p-… lo

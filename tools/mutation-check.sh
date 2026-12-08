@@ -620,6 +620,14 @@ caso "tomado: cierre fallido quita" tomados.py m_tomados.py test-tomado-por.sh "
 caso "tomado: el cierre remarca"    tomados.py m_tomados.py test-tomado-por.sh "resolve y session.add en un comando no repite" cierre-remarca
 caso "tomado: checkpoint marca"     tomados.py m_tomados.py test-tomado-por.sh "un update del cierre sobre el id de otra ventana no avisa" checkpoint-marca
 caso "tomado: envuelto marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" envuelto-marca
+# p-f6e7be7f35: el Step 8a2 avisa si otra ventana viva tiene marcado el id del Proximo paso.
+caso "step8: no consulta"           marcar-retomar.py m_step8_tomados.py test-step8-tomados.sh "1: un aviso" no-consulta
+caso "step8: propia avisa"          tomados.py m_step8_tomados.py test-step8-tomados.sh "2: sin aviso" propia-avisa
+caso "step8: muerta avisa"          tomados.py m_step8_tomados.py test-step8-tomados.sh "3: sin aviso" muerta-avisa
+caso "step8: cerrada avisa"         tomados.py m_step8_tomados.py test-step8-tomados.sh "4: sin aviso" cerrada-avisa
+caso "step8: sin sid consulta"      tomados.py m_step8_tomados.py test-step8-tomados.sh "7: sin aviso" sin-sid-consulta
+caso "step8: ruta B mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo B" ruta-b-mal
+caso "step8: ruta A mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo A" ruta-a-mal
 caso "tomado: memoria relativa"     tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" memoria-relativa-marca
 caso "tomado: extras marcan"       tomados.py m_tomados.py test-tomado-por.sh "el extra del snippet no se marca" extras-marcan
 
