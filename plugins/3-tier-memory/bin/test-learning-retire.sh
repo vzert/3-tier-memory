@@ -366,7 +366,7 @@ has "el pie de action_match tambien nombra learning.patch" "$AM" "codigo-antes):
 
 echo "== 16. --por-prefijo: la regla que queda es una vineta (hueco seo-16 #3, 2.91.0) =="
 # Un topic escrito con vinetas no tiene numeros, asi que --por N no podia nombrar la regla que
-# queda: el caso real (sms-masivos/seo, design-system) tuvo que retirar 3 duplicadas como
+# queda: el caso real (un topic de vinetas del proyecto que lo reporto) tuvo que retirar 3 duplicadas como
 # 'obsoleta'. --por-prefijo la nombra por el inicio de su texto, como --match-prefix.
 vin() {
   rm -rf "$M"; mkdir -p "$M/learnings"; : > "$M/_pendientes.md"

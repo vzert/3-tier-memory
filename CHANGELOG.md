@@ -3,7 +3,7 @@
 ## [2.91.0] - 2026-12-07
 `learning.retire --motivo duplicada|superada` exigia `--por N`, el numero de la regla que queda. Un
 topic escrito con vinetas no tiene numeros: `--por` no podia nombrar esa regla y el compactador iba a
-cuarentena («no hay regla #N»). En sms-masivos/seo hubo que retirar 3 vinetas duplicadas como
+cuarentena («no hay regla #N»). En el proyecto que lo reporto hubo que retirar 3 vinetas duplicadas como
 `obsoleta`, que no era el motivo real (hueco seo-16 #3, `p-38dff6817d`).
 
 ### Added
