@@ -1022,7 +1022,8 @@ python3 "$JBIN/journal-emit.py" --type learning.retire --topic <topic-slug> \
 ```
 
 `--motivo duplicada --por M` si otra regla viva M ya dice lo mismo; `superada --por M` si M la
-contradice y vale. El numero de N se conserva. Anotalo en la ficha igual que un candidato.
+contradice y vale. Si M es una viñeta sin número, nómbrala con `--por-prefijo "<primeras palabras de
+M>"` en lugar de `--por M`. El numero de N se conserva. Anotalo en la ficha igual que un candidato.
 
 For EACH learning decided `nueva` (or the new half of `reemplaza #N`), emit one `learning.add`
 event with its decision; the compactor writes both tiers in Step 5a:

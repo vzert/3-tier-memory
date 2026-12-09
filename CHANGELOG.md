@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.91.0] - 2026-12-07
+`learning.retire --motivo duplicada|superada` exigia `--por N`, el numero de la regla que queda. Un
+topic escrito con vinetas no tiene numeros: `--por` no podia nombrar esa regla y el compactador iba a
+cuarentena («no hay regla #N»). En el proyecto que lo reporto hubo que retirar 3 vinetas duplicadas como
+`obsoleta`, que no era el motivo real (hueco seo-16 #3, `p-38dff6817d`).
+
+### Added
+- `learning.retire --por-prefijo P`: nombra la regla que queda por el inicio de su texto, igual que
+  `--match-prefix` (sin enfasis, sin mayusculas). Tiene que casar una sola regla del mismo topic,
+  distinta de la que se retira y viva; si no, cuarentena `ambiguous`, `ciclo` o `no-anchor`, sin
+  escribir nada. La marca dice `por #N` si la regla es numerada con un numero unico (la misma
+  marca que `--por N`), y si no `por «P»`, con P sin enfasis, comillas invertidas, parentesis,
+  comillas angulares ni corchetes, y cortado a 80 caracteres. `--por` y `--por-prefijo` no van juntos; `obsoleta`
+  no lleva ninguno.
+- `test-learning-retire.sh` seccion 16 (roja antes del arreglo) y 3 mutaciones en
+  `m_learning_retire.py`: sin comprobar que sea otra regla, que sea una sola o que siga viva.
+  `/consolidate-3t`, `/checkpoint-3t` y el pie del recall nombran `--por-prefijo`.
+
 ## [2.89.0] - 2026-12-07
 El aviso de arranque `BACKFILL PENDIENTE` contaba las sesiones ya cerradas con `/checkpoint-3t`.
 El checkpoint sella `session_id` en la ficha, pero no escribe en `.backfill-progress.json`, y el
@@ -1074,6 +1092,7 @@ fecha del recordatorio de calendario. Ninguna comprobacion del cierre miraba fue
   linea del hilo) bloquea como no reconocida; un abierto escrito sin esa palabra no se mide.
 - Medido sobre la ficha real del caso (copia de solo lectura): sin config, sin cambios en la salida; con
   config, `SALTADO snippet.hilo_externo` nombrando los 4 mensajes citados.
+
 ## [2.66.2] - 2026-10-27
 Origen: p-b4cac6d698. El repo es publico, y sus archivos actuales llevaban ids de pendientes nacidos en
 otros proyectos y nombres de proyectos privados del autor, como ejemplos de casos reales.
@@ -1323,6 +1342,7 @@ emitido desde una sesion llevaba un uuid nuevo, y el journal no decia que sesion
 - `paso_ajeno.py`, `checkpoint-audit.py` (6b) y `checkpoint-3t.md` (5c-bis) ya no dicen que el
   journal ignora la variable. Los avisos de 2.63.43 siguen leyendo transcripts: el indice no guarda
   la sesion de un evento, y una instalacion sin la variable sigue con un uuid por evento.
+
 ## [2.63.44] - 2026-10-22
 Origen: barrido de marcas `_retomar` consumidas (p-3e5f0b1ed9), nota del revisor; pendiente
 p-2c810e5d71. Bajo el supervisor lookout `supervisor-3-tier-memory` (d425).
@@ -2644,6 +2664,7 @@ seguia saliendo en la terminal: `ruta_aviso()` no tenia donde dejar el archivo y
   archivo en el indice: no hay `info/exclude` donde excluirlo. Al contestar se borra del disco, pero
   si ya estaba anadido hay que sacarlo del indice a mano. En `$HOME` sin git queda en `$HOME` hasta
   entonces (nunca en `.claude/`).
+
 ## [2.62.0] - 2026-10-15
 Origen: Victor (via `/goalspec:interview`) reporto snippets de cierre que mandaban al agente a trabajo
 de otro agente. Caso real en un proyecto que usa el plugin (2026-10-15): una sesion de indices
@@ -2747,6 +2768,7 @@ solo juez; la evidencia por extra, con su linea de transcripcion, esta en la res
   `EN_VIVO`, sin `ESPERA_OK`, `EN_VIVO` con la holgura vieja, `ESPERA_OK` con `ESPERA_AJENA`, los
   filtrados fuera de `quedan`); `baja-con-alta` y `afines-sin-tope` se reescriben sobre la linea nueva
   (sin eso no se aplicaban: "SIN PROBAR").
+
 ## [2.60.2] - 2026-10-15
 Origen: p-19f90435f1 y p-240bbd4b2f. `/migrate-learnings-3t` corrido en el repo del plugin bajo el
 banco de recall local de 7/15 a 6/15 en prompt@4: el caso que pidio en prosa "¿hago las dos cosas?"
@@ -3984,6 +4006,7 @@ en color.
   recomendacion (228).
 - `tools/mutation-check.sh`: 10 casos nuevos (`m_capas_cierre.py`), uno por pieza; 57 de 57
   discriminan.
+
 ## [2.43.3] - 2026-10-01
 Origen: pendiente p-9622e75fe3. La prosa de Step 0b describia el `--verificar` de 2.41.10. Solo
 cambia texto de la plantilla (mas CHANGELOG y la version); no hay codigo nuevo.
@@ -6377,6 +6400,7 @@ Y los dos ultimos, que son los que de verdad costaron:
   (clasificacion `corregido` nueva, con su fila de ejemplo y su comando), `/audit-3t` (la glosa de
   `ids_invented` tenia una causa sancionada nueva) y README (contaba "six event types" cuando ya
   eran nueve).
+
 ## [2.28.0] - 2026-09-19
 Origen: el usuario reviso 107 JSONL de un proyecto que usa el plugin a diario. En **14 sesiones**
 (2026-09-13..19) tuvo que preguntar *"falto algo de tu checkpoint?"* y en las **14** el agente

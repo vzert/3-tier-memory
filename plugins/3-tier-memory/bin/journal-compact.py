@@ -38,12 +38,15 @@ Fase 2 (sesiones, reglas, planes, research) — mismo principio, anclas de tabla
                    Idempotente por texto normalizado. --supersedes N (2.45.0) retira N en el
                    MISMO escrito del topic file (`superada por #M`, M el numero nuevo): o las
                    dos cosas o ninguna.
-  learning.retire  (2.45.0) anade `— ⊘ RETIRADA (FECHA, motivo[ por #N]): nota` al final de la
-                   regla anclada por prefijo, conservando su numero (I1); --quickref-prefix quita
-                   esa linea del Quick Reference sin renumerar. --por N tiene que ser una regla
-                   viva del mismo topic; un ciclo va a cuarentena. Replay = noop. Una regla que
-                   rewrite_rule no puede reescribir (2.69.0) recibe la marca solo en su PRIMERA
-                   linea, con las guardias de learning.patch.
+  learning.retire  (2.45.0) anade `— ⊘ RETIRADA (FECHA, motivo[ por #N| por «P»]): nota` al
+                   final de la regla anclada por prefijo, conservando su numero (I1);
+                   --quickref-prefix quita esa linea del Quick Reference sin renumerar. --por N
+                   tiene que ser una regla viva del mismo topic; un ciclo va a cuarentena.
+                   --por-prefijo P (2.91.0) la nombra por el inicio de su texto, para una vineta
+                   sin numero: una sola regla, distinta y viva; la marca dice `por #N` si es
+                   numerada con numero unico y si no `por «P»`, con P limpio (ref_por_prefijo).
+                   Replay = noop. Una regla que rewrite_rule no puede reescribir (2.69.0) recibe
+                   la marca solo en su PRIMERA linea, con las guardias de learning.patch.
   learning.patch   (2.69.0) cambia un trozo literal `viejo` por `nuevo` en la PRIMERA linea de la
                    regla anclada por prefijo (--match-prefix en el topic, o --quickref-prefix en el
                    Quick Reference). No pasa por regla_reescribible: es la via para las reglas que
@@ -2647,6 +2650,47 @@ def comprobar_por(lines, start, end, por, propio, donde):
     return hits[0]
 
 
+def ref_por_prefijo(pp):
+    """El texto de `por «...»` en la marca de una regla retirada en favor de una vineta (2.91.0).
+
+    Es el prefijo con el que se nombro la regla que queda, sin enfasis ni los caracteres que
+    cerrarian la marca o abririan un code span (`*_` y comillas invertidas, parentesis, comillas
+    angulares, corchetes) y con 80 caracteres como mucho: la marca es `(FECHA, motivo por «...»)` y
+    learning_marks la lee hasta el primer `)`."""
+    t = normalize_text(re.sub(r"[*_`()«»\[\]]", "", pp or ""))
+    return t[:80].rstrip()
+
+
+def comprobar_por_prefijo(lines, start, end, pp, propio, donde):
+    """(indice, numero|None) de la regla viva que nombra --por-prefijo; si no vale, Quarantine.
+
+    La busca como find_rule_anchored busca --match-prefix (plain(): sin enfasis y en minusculas),
+    entre las reglas numeradas y las vinetas del mismo topic. Es la via de una regla escrita como
+    vineta, que no tiene numero que dar a --por (hueco seo-16 #3). Tiene que casar una sola regla,
+    distinta de la que se retira (`propio` es su indice) y viva."""
+    q = plain(pp)
+    casan = []
+    for i in range(start, end):
+        _n, t = rule_text(lines[i])
+        if t and q and plain(t).startswith(q):
+            casan.append(i)
+    if not casan:
+        raise Quarantine(f"no-anchor: en {donde} ninguna regla empieza por {pp!r} — --por-prefijo "
+                         f"tiene que nombrar una regla viva del mismo topic")
+    if casan == [propio]:
+        raise Quarantine(f"ciclo: en {donde}, --por-prefijo {pp!r} nombra la misma regla que se "
+                         f"retira; una regla no puede retirarse en favor de si misma")
+    if len(casan) > 1:
+        raise Quarantine(f"ambiguous: en {donde} hay {len(casan)} reglas que empiezan por {pp!r} — "
+                         f"--por-prefijo no sabe cual es; alargalo")
+    n, t = rule_text(lines[casan[0]])
+    viva = not learning_marks.regla_retirada(t)
+    if not viva:
+        raise Quarantine(f"no-anchor: en {donde}, la regla que empieza por {pp!r} ya esta retirada "
+                         f"— --por-prefijo tiene que nombrar la regla que hoy vale")
+    return casan[0], n
+
+
 def quickref_a_quitar(ilines, qp, retirada_ya):
     """(s0, s1, indice) de la linea del Quick Reference a quitar, o None si no hay nada que quitar.
 
@@ -3546,12 +3590,24 @@ def apply_learning_retire(mem, p):
                          f"y reemite")
     ya = learning_marks.regla_retirada(t)
     por = p.get("por")
+    por_prefijo = normalize_text(p.get("por_prefijo") or "")
+    ref = ""
     nuevo = None
     if not ya:
         if por:
             comprobar_por(lines, start, related, por, n, donde)
+        elif por_prefijo:
+            # 2.91.0: la regla que queda, por el inicio de su texto. Si es numerada y su numero es
+            # unico, la marca dice `por #N` como con --por (y retirada_por la lee); si es vineta, o
+            # su numero se repite en el topic, la marca nombra el prefijo.
+            j, nj = comprobar_por_prefijo(lines, start, related, por_prefijo, i, donde)
+            if nj is not None and len(reglas_numero(lines, start, related, nj)) == 1:
+                por = nj
+            else:
+                ref = ref_por_prefijo(por_prefijo)
         nuevo = learning_marks.con_marca(t, learning_marks.marca_canonica(
-            p.get("fecha") or date.today().isoformat(), p["motivo"], por, p.get("nota") or ""))
+            p.get("fecha") or date.today().isoformat(), p["motivo"], por, p.get("nota") or "",
+            ref=ref))
         # 2.69.0: una regla que rewrite_rule no puede reescribir se marca igual, solo en su PRIMERA
         # linea y con las guardias de learning.patch (ver PROHIBIDO_EN_TROZO). Hasta 2.67 iba a
         # cuarentena y la persona tenia que marcarla a mano. Se comprueba antes de escribir nada.
@@ -4807,11 +4863,17 @@ def validate(ev):
         num = p.get("numero")
         if num not in (None, "", 0) and (not isinstance(num, int) or isinstance(num, bool) or num < 1):
             raise Quarantine(f"malformed: learning.retire con 'numero' {num!r} — tiene que ser un numero")
-        if p["motivo"] == "obsoleta" and por:
-            raise Quarantine("malformed: learning.retire 'obsoleta' no lleva 'por' (nada la reemplaza)")
-        if p["motivo"] != "obsoleta" and not por:
-            raise Quarantine(f"malformed: learning.retire '{p['motivo']}' necesita 'por' (la regla "
-                             f"que la reemplaza)")
+        pp = p.get("por_prefijo")
+        if pp not in (None, "") and not isinstance(pp, str):
+            raise Quarantine(f"malformed: learning.retire con 'por_prefijo' {pp!r} — tiene que ser texto")
+        if por and pp:
+            raise Quarantine("malformed: learning.retire con 'por' y 'por_prefijo' a la vez")
+        if p["motivo"] == "obsoleta" and (por or pp):
+            raise Quarantine("malformed: learning.retire 'obsoleta' no lleva 'por' ni 'por_prefijo' "
+                             "(nada la reemplaza)")
+        if p["motivo"] != "obsoleta" and not (por or pp):
+            raise Quarantine(f"malformed: learning.retire '{p['motivo']}' necesita 'por' o "
+                             f"'por_prefijo' (la regla que la reemplaza)")
         validar_fecha_evento(p, "learning.retire")
         check_slug(p["topic"], "topic")
         return t, p
