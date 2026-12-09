@@ -1,5 +1,37 @@
 # Changelog
 
+## [2.95.0] - 2026-12-09
+`migrar-tier2.py` dejaba lineas largas de `_learnings.md` sin ninguna via soportada, y al migrar
+filas de una tabla sin cabecera escribia etiquetas falsas en Tier 3. Medido el 2026-12-09 en un
+proyecto real: 59 lineas atrapadas (filas de tabla sin enlace y parrafos de secciones legacy
+fechadas) y 335 etiquetas falsas en 179 topics tras un solo `--apply` de 2.89.0.
+
+### Fixed
+- `cabecera_de_tabla()` solo toma la primera fila del bloque `|` como cabecera si la sigue una fila
+  separadora (`|---|`). Antes, en la tabla de Topic Files (sin cabecera) la primera fila es una
+  regla, y cada celda movida se escribia como `> **<regla ajena entera>:** texto`. Sin cabecera, la
+  cita va sin etiqueta. Una tabla con `|---|` sigue llevando el nombre de su columna.
+- Un parrafo de prosa de una seccion `## ` (`**Titulo.** cuerpo`, sin vineta) ya es migrable, con
+  o sin enlace propio. No cuentan los encabezados (un `## ` largo es el ancla de
+  `learning.patch --seccion`), las tablas, citas, comentarios, lineas sangradas, bloques de codigo,
+  el preambulo antes del primer `## ` ni Quick Reference, Topic Files y Related. El aviso de
+  arranque cuenta lo mismo.
+- Si el corte del titulo deja fuera el enlace de la linea (un parrafo con `[[learnings/x]]` en el
+  caracter 1277), el enlace se anade al final de la linea corta, o de la ultima celda recortada:
+  la linea no pierde su destino.
+
+### Added
+- `--destinos <tsv>`: filas `<prefijo><TAB><topic>` que dan destino a lineas largas sin enlace. La
+  linea acortada lleva `[[learnings/<topic>]]` en la misma escritura y con el mismo respaldo.
+  Sale 2 sin escribir con un TSV mal formado (sin TAB, `<topic>` sin cambiar, topic inexistente,
+  prefijo de menos de 8 caracteres o que casa con dos lineas largas). Un prefijo que ya no casa
+  solo avisa, asi que la misma lista se puede pasar otra vez.
+- El dry-run imprime, bajo cada fila de tabla o parrafo sin enlace, la fila lista para el TSV
+  (`    destino (fila para --destinos, cambia <topic>): ...`). `/migrar-tier2-3t` la ensena, pide el
+  topic a la persona y repite el dry-run con `--destinos` antes del si.
+- `test-migrar-tier2.sh` seccion 11 y un caso de cabecera en la 9. Con el `migrar-tier2.py` de
+  2.89.0 fallan 22 comprobaciones.
+
 ## [2.89.0] - 2026-12-07
 El aviso de arranque `BACKFILL PENDIENTE` contaba las sesiones ya cerradas con `/checkpoint-3t`.
 El checkpoint sella `session_id` en la ficha, pero no escribe en `.backfill-progress.json`, y el

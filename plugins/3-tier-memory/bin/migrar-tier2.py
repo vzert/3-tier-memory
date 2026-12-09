@@ -15,7 +15,8 @@ print-tier2-tamano.py) en los tres indices:
                       `_actualizado:`; el texto entero va a la fila mensual (Tier 3) como
                       `<titulo> — detalle: <texto>`, la forma de 2.63.47. El id NO cambia. Sin
                       fila mensual, la crea (como apply_add_monthly) si la linea trae `_creado:`.
-  _learnings.md       fila de tabla, linea numerada o vineta: la parte larga queda en un titulo.
+  _learnings.md       fila de tabla, linea numerada, vineta o parrafo de prosa de una seccion `## `
+                      (2.95.0; ver parrafos()): la parte larga queda en un titulo.
   _research-index.md  fila de tabla: cada celda de mas de 200 caracteres queda en un titulo.
 Destino Tier 3 de learnings y research: el fichero al que la linea ya apunta
 (`<!-- regla: topic#N -->`, `[[learnings/x]]`, `[[research/x]]`). Si ese fichero ya contiene el
@@ -34,6 +35,15 @@ Que NO hace (lo lista como `no-migrable: <motivo>` y no lo toca):
     `learning.patch` (--quickref-prefix o --seccion) que le anade `[[learnings/<topic>]]` por el
     journal (2.78.0, p-f559de70c1): antes habia que editar el indice a mano y resellar.
     Hay que cambiar `<topic>` antes de correrla: tal cual, el emisor la rechaza (2.84.0).
+    Para una fila de tabla o un parrafo (learning.patch no los ancla) imprime en su lugar la fila
+    `<prefijo><TAB><topic>` para --destinos (2.95.0).
+
+--destinos TSV (2.95.0): filas `<prefijo><TAB><topic>` que dan destino a lineas largas de
+_learnings.md SIN enlace (ver leer_destinos y casar_destinos). La linea acortada lleva
+`[[learnings/<topic>]]` en la misma escritura y con el mismo respaldo; una segunda pasada con el
+mismo TSV la ve enlazada y corta. Un TSV mal formado (sin TAB, `<topic>` sin cambiar, topic que no
+existe, prefijo que casa con dos lineas largas) sale 2 sin escribir nada. Si el corte de un titulo
+deja fuera el enlace de la linea, se anade al final: la linea corta no pierde su destino.
 
 Escribe a mano bajo el lock del journal (`.journal/.lock`), como repair-dualwrite.py y
 repair-research-index.py, y re-sella las huellas de lo que escribe. Con eventos sin compactar en
@@ -44,13 +54,13 @@ cuarentena. Antes de escribir copia cada fichero que va a tocar en
 Sabido y aceptado: en un topic sin `## Related`, la seccion movida queda dentro del cuerpo, y un
 learning.add posterior anade su regla debajo de ella (no cambia la numeracion).
 
-Uso:  migrar-tier2.py MEMORY_DIR [--apply | --aviso] [--largas CHARS] [--budget SEG]
+Uso:  migrar-tier2.py MEMORY_DIR [--apply | --aviso] [--destinos TSV] [--largas CHARS] [--budget SEG]
 Sin --apply es un dry-run: lista una linea por candidato y no escribe nada.
 --aviso: una linea para el arranque de sesion (`MIGRAR-TIER2: ...`, /migrar-tier2-3t), o nada. Cuenta
 sin abrir pendientes/ (ver contar_aviso) y sale 0 siempre: un aviso no tumba el arranque.
 Salida: `<indice>:<linea> <estado> -> <destino> | <titulo propuesto>` y un resumen
 `candidatos=N migrables=M no_migrables=K`. Codigos: 0 ok; 1 entorno (sin compactador, lock
-ocupado, eventos sin compactar); 2 uso.
+ocupado, eventos sin compactar); 2 uso (o --destinos mal formado).
 """
 # sella-huellas: si
 import argparse
@@ -84,6 +94,13 @@ SEG_META_RE = re.compile(rf"_(?:{CLAVES_META}):.*?_(?=\s|$)")
 # Lo mismo que journal-compact.META_START_RE: --aviso no carga el compactador.
 META_RE = re.compile(rf"\s*—\s*_(?:{CLAVES_META}):")
 LISTA_RE = re.compile(r"^(\s*(?:\d+\.|[-*])\s+)(.*?)((?:\s*<!--.*?-->)*)\s*$")
+# Un parrafo de prosa: el mismo reparto que LISTA_RE, sin marca de lista delante.
+PARRAFO_RE = re.compile(r"^()(.*?)((?:\s*<!--.*?-->)*)\s*$")
+# Fila separadora de una tabla markdown (`|---|:--:|`): solo con ella la fila de arriba es cabecera.
+SEPARADOR_RE = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
+# Secciones de _learnings.md donde una linea suelta no es un parrafo de regla.
+SECCIONES_SIN_PARRAFO = ("quick reference", "topic files", "related")
+TOPIC_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 
 
 def load_compactor(bin_dir):
@@ -317,11 +334,133 @@ def aplicar_pendiente(jc, mem, lines, i, a, hoy):
 # ------------------------------------------------------ learnings y research
 
 def cabecera_de_tabla(lines, i, jc):
-    """Celdas de la cabecera de la tabla donde esta la fila i, o []."""
+    """Celdas de la cabecera de la tabla donde esta la fila i, o [].
+
+    La primera fila del bloque `|` solo es cabecera si la sigue una fila separadora (`|---|`). Sin
+    esa comprobacion, en una tabla sin cabecera (la de Topic Files de _learnings.md, las de secciones
+    legacy) la primera fila es una regla, y aplicar_tier3 la pegaba entera como etiqueta
+    (`> **<regla ajena>:** texto`) delante de cada celda movida. Medido 2026-12-09 en un proyecto: 335
+    etiquetas falsas en 179 topics tras un solo --apply de 2.89.0."""
     k = i
     while k > 0 and lines[k - 1].lstrip().startswith("|"):
         k -= 1
-    return jc.split_cells(lines[k]) if k < i else []
+    if k < i and k + 1 < len(lines) and SEPARADOR_RE.match(lines[k + 1]):
+        return jc.split_cells(lines[k])
+    return []
+
+
+def parrafos(lines):
+    """Indices de las lineas de _learnings.md que son un parrafo de prosa de una seccion `## `.
+
+    Las secciones legacy fechadas (`## 2026-10-02 — X-123: ...`) guardan sus reglas como parrafos
+    (`**Titulo.** cuerpo`), sin vineta. No cuenta: una linea vacia, un encabezado (`#`; un `## `
+    largo es el ancla exacta de learning.patch --seccion, y acortarlo rompe eventos ya emitidos), una
+    fila de tabla, una cita, un comentario, una linea de lista, una linea sangrada, lo que esta
+    dentro de un bloque de codigo, lo que va antes del primer `## ` (frontmatter incluido) y lo de
+    Quick Reference, Topic Files y Related. Lo usan el plan y contar_aviso: el aviso cuenta lo
+    mismo que el plan migra."""
+    out, sec, codigo = set(), None, False
+    for i, linea in enumerate(lines):
+        s = linea.strip()
+        if s.startswith(("```", "~~~")):
+            codigo = not codigo
+            continue
+        if codigo:
+            continue
+        if linea.startswith("## "):
+            sec = linea[3:].strip().lower()
+            continue
+        if sec is None or sec.startswith(SECCIONES_SIN_PARRAFO):
+            continue
+        if (not s or linea[:1].isspace() or s.startswith(("#", "|", ">", "<!--"))
+                or LISTA_RE.match(linea)):
+            continue
+        out.add(i)
+    return out
+
+
+def leer_destinos(path, mem):
+    """[(prefijo, topic)] del fichero de --destinos, o lanza ValueError con el motivo.
+
+    Formato: una fila por linea, `<prefijo><TAB><topic>`. El prefijo es el comienzo de la linea
+    larga de _learnings.md (sin espacios iniciales); el topic, el nombre de learnings/<topic>.md
+    (se aceptan `learnings/<topic>` y `.md`). Se ignoran las lineas vacias y las que empiezan por
+    `#` (una linea migrable nunca empieza por `#`). Una columna final vacia se tolera."""
+    filas, vistos = [], {}
+    with open(path, encoding="utf-8") as fh:
+        for n, fila in enumerate(fh, 1):
+            fila = fila.rstrip("\r\n")
+            if not fila.strip() or fila.lstrip().startswith("#"):
+                continue
+            partes = fila.split("\t")
+            while len(partes) > 2 and not partes[-1].strip():
+                partes.pop()
+            if len(partes) != 2:
+                raise ValueError(f"{path}:{n}: se esperaba `<prefijo><TAB><topic>`")
+            prefijo, topic = partes[0].strip(), partes[1].strip()
+            if topic.startswith("learnings/"):
+                topic = topic[len("learnings/"):]
+            if topic.endswith(".md"):
+                topic = topic[:-3]
+            if len(prefijo) < 8:
+                raise ValueError(f"{path}:{n}: prefijo demasiado corto (minimo 8 caracteres)")
+            if topic == "<topic>":
+                raise ValueError(f"{path}:{n}: cambia <topic> por el topic de destino")
+            if not TOPIC_RE.match(topic) or ".." in topic:
+                raise ValueError(f"{path}:{n}: topic invalido: {topic!r}")
+            if not os.path.isfile(os.path.join(mem, "learnings", topic + ".md")):
+                raise ValueError(f"{path}:{n}: no existe learnings/{topic}.md")
+            if prefijo in vistos and vistos[prefijo][0] != topic:
+                raise ValueError(f"{path}:{n}: el prefijo ya tiene otro topic en la linea "
+                                 f"{vistos[prefijo][1]}")
+            vistos[prefijo] = (topic, n)
+            filas.append((prefijo, topic))
+    return filas
+
+
+def casar_destinos(filas, lines, largas):
+    """{indice de linea: topic} para las lineas largas de _learnings.md SIN enlace propio.
+
+    Cada prefijo tiene que casar con UNA sola linea larga (si no, ValueError: con dos, no se sabe
+    cual mover). Un prefijo que no casa con ninguna no es error: tras un --apply la linea ya es corta
+    y lleva su enlace, y la misma lista tiene que poder pasarse otra vez sin fallar. Si la linea ya
+    apunta a un fichero, manda su enlace y la fila del TSV se ignora (aviso en stderr)."""
+    largas_i = [i for i, linea in enumerate(lines) if len(linea) > largas]
+    out, avisos = {}, []
+    for prefijo, topic in filas:
+        hits = [i for i in largas_i if lines[i].strip().startswith(prefijo)]
+        if len(hits) > 1:
+            raise ValueError(f"el prefijo {prefijo[:60]!r} casa con {len(hits)} lineas largas "
+                             f"({', '.join(str(h + 1) for h in hits[:5])}): alargalo")
+        if not hits:
+            avisos.append(f"--destinos: {prefijo[:60]!r} no casa con ninguna linea larga (ya "
+                          f"migrada?)")
+            continue
+        i = hits[0]
+        if i in out and out[i] != topic:
+            raise ValueError(f"la linea {i + 1} tiene dos topics en --destinos")
+        propio = destino_de(lines[i], "learnings", None)
+        if propio is not None:
+            if propio != f"learnings/{topic}.md":
+                avisos.append(f"--destinos: la linea {i + 1} ya apunta a {propio}; se ignora "
+                              f"{topic}")
+            continue
+        out[i] = topic
+    return out, avisos
+
+
+def prefijo_unico(lines, i):
+    """El comienzo mas corto (40, 60, 80, 120, 200 caracteres o la linea entera) de lines[i] que no
+    es el comienzo de ninguna otra linea del indice, cortado en un espacio. Es lo que el dry-run
+    propone para --destinos."""
+    s = lines[i].strip().replace("\t", " ")
+    otras = [linea.strip() for k, linea in enumerate(lines) if k != i]
+    for largo in (40, 60, 80, 120, 200, len(s)):
+        corte = s.rfind(" ", 0, largo + 1) if largo < len(s) else len(s)
+        p = s[:corte if corte >= 10 else largo].rstrip()
+        if len(p) >= 10 and not any(o.startswith(p) for o in otras):
+            return p
+    return ""
 
 
 def destino_de(linea, tipo, mem):
@@ -338,12 +477,19 @@ def destino_de(linea, tipo, mem):
     return None
 
 
-def plan_tabla_o_lista(jc, mem, lines, largas, tipo):
+def plan_tabla_o_lista(jc, mem, lines, largas, tipo, destinos=None):
+    """destinos: {indice: topic} de --destinos, solo para _learnings.md. Da destino a una linea sin
+    enlace; la linea acortada lleva entonces `[[learnings/<topic>]]`, y un segundo pase la ve ya
+    enlazada (y corta)."""
     out = []
+    destinos = destinos or {}
+    prosa = parrafos(lines) if tipo == "learnings" else set()
     for i, linea in enumerate(lines):
         if len(linea) <= largas:
             continue
         rel = destino_de(linea, tipo, mem)
+        if rel is None and i in destinos:
+            rel = f"learnings/{destinos[i]}.md"
         if rel is None:
             out.append((i, f"no-migrable: no apunta a ningun fichero de {tipo}/", "-", "", None))
             continue
@@ -358,17 +504,31 @@ def plan_tabla_o_lista(jc, mem, lines, largas, tipo):
             for c, cel in enumerate(cells):
                 if len(cel) > LIM_TITULO and not SOLO_ENLACE_RE.match(cel):
                     nuevas[c] = titulo(cel)
-                    piezas.append((cab[c] if c < len(cab) else f"columna {c + 1}", cel, nuevas[c]))
+                    # Sin cabecera, sin etiqueta: `columna N` no le dice nada a quien lee el topic.
+                    etq = cab[c] if c < len(cab) else (f"columna {c + 1}" if cab else "")
+                    piezas.append((etq, cel, nuevas[c]))
             nueva = jc.join_cells(nuevas)
+            # La fila acortada sigue apuntando a su fichero: si el enlace iba dentro de una celda
+            # recortada (o lo da --destinos), va al final de la ultima celda recortada. No en una
+            # celda nueva: en una tabla con cabecera cambiaria el numero de columnas de la fila.
+            if piezas and destino_de(nueva, tipo, mem) != rel:
+                c = max(k for k, cel in enumerate(cells) if nuevas[k] != cel)
+                nuevas[c] = f"{nuevas[c]} [[{rel[:-3]}]]"
+                nueva = jc.join_cells(nuevas)
         elif tipo == "learnings":
-            m = LISTA_RE.match(linea)
+            m = LISTA_RE.match(linea) or (PARRAFO_RE.match(linea) if i in prosa else None)
             if not m:
-                out.append((i, "no-migrable: ni fila de tabla ni linea de lista", rel, "", None))
+                out.append((i, "no-migrable: ni fila de tabla, ni linea de lista, ni parrafo de "
+                               "una seccion `## `", rel, "", None))
                 continue
             pre, cuerpo, comentarios = m.groups()
             tit = titulo(cuerpo)
             piezas.append(("", cuerpo, tit))
             nueva = f"{pre}{tit}{comentarios}"
+            # El enlace puede quedar despues del corte (medido: un parrafo con `[[learnings/x]]` en
+            # el caracter 1277 de 2021): sin el, la linea corta pierde su destino.
+            if destino_de(nueva, tipo, mem) != rel:
+                nueva = f"{pre}{tit} [[{rel[:-3]}]]{comentarios}"
         else:
             out.append((i, "no-migrable: no es fila de tabla", rel, "", None))
             continue
@@ -519,6 +679,7 @@ def contar_aviso(mem, largas):
             # split("\n") y no splitlines(): este parte tambien en U+2028, \x0c..., y el plan no
             # (jc.read_lines); una linea larga con uno de esos dejaria de contarse.
             lines = fh.read().split("\n")
+        prosa = None        # parrafos(lines), solo si hace falta: el aviso corre en el arranque
         for i, linea in enumerate(lines):
             if len(linea) <= largas:
                 continue
@@ -546,7 +707,9 @@ def contar_aviso(mem, largas):
                     ok = any(len(c.strip()) > LIM_TITULO and not SOLO_ENLACE_RE.match(c.strip())
                              for c in celdas)
                 elif ok:
-                    ok = tipo == "learnings" and bool(LISTA_RE.match(linea))
+                    if tipo == "learnings" and prosa is None:
+                        prosa = parrafos(lines)
+                    ok = tipo == "learnings" and bool(LISTA_RE.match(linea) or i in prosa)
             if ok:
                 n += 1
                 b += max(0, len(linea.encode("utf-8")) - LIM_TITULO)
@@ -590,6 +753,8 @@ def main():
     modo.add_argument("--aviso", action="store_true")
     ap.add_argument("--largas", type=int, default=800)
     ap.add_argument("--budget", type=float, default=2.0)
+    ap.add_argument("--destinos", metavar="TSV",
+                    help="filas `<prefijo><TAB><topic>`: destino de lineas de _learnings.md sin enlace")
     a = ap.parse_args()
     mem = os.path.abspath(a.memory_dir)
     if a.aviso:
@@ -609,6 +774,13 @@ def main():
         print(f"migrar-tier2: no existe {mem}", file=sys.stderr)
         return 1
     hoy = date.today().isoformat()
+    filas_destinos = []
+    if a.destinos:
+        try:
+            filas_destinos = leer_destinos(a.destinos, mem)
+        except (OSError, ValueError) as e:
+            print(f"migrar-tier2: --destinos: {e}", file=sys.stderr)
+            return 2
 
     lock = None
     if a.apply:
@@ -634,7 +806,17 @@ def main():
                 planes[nombre] = (lines, plan_pendientes(jc, mem, lines, a.largas))
             else:
                 tipo = "learnings" if nombre == "_learnings.md" else "research"
-                planes[nombre] = (lines, plan_tabla_o_lista(jc, mem, lines, a.largas, tipo))
+                destinos = {}
+                if tipo == "learnings" and filas_destinos:
+                    try:
+                        destinos, avisos = casar_destinos(filas_destinos, lines, a.largas)
+                    except ValueError as e:
+                        print(f"migrar-tier2: --destinos: {e}", file=sys.stderr)
+                        return 2
+                    for av in avisos:
+                        print(f"migrar-tier2: {av}", file=sys.stderr)
+                planes[nombre] = (lines, plan_tabla_o_lista(jc, mem, lines, a.largas, tipo,
+                                                            destinos))
 
         total = migrables = 0
         for nombre, (lines_, plan) in planes.items():
@@ -648,6 +830,13 @@ def main():
                         # Linea aparte y sangrada: el resumen de la plantilla agrupa por motivo con
                         # `grep ' no-migrable:'` y esta linea no lo lleva.
                         print(f"    enlazala (cambia <topic>): {orden}")
+                    elif (lines_[i].lstrip().startswith("|") or LISTA_RE.match(lines_[i])
+                          or i in parrafos(lines_)):
+                        # Filas de tabla y parrafos: learning.patch no los ancla (rule_text solo ve
+                        # listas). La fila para --destinos, con un TAB de verdad entre las dos.
+                        p = prefijo_unico(lines_, i)
+                        if p:
+                            print(f"    destino (fila para --destinos, cambia <topic>): {p}\t<topic>")
         if not a.apply:
             print(f"candidatos={total} migrables={migrables} no_migrables={total - migrables} "
                   f"[dry-run: usa --apply]")

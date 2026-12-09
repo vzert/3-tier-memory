@@ -124,3 +124,16 @@ edit `_learnings.md` by hand or `--reseal` for this. Show these commands to the 
 topic each line belongs to (the topic file must exist). After their answer, run each command with
 `<topic>` replaced, compact, and run Step 1 again: those lines then show as `mueve`. A command
 run with `<topic>` left as is is refused by journal-emit (2.84.0): it would leave a broken link.
+
+A table row, a paragraph of a dated `## ` section, or a list line with no `enlazala` command comes
+instead with `    destino (fila para --destinos, cambia <topic>): <prefix><TAB><topic>` (2.95.0):
+learning.patch cannot anchor tables or paragraphs. Show these rows to the user and ask which topic
+each line belongs to (the topic file must exist). Only after their answer, write the rows with
+`<topic>` replaced into `${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv` (one `<prefix><TAB><topic>` per
+line; keep the real TAB) and run Step 1 again with `--destinos "${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv"`:
+those lines then show as `mueve`. Show the new table and ask for the yes of Step 2 again, then run
+Step 3 with the same `--destinos` on the `--apply` and on the second dry-run. The shortened line
+gets `[[learnings/<topic>]]`, in the same write and with the same backup. `rc=2` means the file is
+wrong (stderr says which row: `<topic>` left as is, a missing topic file, a prefix that matches two
+long lines); nothing is written. A long `## ` heading stays as it is: it is the exact anchor of
+`learning.patch --seccion`, and shortening it would break events already emitted.
