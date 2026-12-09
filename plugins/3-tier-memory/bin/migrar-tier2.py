@@ -77,6 +77,8 @@ ORIGEN_RE = re.compile(r"_origen:\s*(.*?)_(?=\s*(?:—|$))")
 REGLA_RE = re.compile(r"<!--\s*regla:\s*([A-Za-z0-9_.-]+)(?:#\d+)?\s*-->")
 LINK_RE = {"learnings": re.compile(r"\[\[learnings/([^\]|#]+)"),
            "research": re.compile(r"\[\[research/([^\]|#]+)")}
+# El enlace propio con que abre una linea de indice: `- [Titulo](learnings/x.md) — ...`.
+PROPIO_RE = re.compile(r"^\s*(?:\d+\.|[-*])\s+\[[^\]]*\]\(learnings/([^)#]+)\)")
 SOLO_ENLACE_RE = re.compile(r"^\s*\[\[[^\]]+\]\]\s*$")
 CLAVES_META = "origen|creado|id|revisar|actualizado|bloqueado|relacionado|retomar"
 # Un metadato termina en el `_` que va seguido de espacio o fin: `[[sessions/a_b]]` lleva `_` dentro.
@@ -332,10 +334,18 @@ def destino_de(linea, tipo, mem):
         m = REGLA_RE.search(linea)
         if m:
             return f"learnings/{sin_md(m.group(1))}.md"
-    m = LINK_RE[tipo].search(linea)
+    # El enlace propio de la linea manda sobre los `[[...]]` que cita de paso (2.95.0, bug medido
+    # en otro proyecto: 14 de 63 lineas iban a un tema ajeno y 153 con solo enlace propio no migraban).
+    m = PROPIO_RE.match(linea) if tipo == "learnings" else None
     if m:
-        return f"{tipo}/{sin_md(m.group(1).strip())}.md"
-    return None
+        return f"learnings/{sin_md(m.group(1).strip())}.md"
+    ms = list(LINK_RE[tipo].finditer(linea))
+    if not ms:
+        return None
+    # Fila de tabla: el tema es la primera celda-enlace. Punto de lista: el `[[...]]` final, que es
+    # donde lo ponen learning.add y la orden de enlace; los anteriores son citas de paso.
+    m = ms[0] if linea.lstrip().startswith("|") else ms[-1]
+    return f"{tipo}/{sin_md(m.group(1).strip())}.md"
 
 
 def plan_tabla_o_lista(jc, mem, lines, largas, tipo):

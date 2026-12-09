@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.95.0] - 2026-12-09
+`/migrar-tier2-3t` mandaba texto de `_learnings.md` al fichero equivocado. `destino_de()` solo miraba
+`<!-- regla: -->` y el primer `[[learnings/x]]` de la linea, y nunca el enlace propio con que abre
+una linea de indice (`- [Titulo](learnings/x.md) — ...`). Medido en otro proyecto el 2026-12-09:
+14 de 63 lineas migrables iban a un tema ajeno (el citado de paso) y 153 de 156 lineas con solo
+enlace propio salian `no-migrable`, aunque su fichero existia.
+
+### Fixed
+- `migrar-tier2.py`: el destino de una linea de `_learnings.md` es su enlace propio
+  `[T](learnings/x.md)`. Sin el, en un punto de lista manda el `[[...]]` final (donde lo ponen
+  `learning.add` y la orden de enlace) y en una fila de tabla la primera celda-enlace.
+- `test-migrar-tier2.sh` seccion 11: enlace propio + `[[otro]]` de paso, solo enlace propio, punto
+  del Quick Reference que termina en `Ver [[tema]]`, y una fila de tabla de control. Con el codigo
+  anterior fallan 7 comprobaciones.
+
 ## [2.89.0] - 2026-12-07
 El aviso de arranque `BACKFILL PENDIENTE` contaba las sesiones ya cerradas con `/checkpoint-3t`.
 El checkpoint sella `session_id` en la ficha, pero no escribe en `.backfill-progress.json`, y el
