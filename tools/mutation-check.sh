@@ -464,6 +464,9 @@ echo
 echo "learning.retire / --supersedes (2.45.0): cada pieza que retira, valida o lee el marcador"
 caso "recall sin filtro"       build-recall-index.py m_learning_retire.py test-learning-retire.sh "la retirada con el marcador nuevo no esta" recall-sin-filtro
 caso "--por sin validar"       journal-compact.py m_learning_retire.py test-learning-retire.sh "motivo no-anchor que nombra #99" por-sin-validar
+caso "por-prefijo: misma regla" journal-compact.py m_learning_retire.py test-learning-retire.sh "por-prefijo que es la misma regla: ciclo" por-prefijo-sin-propio
+caso "por-prefijo: ambiguo"    journal-compact.py m_learning_retire.py test-learning-retire.sh "por-prefijo que casa dos reglas" por-prefijo-sin-unica
+caso "por-prefijo: retirada"   journal-compact.py m_learning_retire.py test-learning-retire.sh "por-prefijo a una regla ya retirada" por-prefijo-sin-viva
 caso "ciclo sin detectar"      journal-compact.py m_learning_retire.py test-learning-retire.sh "A por B con B retirada por A: ciclo" ciclo-sin-detectar
 caso "update pierde la marca"  journal-compact.py m_learning_retire.py test-learning-retire.sh "texto nuevo \+ el mismo marcador" update-pierde-marca
 caso "replay de update"        journal-compact.py m_learning_retire.py test-learning-retire.sh "replay del retire y del update" replay-update-retirada
@@ -615,6 +618,19 @@ caso "trabajo: sin variable"        paso_ajeno.py m_trabajo_id.py test-hilo-prop
 caso "trabajo: edit cualquier cita" paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "cita: no cuenta" edit-cualquier-cita
 caso "trabajo: edit temporal cuenta" paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "temporal: no cuenta" edit-temporal-cuenta
 caso "trabajo: edit nunca cuenta"   paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "edita: esperaba" edit-nunca
+# 2.88.0 (p-fdfc2fa06c, C1 de plan-tomado-por): marca «tomado por» y avisos a las dos ventanas.
+caso "tomado: sin te lo tomaron"    tomados.py m_tomados.py test-tomado-por.sh "3: B recibe «te lo tomaron»" sin-te-lo-tomaron
+caso "tomado: avisa siempre"        tomados.py m_tomados.py test-tomado-por.sh "sale una sola vez" avisa-siempre
+caso "tomado: vida sin pid"         tomados.py m_tomados.py test-tomado-por.sh "12: A recibe el aviso aunque B lleve 3 h" vida-sin-pid
+caso "tomado: muerta sigue viva"    tomados.py m_tomados.py test-tomado-por.sh "muerta: el pid muerto no avisa" muerta-viva
+caso "tomado: temporal marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" temporal-marca
+caso "tomado: update fallido marca" tomados.py m_tomados.py test-tomado-por.sh "7: el update de B que fallo no marca" update-fallido-marca
+caso "tomado: cierre fallido quita" tomados.py m_tomados.py test-tomado-por.sh "session.add que fallo no quita" cierre-fallido-quita
+caso "tomado: el cierre remarca"    tomados.py m_tomados.py test-tomado-por.sh "resolve y session.add en un comando no repite" cierre-remarca
+caso "tomado: checkpoint marca"     tomados.py m_tomados.py test-tomado-por.sh "un update del cierre sobre el id de otra ventana no avisa" checkpoint-marca
+caso "tomado: envuelto marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" envuelto-marca
+caso "tomado: memoria relativa"     tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" memoria-relativa-marca
+caso "tomado: extras marcan"       tomados.py m_tomados.py test-tomado-por.sh "el extra del snippet no se marca" extras-marcan
 
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
 caso "aviso sin comprobar hits"    print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "sin otras ventanas" aviso-siempre

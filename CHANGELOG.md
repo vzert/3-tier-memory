@@ -28,6 +28,82 @@ siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo po
   GraphQL no cuenta.
 - `tabs_create_mcp` (abrir una pestana del navegador) cuenta: un aviso de mas posible. Lo mismo un
   nombre con `pin`, `label` o `post` como sustantivo.
+## [2.91.0] - 2026-12-07
+`learning.retire --motivo duplicada|superada` exigia `--por N`, el numero de la regla que queda. Un
+topic escrito con vinetas no tiene numeros: `--por` no podia nombrar esa regla y el compactador iba a
+cuarentena («no hay regla #N»). En el proyecto que lo reporto hubo que retirar 3 vinetas duplicadas como
+`obsoleta`, que no era el motivo real (hueco seo-16 #3, `p-38dff6817d`).
+
+### Added
+- `learning.retire --por-prefijo P`: nombra la regla que queda por el inicio de su texto, igual que
+  `--match-prefix` (sin enfasis, sin mayusculas). Tiene que casar una sola regla del mismo topic,
+  distinta de la que se retira y viva; si no, cuarentena `ambiguous`, `ciclo` o `no-anchor`, sin
+  escribir nada. La marca dice `por #N` si la regla es numerada con un numero unico (la misma
+  marca que `--por N`), y si no `por «P»`, con P sin enfasis, comillas invertidas, parentesis,
+  comillas angulares ni corchetes, y cortado a 80 caracteres. `--por` y `--por-prefijo` no van juntos; `obsoleta`
+  no lleva ninguno.
+- `test-learning-retire.sh` seccion 16 (roja antes del arreglo) y 3 mutaciones en
+  `m_learning_retire.py`: sin comprobar que sea otra regla, que sea una sola o que siga viva.
+  `/consolidate-3t`, `/checkpoint-3t` y el pie del recall nombran `--por-prefijo`.
+
+## [2.89.0] - 2026-12-07
+El aviso de arranque `BACKFILL PENDIENTE` contaba las sesiones ya cerradas con `/checkpoint-3t`.
+El checkpoint sella `session_id` en la ficha, pero no escribe en `.backfill-progress.json`, y el
+aviso solo leia ese fichero. Despues `/backfill-3t` no encontraba nada que importar, porque si lee
+el sello. Medido en este repo el 2026-12-07: el aviso decia 28 y solo 7 estaban pendientes de verdad.
+
+### Fixed
+- `session-start.sh` descuenta las transcripciones cuyo id esta sellado en el frontmatter de una
+  ficha de `memory/sessions/`. Usa el mismo patron y la misma ventana de 600 caracteres que
+  `match-session-file.py`, y solo cuenta el sello dentro del frontmatter: un `session_id:` citado
+  en el cuerpo no silencia una sesion. Una ficha que no se puede leer no descuenta su sesion; si falla el bloque entero, no descuenta ninguna.
+- `test-session-start-json.sh` seccion 3c: ficha sellada, id solo en el cuerpo, sin rastro, y el
+  caso todo resuelto.
+
+## [2.88.0] - 2026-12-07
+«Tomado por» (`p-fdfc2fa06c`, C1 de `plan-tomado-por`): cuando dos ventanas vivas del mismo proyecto
+trabajan el mismo pendiente, ahora lo saben las dos. La que llega recibe «⚠ tomado por: p-… lo
+trabaja también la ventana <nombre> desde las <hora>»; la que ya estaba recibe, una sola vez por
+ventana, «⚠ te lo tomaron: la ventana <nombre> tomó p-… a las <hora>; lo que haga ahí es suyo».
+Solo avisa, nunca bloquea. Medido el 2026-12-05 en 395 sesiones de una maquina: 3 choques reales,
+uno con daño (una sesion borro el pool de prueba de otra que lo tenia); la que borro habia tomado
+el pendiente primero, por eso el aviso llega tambien a la que ya estaba (decision d24).
+
+### Added
+- `bin/tomados.py` y el hook `bin/tomado-por.sh` (UserPromptSubmit y PostToolUse de
+  Bash|Edit|Write|MultiEdit|NotebookEdit|Skill). La marca vive fuera de memory/, en
+  `~/.claude/projects/<proyecto>/.tomados.json`, con un candado y escritura atomica porque la
+  escriben varias sesiones a la vez.
+- Marca lo mismo que cuenta como trabajo `paso_ajeno.trabajo_propio`: el id en el prompt (de un
+  snippet `Retomamos:`, solo la tarea recibida, no los extras), un `pendiente.add`/`update`/`resolve`
+  que salio bien, y un Edit/Write con el id en la ruta, fuera de memory/ y de un temporal (regla de
+  2.77.0). Leer, grep, relate, block, window, retomar, marcar-retomar, un commit, un mensaje de otra
+  sesion o un update que fallo no marcan. Como en `trabajo_propio`, nada de lo que se hace en el
+  turno de `/checkpoint-3t` (tecleado o lanzado con la herramienta Skill) marca, hasta el siguiente
+  prompt: el cierre corrige y cierra pendientes ajenos, y eso es ordenar, no trabajar. Las marcas
+  que la sesion ya tenia siguen hasta su `session.add`; un `session.add` que salio bien las quita
+  (archivo `.tomados.cerradas.json`). Lo destapo el replay de las transcripciones reales: en el
+  caso 12 un solo Bash del cierre hacia `resolve` y `session.add`, y el aviso salia otra vez.
+- Vida: la sesion vive si su `pid` en `~/.claude/sessions/*.json` (archivo interno de Claude Code,
+  sin documentar) vive; sin ese archivo, o en Windows, si se movio en las ultimas 2 h. Una marca de
+  una sesion muerta se borra.
+- `test-tomado-por.sh`: los casos 3, 7, 12 y 13 de la medicion, reconstruidos como eventos de hook
+  con ids inventados; 8 procesos que marcan a la vez; falla abierto; lo que no marca; el cierre.
+  Contra 2.77.0 falla en 22 de 42 asertos (los otros 20 esperan silencio). Doce mutaciones nuevas
+  en `tools/mutation-check.sh` (`m_tomados.py`). En Windows Python escribe CRLF (2.83.0): dentro de la prueba, `python3`
+  sale sin `\r`; con la salida en CRLF simulada en Linux pasa entera. Ademas, un replay local de las transcripciones
+  reales de los cuatro casos (no publicado: son datos privados) da los avisos a las horas de la medicion
+  del plan, con unos segundos de diferencia: caso 3, la que llega a las 00:00:58 y la que borro despues a las 00:02:41;
+  caso 7, las dos a las 06:05; caso 12, 21:59:37 y 00:52:40; caso 13, 21:47:27 y 21:51:04.
+
+### Limites
+- No ve otra maquina (el VPS) ni una sesion que trabaja sin nombrar el id. Un pid reutilizado hace
+  pasar por viva a una sesion muerta. Una sesion cerrada sin `/checkpoint-3t` cuyo archivo de pid ya
+  no existe cuenta como viva hasta 2 h tras su ultimo movimiento.
+- Un pane abierto antes de actualizar el plugin no carga el hook nuevo: el aviso sale en las
+  sesiones que arrancan despues.
+- No avisa antes de borrar (C2, decision d29: no por ahora).
+
 ## [2.87.0] - 2026-12-07
 Dos ajustes de `snippet.tarea_principal` (2.79.0), decididos por el usuario (d93, d94). La regla
 frena el cierre de una sesion cuyo `## Como retomar` no nombra bien la tarea principal del hilo.
@@ -1044,6 +1120,7 @@ fecha del recordatorio de calendario. Ninguna comprobacion del cierre miraba fue
   linea del hilo) bloquea como no reconocida; un abierto escrito sin esa palabra no se mide.
 - Medido sobre la ficha real del caso (copia de solo lectura): sin config, sin cambios en la salida; con
   config, `SALTADO snippet.hilo_externo` nombrando los 4 mensajes citados.
+
 ## [2.66.2] - 2026-10-27
 Origen: p-b4cac6d698. El repo es publico, y sus archivos actuales llevaban ids de pendientes nacidos en
 otros proyectos y nombres de proyectos privados del autor, como ejemplos de casos reales.
@@ -1293,6 +1370,7 @@ emitido desde una sesion llevaba un uuid nuevo, y el journal no decia que sesion
 - `paso_ajeno.py`, `checkpoint-audit.py` (6b) y `checkpoint-3t.md` (5c-bis) ya no dicen que el
   journal ignora la variable. Los avisos de 2.63.43 siguen leyendo transcripts: el indice no guarda
   la sesion de un evento, y una instalacion sin la variable sigue con un uuid por evento.
+
 ## [2.63.44] - 2026-10-22
 Origen: barrido de marcas `_retomar` consumidas (p-3e5f0b1ed9), nota del revisor; pendiente
 p-2c810e5d71. Bajo el supervisor lookout `supervisor-3-tier-memory` (d425).
@@ -2614,6 +2692,7 @@ seguia saliendo en la terminal: `ruta_aviso()` no tenia donde dejar el archivo y
   archivo en el indice: no hay `info/exclude` donde excluirlo. Al contestar se borra del disco, pero
   si ya estaba anadido hay que sacarlo del indice a mano. En `$HOME` sin git queda en `$HOME` hasta
   entonces (nunca en `.claude/`).
+
 ## [2.62.0] - 2026-10-15
 Origen: Victor (via `/goalspec:interview`) reporto snippets de cierre que mandaban al agente a trabajo
 de otro agente. Caso real en un proyecto que usa el plugin (2026-10-15): una sesion de indices
@@ -2717,6 +2796,7 @@ solo juez; la evidencia por extra, con su linea de transcripcion, esta en la res
   `EN_VIVO`, sin `ESPERA_OK`, `EN_VIVO` con la holgura vieja, `ESPERA_OK` con `ESPERA_AJENA`, los
   filtrados fuera de `quedan`); `baja-con-alta` y `afines-sin-tope` se reescriben sobre la linea nueva
   (sin eso no se aplicaban: "SIN PROBAR").
+
 ## [2.60.2] - 2026-10-15
 Origen: p-19f90435f1 y p-240bbd4b2f. `/migrate-learnings-3t` corrido en el repo del plugin bajo el
 banco de recall local de 7/15 a 6/15 en prompt@4: el caso que pidio en prosa "¿hago las dos cosas?"
@@ -3954,6 +4034,7 @@ en color.
   recomendacion (228).
 - `tools/mutation-check.sh`: 10 casos nuevos (`m_capas_cierre.py`), uno por pieza; 57 de 57
   discriminan.
+
 ## [2.43.3] - 2026-10-01
 Origen: pendiente p-9622e75fe3. La prosa de Step 0b describia el `--verificar` de 2.41.10. Solo
 cambia texto de la plantilla (mas CHANGELOG y la version); no hay codigo nuevo.
@@ -6347,6 +6428,7 @@ Y los dos ultimos, que son los que de verdad costaron:
   (clasificacion `corregido` nueva, con su fila de ejemplo y su comando), `/audit-3t` (la glosa de
   `ids_invented` tenia una causa sancionada nueva) y README (contaba "six event types" cuando ya
   eran nueve).
+
 ## [2.28.0] - 2026-09-19
 Origen: el usuario reviso 107 JSONL de un proyecto que usa el plugin a diario. En **14 sesiones**
 (2026-09-13..19) tuvo que preguntar *"falto algo de tu checkpoint?"* y en las **14** el agente

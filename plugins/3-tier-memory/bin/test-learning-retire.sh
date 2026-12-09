@@ -364,6 +364,84 @@ has "y nombra learning.patch para las bloqueadas" "$OUT" "codigo-antes): --type 
 AM=$(cd "$P/bin" && python3 -c 'import action_match; print(action_match._linea_retiro("E", "M"))')
 has "el pie de action_match tambien nombra learning.patch" "$AM" "codigo-antes): --type learning.patch <↳> --viejo"
 
+echo "== 16. --por-prefijo: la regla que queda es una vineta (hueco seo-16 #3, 2.91.0) =="
+# Un topic escrito con vinetas no tiene numeros, asi que --por N no podia nombrar la regla que
+# queda: el caso real (un topic de vinetas del proyecto que lo reporto) tuvo que retirar 3 duplicadas como
+# 'obsoleta'. --por-prefijo la nombra por el inicio de su texto, como --match-prefix.
+vin() {
+  rm -rf "$M"; mkdir -p "$M/learnings"; : > "$M/_pendientes.md"
+  printf '%s\n' '---' 'type: index' 'updated: 2026-01-01' '---' '# Learnings Index' '' '## Quick Reference' '' \
+    '1. **Uno corto** — a' '' '## Related' > "$M/_learnings.md"
+  cat > "$M/learnings/vin.md" <<'TOP'
+---
+type: learnings
+topic: vin
+updated: 2026-01-01
+---
+# Vin
+
+- **Paste batch falla con CodeMirror** — usar setValue del editor
+- **paste-batch.js setValue fail** — lo mismo, escrito otra vez
+- **Regla A uno** — x
+- **Regla A dos** — y
+- **Regla vieja** — z
+
+## Related
+TOP
+}
+vlinea() { grep -F -- "$1" "$M/learnings/vin.md" || true; }
+vhuella() { cat "$M/learnings/vin.md" | cksum; }
+vin
+emit --type learning.retire --topic vin --match-prefix "**paste-batch.js setValue fail**" \
+  --motivo duplicada --por-prefijo "**Paste batch falla**" --nota "fusionada" >/dev/null
+OUT=$(compact)
+chk "la vineta duplicada queda retirada por la que queda, nombrada por su prefijo" \
+  "- **paste-batch.js setValue fail** — lo mismo, escrito otra vez — ⊘ RETIRADA ($HOY, duplicada por «Paste batch falla»): fusionada" \
+  "$(vlinea 'paste-batch.js')"
+chk "vineta: aplicada, sin cuarentena, la que queda intacta" "applied=1|0|- **Paste batch falla con CodeMirror** — usar setValue del editor" \
+  "$(printf '%s' "$OUT" | grep -o 'applied=[0-9]*')|$(cuar)|$(vlinea '- **Paste batch falla con')"
+python3 "$BIN/build-recall-index.py" "$M" "$T/idx.jsonl" >/dev/null
+chk "vineta: el recall ya no la sirve y sirve la que queda" "0|1" "$(en_indice 'paste-batch.js')|$(en_indice 'Paste batch falla')"
+H=$(vhuella); replay; compact --quiet >/dev/null
+chk "vineta: replay noop, sin cuarentena" "$H|0" "$(vhuella)|$(cuar)"
+vin; H=$(vhuella)
+emit --type learning.retire --topic vin --match-prefix "Regla vieja" --motivo superada --por-prefijo "Regla A" >/dev/null
+compact --quiet >/dev/null
+chk "por-prefijo que casa dos reglas: cuarentena, nada escrito" "1|$H" "$(cuar)|$(vhuella)"
+has "por-prefijo ambiguo nombra ambiguous" "$(motivo)" "^ambiguous: .*--por-prefijo"
+vin; H=$(vhuella)
+emit --type learning.retire --topic vin --match-prefix "paste-batch.js" --motivo duplicada --por-prefijo "paste-batch.js" >/dev/null
+compact --quiet >/dev/null
+has "por-prefijo que es la misma regla: ciclo" "$(motivo)" "^ciclo: .*--por-prefijo"
+chk "ciclo: nada escrito" "$H" "$(vhuella)"
+vin
+emit --type learning.retire --topic vin --match-prefix "Regla vieja" --motivo obsoleta >/dev/null
+compact --quiet >/dev/null
+H=$(vhuella)
+emit --type learning.retire --topic vin --match-prefix "Regla A uno" --motivo superada --por-prefijo "Regla vieja" >/dev/null
+compact --quiet >/dev/null
+has "por-prefijo a una regla ya retirada: cuarentena" "$(motivo)" "ya esta retirada — --por-prefijo"
+chk "retirada: nada escrito" "$H" "$(vhuella)"
+vin; H=$(vhuella)
+emit --type learning.retire --topic vin --match-prefix "Regla A uno" --motivo superada --por-prefijo "No existe" >/dev/null
+compact --quiet >/dev/null
+has "por-prefijo que no casa: no-anchor" "$(motivo)" "^no-anchor: .*--por-prefijo"
+chk "no casa: nada escrito" "$H" "$(vhuella)"
+# Con una regla numerada, --por-prefijo escribe la misma marca que --por N.
+fixture
+emit --type learning.retire --topic gate --match-prefix "Empujar exige" --motivo duplicada --por-prefijo "Nunca empujar" >/dev/null
+compact --quiet >/dev/null
+chk "regla numerada por prefijo: marca por #N" \
+  "2. **Empujar exige la fila del ledger en main** — mismo motivo, otra redaccion — ⊘ RETIRADA ($HOY, duplicada por #1)" "$(regla 2)"
+# El emisor: las dos formas no van juntas, obsoleta no lleva ninguna, y sin ninguna nombra las dos.
+vin
+R1=$(emit --type learning.retire --topic vin --match-prefix "Regla A uno" --motivo superada --por 1 --por-prefijo "Regla vieja" 2>&1 >/dev/null; echo "rc=$?")
+has "emisor: --por y --por-prefijo juntos se rechazan" "$R1" "no van juntos"
+R2=$(emit --type learning.retire --topic vin --match-prefix "Regla A uno" --motivo obsoleta --por-prefijo "Regla vieja" 2>&1 >/dev/null; echo "rc=$?")
+has "emisor: obsoleta con --por-prefijo se rechaza" "$R2" "obsoleta no lleva"
+R3=$(emit --type learning.retire --topic vin --match-prefix "Regla A uno" --motivo superada 2>&1 >/dev/null; echo "rc=$?")
+has "emisor: sin ninguna, el error nombra --por-prefijo" "$R3" "por-prefijo"
+
 echo
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

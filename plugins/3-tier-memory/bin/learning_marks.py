@@ -6,7 +6,7 @@ Una regla que deja de valer no se borra ni se renumera (las reglas se citan por 
 al final de SU MISMA linea. Lo escribe `learning.retire` (y `learning.add --supersedes`) en
 journal-compact.py, con la forma canonica
 
-    N. **Regla** — detalle — ⊘ RETIRADA (YYYY-MM-DD, <motivo>[ por #M]): <nota>
+    N. **Regla** — detalle — ⊘ RETIRADA (YYYY-MM-DD, <motivo>[ por #M| por «prefijo»]): <nota>
 
 y lo leen todos los que sirven reglas al agente: build-recall-index.py (y por el,
 find-dup-candidates.py y el banco de recall) y el propio compactador. Un solo lector para que
@@ -325,7 +325,9 @@ def con_marca(texto, marca):
     return sin_disparadores(texto) + marca + sufijo_disparadores(texto)
 
 
-def marca_canonica(fecha, motivo, por=None, nota=""):
-    """` — ⊘ RETIRADA (YYYY-MM-DD, <motivo>[ por #N])[: <nota>]`, con el espacio inicial."""
-    cuerpo = f"{fecha}, {motivo}" + (f" por #{por}" if por else "")
+def marca_canonica(fecha, motivo, por=None, nota="", ref=""):
+    """` — ⊘ RETIRADA (YYYY-MM-DD, <motivo>[ por #N| por «ref»])[: <nota>]`, con el espacio
+    inicial. `ref` (2.91.0) nombra una regla sin numero (una vineta) por su prefijo; solo cuenta si
+    no hay `por`. retirada_por no lo lee: no es un numero."""
+    cuerpo = f"{fecha}, {motivo}" + (f" por #{por}" if por else (f" por «{ref}»" if ref else ""))
     return f" — ⊘ RETIRADA ({cuerpo})" + (f": {nota}" if nota else "")
