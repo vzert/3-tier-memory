@@ -4,7 +4,8 @@ import io, sys
 # el filtro del recall, la validacion de --por, el ciclo, que learning.update conserve el marcador
 # (y su replay), que el Quick Reference no reutilice un numero, que --supersedes compruebe el Quick
 # Reference ANTES de escribir el topic, que el marcador entre comillas invertidas no cuente, la
-# cabecera que retira un topic entero y que el pie del recall dependa de RECALL_PIE.
+# cabecera que retira un topic entero, que el pie del recall dependa de RECALL_PIE y que --por-prefijo
+# (2.91.0) exija una regla distinta, unica y viva.
 #
 # Uso: m_learning_retire.py <fichero> <mutacion>
 # Patrones de una sola linea, sin "\n": el checkout de Windows trae CRLF (regla 322).
@@ -16,6 +17,13 @@ M = {
     # journal-compact.py
     "por-sin-validar": [
         ("            comprobar_por(lines, start, related, por, n, donde)", "            pass")],
+    # --por-prefijo (2.91.0, hueco seo-16 #3): la regla que queda tiene que ser otra, unica y viva.
+    "por-prefijo-sin-propio": [
+        ("    if casan == [propio]:", "    if False:")],
+    "por-prefijo-sin-unica": [
+        ("    if len(casan) > 1:", "    if False:")],
+    "por-prefijo-sin-viva": [
+        ("    viva = not learning_marks.regla_retirada(t)", "    viva = True")],
     "ciclo-sin-detectar": [
         ("        if propio is not None and learning_marks.retirada_por(tp) == propio:", "        if False:")],
     # Desde 2.48.0 (F4) la linea final de learning.update es cuerpo + marca + disparadores.

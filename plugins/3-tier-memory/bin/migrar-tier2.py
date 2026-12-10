@@ -16,7 +16,7 @@ print-tier2-tamano.py) en los tres indices:
                       `<titulo> — detalle: <texto>`, la forma de 2.63.47. El id NO cambia. Sin
                       fila mensual, la crea (como apply_add_monthly) si la linea trae `_creado:`.
   _learnings.md       fila de tabla, linea numerada, vineta o parrafo de prosa de una seccion `## `
-                      (2.95.0; ver parrafos()): la parte larga queda en un titulo.
+                      (2.98.0; ver parrafos()): la parte larga queda en un titulo.
   _research-index.md  fila de tabla: cada celda de mas de 200 caracteres queda en un titulo.
 Destino Tier 3 de learnings y research: el fichero al que la linea ya apunta
 (`<!-- regla: topic#N -->`, `[[learnings/x]]`, `[[research/x]]`). Si ese fichero ya contiene el
@@ -36,9 +36,9 @@ Que NO hace (lo lista como `no-migrable: <motivo>` y no lo toca):
     journal (2.78.0, p-f559de70c1): antes habia que editar el indice a mano y resellar.
     Hay que cambiar `<topic>` antes de correrla: tal cual, el emisor la rechaza (2.84.0).
     Para una fila de tabla o un parrafo (learning.patch no los ancla) imprime en su lugar la fila
-    `<prefijo><TAB><topic>` para --destinos (2.95.0).
+    `<prefijo><TAB><topic>` para --destinos (2.98.0).
 
---destinos TSV (2.95.0): filas `<prefijo><TAB><topic>` que dan destino a lineas largas de
+--destinos TSV (2.98.0): filas `<prefijo><TAB><topic>` que dan destino a lineas largas de
 _learnings.md SIN enlace (ver leer_destinos y casar_destinos). La linea acortada lleva
 `[[learnings/<topic>]]` en la misma escritura y con el mismo respaldo; una segunda pasada con el
 mismo TSV la ve enlazada y corta. Un TSV mal formado (sin TAB, `<topic>` sin cambiar, topic que no
@@ -339,8 +339,8 @@ def cabecera_de_tabla(lines, i, jc):
     La primera fila del bloque `|` solo es cabecera si la sigue una fila separadora (`|---|`). Sin
     esa comprobacion, en una tabla sin cabecera (la de Topic Files de _learnings.md, las de secciones
     legacy) la primera fila es una regla, y aplicar_tier3 la pegaba entera como etiqueta
-    (`> **<regla ajena>:** texto`) delante de cada celda movida. Medido 2026-12-09 en un proyecto: 335
-    etiquetas falsas en 179 topics tras un solo --apply de 2.89.0."""
+    (`> **<regla ajena>:** texto`) delante de cada celda movida. Medido 2026-12-09 en un proyecto: unas
+    330 etiquetas falsas en unos 175 topics tras un solo --apply de 2.89.0."""
     k = i
     while k > 0 and lines[k - 1].lstrip().startswith("|"):
         k -= 1
