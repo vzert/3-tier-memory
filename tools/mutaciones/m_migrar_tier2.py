@@ -27,7 +27,7 @@ M = {
     "enlace-sin-orden": [("                    if orden:", "                    if False:")],
     "enlace-sin-seccion": [('            selector = ["--seccion", sec, "--match-prefix"]',
                             '            selector = ["--match-prefix"]')],
-    # Destino por el enlace propio (2.100.0), seccion 11 de test-migrar-tier2.sh.
+    # Destino por el enlace propio (2.104.0), seccion 11 de test-migrar-tier2.sh.
     "destino-sin-propio": [('    m = PROPIO_RE.match(linea) if tipo == "learnings" else None', "    m = None")],
     "destino-primer-enlace": [('    m = ms[0] if linea.lstrip().startswith("|") else ms[-1]', "    m = ms[0]")],
     "destino-ultimo-en-tabla": [('    m = ms[0] if linea.lstrip().startswith("|") else ms[-1]', "    m = ms[-1]")],

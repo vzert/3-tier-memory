@@ -37,13 +37,13 @@ echo "== ➕ solo en el caso 5: con snippet completo, ni el Alta ni los vencidos
 armar "$(L p-aaaaaaaaaa 'alta nueva' 2026-09-22 '')" "$(L p-2222222222 'media vencida' 2026-09-10 ' — _revisar: 2026-09-15_')" "$PP"
 chk "snippet completo y nada vence hoy: nada" "" "$(out)"
 
-echo "== ➕ caso 5 sin vencidos: un Alta abierto ya no sale (2.63.22, decision de Victor d265-d266) =="
+echo "== ➕ caso 5 sin vencidos: un Alta abierto ya no sale (2.63.22, decision del usuario d265-d266) =="
 # Hasta 2.63.17 salia el Alta abierto mas reciente, y el mismo salia en cada cierre: uno de otro
 # agente salio 14 veces en 10 sesiones de otro proyecto sin que nadie lo tomara.
 armar "$(L p-aaaaaaaaaa 'alta vieja' 2026-09-01 '')$(L p-bbbbbbbbbb 'alta nueva arriba' 2026-09-20 '')" "$(L p-1111111111 'media sin fecha' 2026-09-22 '')" CASO5
 chk "nada" "" "$(out)"
 
-echo "== ➕ quitada en 2.70.0 (decision de Victor del 2026-11-11): el caso 5 con vencidos no imprime nada =="
+echo "== ➕ quitada en 2.70.0 (decision del usuario del 2026-11-11): el caso 5 con vencidos no imprime nada =="
 # Hasta 2.69.x la capa ➕ ponia bajo un snippet `ninguno` hasta 2 vencidos de cualquier plan. Un hilo
 # terminado debe decir que no queda nada suyo, no ofrecer trabajo de otro hilo.
 armar "$(L p-bbbbbbbbbb 'alta vencida' 2026-09-20 ' — _revisar: 2026-09-21_')" "" CASO5

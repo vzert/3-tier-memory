@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prueba de 2.57.0 (p-b282a8cfc4): la regla del hilo de pendientes que Victor decidio el
+# Prueba de 2.57.0 (p-b282a8cfc4): la regla del hilo de pendientes que el usuario decidio el
 # 2026-10-13 (memory/research/hilo-pendientes-relacionados-medicion). Una seccion por pieza, y cada
 # una entra por un script que ya existia antes de 2.57.0 (journal-emit, print-como-retomar,
 # checkpoint-audit): contra 2.56.1 todas salen rojas por la regla, no porque falte un script.
@@ -250,10 +250,10 @@ marco() {   # $1 = paso; imprime el audit
 }
 OUT=$(marco "Proximo paso: arreglar el parser (p-1111111111).")
 chk "paso limpio: HECHO" "1" "$(printf '%s\n' "$OUT" | grep -c 'HECHO .*snippet.marco')"
-OUT=$(marco "Proximo paso: publicar el parser si Victor lo decide (p-1111111111).")
-chk "espera de Victor sin _bloqueado: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'POR-DISEÑO .*snippet.marco')"
+OUT=$(marco "Proximo paso: publicar el parser si el usuario lo decide (p-1111111111).")
+chk "espera del usuario sin _bloqueado: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'POR-DISEÑO .*snippet.marco')"
 chk "y no lo vuelve SALTADO" "0" "$(printf '%s\n' "$OUT" | grep -c 'SALTADO .*snippet.marco')"
-chk "nombra la espera" "1" "$(printf '%s\n' "$OUT" | grep -c 'si Victor lo decide')"
+chk "nombra la espera" "1" "$(printf '%s\n' "$OUT" | grep -c 'si el usuario lo decide')"
 OUT=$(marco "Proximo paso: pedir permiso al usuario para el merge (p-1111111111).")
 chk "pedir permiso: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'POR-DISEÑO .*snippet.marco')"
 OUT=$(marco "Proximo paso: revisar si proyecto-spec respondió al mensaje (p-1111111111).")
@@ -267,9 +267,9 @@ chk "lista (1)… (2)…: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'tra
 LARGO=$(python3 -c "print('x ' * 320)")
 OUT=$(marco "Proximo paso: arreglar el parser (p-1111111111) $LARGO.")
 chk "mas de 600 caracteres: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'caracteres (guia: unos 300)')"
-OUT=$(marco "Proximo paso: ninguno — lo unico propio espera a que Victor decida, p-1111111111.")
+OUT=$(marco "Proximo paso: ninguno — lo unico propio espera a que el usuario decida, p-1111111111.")
 chk "caso 5 (ninguno): el marco no aplica" "0" "$(printf '%s\n' "$OUT" | grep -c 'snippet.marco')"
-marco "Proximo paso: x si Victor lo decide (p-1111111111)." >/dev/null
+marco "Proximo paso: x si el usuario lo decide (p-1111111111)." >/dev/null
 chk "en --json el estado es POR-DISEÑO (el que lee el hook de cierre)" "POR-DISEÑO" "$(python3 "$BIN/checkpoint-audit.py" "$M" --session-file "$M/sessions/2026-10-14-hoy.md" --no-git --hoy 2026-10-14 --solo-snippet --json | python3 -c "import json,sys; print([x['estado'] for x in json.load(sys.stdin) if x['clave']=='snippet.marco'][0])")"
 
 echo "== 7. que puede ser extra (2.61.0): fuera lo citado en Terminas/No repitas, lo en vivo y lo que espera un OK =="
@@ -299,11 +299,11 @@ pend Alta p-1111111111 "el paso" 2026-10-14-hoy
 pend Alta p-2222222222 "Confirmar en vivo la version 1.4 en una supervisión real tras /reload-plugins" 2026-10-14-hoy
 pend Media p-3333333333 "Verificar en una instalacion real que el instalador deja el icono" 2026-10-14-hoy
 pend Media p-4444444444 "Probar en una sesion nueva que el aviso sale una vez" 2026-10-14-hoy
-pend Media p-5555555555 "Comprimir la tabla de pedidos — probado en la copia, falta OK de Víctor" 2026-10-14-hoy
-pend Media p-6666666666 "Re-disparar el issue cuando Victor decida" 2026-10-14-hoy
+pend Media p-5555555555 "Comprimir la tabla de pedidos — probado en la copia, falta OK del usuario" 2026-10-14-hoy
+pend Media p-6666666666 "Re-disparar el issue cuando el usuario decida" 2026-10-14-hoy
 pend Media p-7777777777 "arreglar el parser" 2026-10-14-hoy
 pend Media p-8888888888 "Publicar la nota, a la espera de la aprobación del cliente" 2026-10-14-hoy
-pend Media p-9999999999 "Subir el indice: depende de que Victor apruebe la ventana" 2026-10-14-hoy
+pend Media p-9999999999 "Subir el indice: depende de que el usuario apruebe la ventana" 2026-10-14-hoy
 OUT=$(retomar)
 chk "pruebas en vivo y esperas de OK fuera: el unico extra es la tarea de codigo" "p-7777777777" "$(EXTRAS | grep -o 'p-[0-9a-f]\{10\}' | tr '\n' ' ' | sed 's/ $//')"
 chk "las siete van a quedan" "1" "$(QUEDAN | grep -c '^quedan 7 en el hilo: ')"
@@ -316,7 +316,7 @@ memoria
 ficha 2026-10-14-hoy "Proximo paso: arreglar el presupuesto (p-1111111111)."
 pend Alta p-1111111111 "el paso" 2026-10-14-hoy
 pend Media p-2222222222 "sin verificar el contador (40 avisos en 30 dias) — verificado en vivo: arreglar el conteo" 2026-10-14-hoy
-pend Media p-3333333333 "decidir con datos si las 3 colas siguen; va despues por decision de Victor del 2026-10-06" 2026-10-14-hoy
+pend Media p-3333333333 "decidir con datos si las 3 colas siguen; va despues por decision del usuario del 2026-10-06" 2026-10-14-hoy
 OUT=$(retomar)
 chk "lo ya verificado y las decisiones del agente siguen siendo extra" "p-2222222222 p-3333333333" "$(EXTRAS | grep -o 'p-[0-9a-f]\{10\}' | tr '\n' ' ' | sed 's/ $//')"
 chk "el audit snippet.hilo no cambia: sigue viendo el hilo entero" "1" "$(audit | grep -c 'HECHO .*snippet.hilo.*(3 hacibles)')"

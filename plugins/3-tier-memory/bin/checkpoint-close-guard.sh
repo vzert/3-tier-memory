@@ -727,13 +727,13 @@ if disparo and any(stop_final(r) for r in recs[ult_disparo + 1:]):
     disparo = False
 
 # (2) Trabajo despues del checkpoint (H6). En df696497 el guard bloqueo una vez en el checkpoint y
-# callo en los 6 cierres de turno siguientes, con cambios en produccion por medio; Victor tuvo que
+# callo en los 6 cierres de turno siguientes, con cambios en produccion por medio; el usuario tuvo que
 # preguntar «¿falta algo de tu checkpoint?». Avisa UNA vez por checkpoint: el primer Stop no
 # reentrante con trabajo despues de que el turno del checkpoint termino. Bloquea (no `systemMessage`)
 # porque el bloqueo deja rastro en el transcript (`hookErrors` con MARCA_H6) y es lo que hace que el
 # siguiente Stop calle; ademas el que tiene que actualizar la ficha es el agente, no el usuario.
 #
-# QUE ES TRABAJO (medido el 2026-11-30 sobre 284 sesiones de cloudflare-expert con checkpoint:
+# QUE ES TRABAJO (medido el 2026-11-30 sobre 284 sesiones de un proyecto del usuario con checkpoint:
 # avisaria en 11; con «cualquier Bash» serian 32, casi todas consultas; con solo Edit/Write, 4, y
 # df696497 quedaba fuera porque cambio produccion con heredocs de python):
 #   - Edit/Write/MultiEdit/NotebookEdit aplicado (tool_result sin is_error) fuera de `memory/`,
@@ -970,7 +970,7 @@ avisos_marco = []
 # el bloqueo espera a alguien que no es el usuario (caso real: proyecto-vps, p-9a2f3e5c68).
 avisos_bloqueo = []
 # Avisos `snippet.paso_compartido` (2.63.22): otra ficha de hoy ya deja el mismo `Proximo paso`.
-# Mismo camino: viajan en la revision y no suman un rechazo (decision de Victor, d267; caso real:
+# Mismo camino: viajan en la revision y no suman un rechazo (decision del usuario, d267; caso real:
 # otro proyecto, 2026-10-20, dos cierres con 23 s de diferencia sobre el mismo `p-…`).
 avisos_compartido = []
 # Avisos `paso_no_trabajado` y `paso_otra_ventana` (2.63.43): el paso no es
@@ -988,7 +988,7 @@ presentes = []      # (orden, lineas, texto) de cada bloque del cierre, para med
 # scripts y una linea corta. Mas que eso ya empuja el cierre hacia arriba (adversario de 2.43.0:
 # el cierre duplicado y seguido de mas texto pasaba sin aviso).
 COLA_MAX = 300
-# Capas y emojis del cierre (2.44.0, reglas de Victor del 2026-10-01): cada bloque abre con su emoji
+# Capas y emojis del cierre (2.44.0, reglas del usuario del 2026-10-01): cada bloque abre con su emoji
 # (🔁 snippet, 🔔/➕ pendiente, 🗓️ calendario) y el snippet va en un fence. Desde este corte el hook
 # exige tambien esas cabeceras; en una ficha anterior, la respuesta se escribio con el formato viejo
 # y solo se exige el contenido (las cabeceras se quitan y el `🔁 ` delante de la linea del caso 5).
@@ -1369,7 +1369,7 @@ if reentrante and presentes and not anexo:
         otros.append(f"el snippet sale {v.count(snip[0])} veces despues de la revision")
     if bloques and not otros and len(v) - cursor > COLA_MAX:
         otros.append(f"despues del ultimo bloque siguen {len(v) - cursor} caracteres de texto")
-    # Solo el snippet va en color (2.44.0, regla 6 de Victor): desde la ultima cabecera 🔁 tras la
+    # Solo el snippet va en color (2.44.0, regla 6 del usuario): desde la ultima cabecera 🔁 tras la
     # revision, los unicos fences permitidos son los dos del snippet (ninguno en el caso 5). Un
     # 🔔 o un 🗓️ envuelto en un fence tambien saldria en color (adversario externo de 2.44.0).
     if cierre_nuevo and not otros:
@@ -1383,7 +1383,7 @@ if reentrante and presentes and not anexo:
             if fences > permitidos:
                 # Todos los bloques estan, en orden y al final: el cierre ya lo tiene el usuario.
                 # Reimprimirlo en el aviso (gris, debajo) entierra el snippet azul que el aviso
-                # protege (Victor, 2026-10-28: el agente envolvia el prompt del 🗓️ en un fence).
+                # protege (el usuario, 2026-10-28: el agente envolvia el prompt del 🗓️ en un fence).
                 # Una linea, sin anexo (2.68.1).
                 fence_extra = fences - permitidos
                 problemas.append(f"el cierre esta completo arriba, pero lleva {fence_extra} linea(s) "

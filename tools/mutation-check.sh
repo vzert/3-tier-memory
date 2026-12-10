@@ -370,7 +370,7 @@ caso "tarea: marcar-retomar consume hilo_hoy" marcar-retomar.py m_linea_estado.p
 caso "hilo: --transcript con guardia" journal-emit.py m_hilo.py $T "--transcript a mano pasa por la misma guardia de fecha" liga-sin-guardia
 caso "sid: lee CLAUDE_CODE_SESSION_ID" journal-emit.py m_hilo.py $T "solo CLAUDE_CODE_SESSION_ID: el evento lleva ese id" sid-sin-claude-code
 caso "sid: lo explicito gana" journal-emit.py m_hilo.py $T "THREET_SESSION_ID gana a CLAUDE_CODE_SESSION_ID" sid-claude-code-gana
-caso "marco: espera de Victor" pendientes_afines.py m_hilo.py $T "espera de Victor sin _bloqueado: POR-DISENO" marco-sin-espera
+caso "marco: espera del usuario" pendientes_afines.py m_hilo.py $T "espera del usuario sin _bloqueado: POR-DISENO" marco-sin-espera
 caso "marco: varios ids" pendientes_afines.py m_hilo.py $T "dos pendientes, el segundo en otra linea del campo: POR-DISENO" marco-sin-ids
 caso "marco: ver tambien" pendientes_afines.py m_hilo.py $T "ver tambien no cuenta como segundo objetivo: HECHO" marco-con-ver-tambien
 caso "marco: lista" pendientes_afines.py m_hilo.py $T "lista \(1\)… \(2\)…: POR-DISENO" marco-sin-lista
