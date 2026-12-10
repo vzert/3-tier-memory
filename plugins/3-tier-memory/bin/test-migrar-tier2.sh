@@ -19,7 +19,7 @@
 #     que se lo pone; el emisor la acepta, tras compactar la linea se migra y nada queda fuera de
 #     banda (sin --reseal).
 # 11. El destino de una linea de _learnings.md es su enlace propio `- [T](learnings/x.md)`; si no
-#     lo trae, el [[...]] final en una lista y el primero en una fila de tabla (2.95.0).
+#     lo trae, el [[...]] final en una lista y el primero en una fila de tabla (2.100.0).
 #
 # Uso: test-migrar-tier2.sh (exit 0 = todo verde). Resumen final: "pass=N fail=M".
 set -u
@@ -322,7 +322,7 @@ chk "tras --apply, nada fuera de banda" "0" "$(drift)"
 printf -- '- a mano\n' >> "$LG/_learnings.md"
 chk "control: una edicion a mano si sale fuera de banda" "1" "$(drift)"
 
-# 11. Destino por el enlace propio (2.95.0, bug medido en otro proyecto): destino_de() tomaba el primer
+# 11. Destino por el enlace propio (2.100.0, bug medido en otro proyecto): destino_de() tomaba el primer
 #     [[...]] de la linea y nunca miraba el `- [Titulo](learnings/x.md)` con que abre. (a) enlace
 #     propio + [[otro]] de paso: iba a otro.md; (b) solo enlace propio: no-migrable; (c) punto del
 #     Quick Reference que cita de paso y termina en "Ver [[tema]]": iba al de paso. Control: en una

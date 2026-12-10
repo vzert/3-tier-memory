@@ -334,7 +334,7 @@ def destino_de(linea, tipo, mem):
         m = REGLA_RE.search(linea)
         if m:
             return f"learnings/{sin_md(m.group(1))}.md"
-    # El enlace propio de la linea manda sobre los `[[...]]` que cita de paso (2.95.0, bug medido
+    # El enlace propio de la linea manda sobre los `[[...]]` que cita de paso (2.100.0, bug medido
     # en otro proyecto: 14 de 63 lineas iban a un tema ajeno y 153 con solo enlace propio no migraban).
     m = PROPIO_RE.match(linea) if tipo == "learnings" else None
     if m:
