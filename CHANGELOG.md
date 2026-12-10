@@ -1,5 +1,33 @@
 # Changelog
 
+## [2.99.0] - 2026-12-09
+El aviso de trabajo posterior al checkpoint (H6, 2.73.0) cuenta las escrituras por MCP
+(`p-7dfbd3f709`, opcion A de la decision d79). Medido en uso real: una sesion cambio produccion con
+siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo por un Bash de backup.
+
+### Changed
+- `checkpoint-close-guard.sh` → `es_trabajo`: una herramienta `mcp__<servidor>__<nombre>` aplicada
+  (con resultado y sin error) cuenta como trabajo si el PRIMER verbo conocido de su nombre (partido
+  por `_`, `-`, `.` y camelCase) es de escritura: update, create, delete, send, publish, upload,
+  archive, add, set… Si es de lectura (get, list, search, read, query…), no cuenta. El nombre del
+  servidor no se lee.
+- Sin verbo conocido (opcion B, decision del supervisor): `execute_workflow` (correr un flujo de n8n)
+  cuenta siempre; cualquier otra cuenta si su entrada trae `method: POST|PUT|PATCH|DELETE` y esa
+  peticion no va a GraphQL. El metodo se lee dentro de un texto (`method: 'POST'` en un codigo) o
+  como clave de la entrada (`{"method": "POST"}`). `run` y `execute` no son verbos de escritura:
+  medido el 2026-12-07 en transcripciones reales (el corpus crece, y una sesion reanudada se cuenta
+  dos veces), hay ~400 llamadas a `execute` de la API de Cloudflare y ~25 % escriben; el resto son GET
+  o POST a GraphQL, y contarlas todas daria unos 300 avisos de mas. Con la regla de la entrada
+  cuentan esas escrituras, ~40 `execute_workflow` y ~400 `javascript_tool` del navegador que hacen
+  fetch con un metodo que escribe (en la muestra, correr, archivar o cambiar flujos de n8n).
+
+### Limites conocidos
+- Una herramienta generica que escribe sin `method:` en su entrada (un `exec` de SQL, un cliente con
+  `.post(` ) no cuenta.
+- GraphQL se reconoce por la palabra `graphql` a menos de 120 caracteres del `method:`; una mutacion
+  GraphQL no cuenta.
+- `tabs_create_mcp` (abrir una pestana del navegador) cuenta: un aviso de mas posible. Lo mismo un
+  nombre con `pin`, `label` o `post` como sustantivo.
 ## [2.97.0] - 2026-12-09
 `test-expire-reopen.sh` con fechas relativas a hoy: la suite tenia una bomba de tiempo.
 
