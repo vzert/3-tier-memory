@@ -2195,7 +2195,7 @@ def find_tables(lines):
 def orphan_pipe_rows(lines):
     """Cuenta lineas que empiezan por `|` y NO pertenecen a NINGUNA tabla que `find_tables`
     reconozca (necesita cabecera + fila separadora encima). Medido en 4 instalaciones reales
-    (2026-09-14, revision adversarial): 98 filas asi, la mayoria en `paperclip` — filas de tabla
+    (2026-09-14, revision adversarial): 98 filas asi, la mayoria en `proyecto-agentes` — filas de tabla
     sueltas de una version anterior a este formato, sin cabecera ni separador. Son invisibles
     para `find_row_anywhere`, asi que `need_table` las trata como una señal de dano previo, no
     como algo que auto-crear o adoptar pueda ver de forma segura.
@@ -2234,12 +2234,12 @@ def need_table(lines, header, fname):
         # Filas de tabla HUERFANAS (dano previo, no causado por este anexo): lineas que empiezan
         # por `|` pero no pertenecen a NINGUNA tabla que `find_tables` reconozca, porque no tienen
         # cabecera ni separador encima (medido en 4 instalaciones reales: 98 filas asi, la mayoria
-        # en paperclip). Ni adoptar ni crear vacio es seguro aqui: esas filas son INVISIBLES para
+        # en proyecto-agentes). Ni adoptar ni crear vacio es seguro aqui: esas filas son INVISIBLES para
         # `find_row_anywhere`, asi que un upsert futuro para una de ellas las duplicaria en
         # silencio. Antes de 2.24.0 esta instalacion no podia recibir NADA sin ancla — el evento
         # se cuarentenaba, visible y recuperable — asi que crear la tabla aqui seria PEOR que antes
         # para un archivo que ya esta danado. Se preserva esa misma seguridad: cuarentena, no
-        # adivinar. Hallazgo adversarial, 2026-09-14 (ronda 4, sobre datos reales de paperclip).
+        # adivinar. Hallazgo adversarial, 2026-09-14 (ronda 4, sobre datos reales de proyecto-agentes).
         huerfanas = orphan_pipe_rows(lines)
         if huerfanas:
             raise Quarantine(
@@ -2327,7 +2327,7 @@ def find_row_anywhere(lines, ncols, key_re, cell=None):
     mismo ancho (ambiguo), `need_table` crea una tabla vacia nueva en vez de adivinar cual de las
     viejas adoptar — correcto, no se puede saber cual es sin ambiguedad. Pero la busqueda de
     duplicados de `apply_session_add`/`apply_plan_upsert` solo miraba las filas de ESA tabla
-    (vacia), asi que una fila que ya vivia en una de las tablas viejas (paperclip: 70 planes bajo
+    (vacia), asi que una fila que ya vivia en una de las tablas viejas (proyecto-agentes: 70 planes bajo
     '## Active Plans'; proyecto-docs: bajo '## Active/Completed Plans') quedaba invisible y se
     insertaba OTRA VEZ en la nueva — la misma duplicacion silenciosa que el ancla-adopcion (2.24.0,
     misma noche) ya arreglo para el caso de UNA sola candidata. Aqui se cierra para N candidatas:
@@ -2666,7 +2666,7 @@ def comprobar_por_prefijo(lines, start, end, pp, propio, donde):
 
     La busca como find_rule_anchored busca --match-prefix (plain(): sin enfasis y en minusculas),
     entre las reglas numeradas y las vinetas del mismo topic. Es la via de una regla escrita como
-    vineta, que no tiene numero que dar a --por (hueco seo-16 #3). Tiene que casar una sola regla,
+    vineta, que no tiene numero que dar a --por (p-38dff6817d). Tiene que casar una sola regla,
     distinta de la que se retira (`propio` es su indice) y viva."""
     q = plain(pp)
     casan = []
@@ -3134,7 +3134,7 @@ def rewrite_rule(lines, i, end, nuevo, donde):
 # dentro de un bloque de codigo, se cambia texto de ese bloque, que sigue siendo el mismo bloque.
 # Lo que se rechaza es el caso que rompe el fichero: un salto de linea, una valla, un comentario
 # HTML o el simbolo de la marca dentro del trozo. Un parser de markdown (vendorizado) queda para
-# cuando esto no baste (decision de Victor, 2026-10-28, d488).
+# cuando esto no baste (decision del usuario, 2026-10-28, d488).
 
 PROHIBIDO_EN_TROZO = ("\n", "\r", "```", "~~~", "<!--", "-->", "⊘")
 # Lo que, al principio del texto de un item, abre otro bloque DENTRO de el (CommonMark 5.2: el

@@ -3,7 +3,7 @@
 #
 # Lo que defiende:
 #   1. el aviso de crecimiento sale con 15 reglas o mas desde la ultima /consolidate-3t y se calla
-#      con 14; sin estado cuenta desde 0 (decision de Victor, 2026-10-06);
+#      con 14; sin estado cuenta desde 0 (decision del usuario, 2026-10-06);
 #   2. el crecimiento se cuenta por el NUMERO mas alto: retirar reglas no lo esconde;
 #   3. un estado roto (JSON invalido, tipos raros) vale como "sin estado": avisa, no se calla;
 #   4. H11: una regla viva cuyo TITULO dice que corrige a otra avisa; la misma frase en el cuerpo

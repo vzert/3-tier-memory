@@ -364,7 +364,7 @@ has "y nombra learning.patch para las bloqueadas" "$OUT" "codigo-antes): --type 
 AM=$(cd "$P/bin" && python3 -c 'import action_match; print(action_match._linea_retiro("E", "M"))')
 has "el pie de action_match tambien nombra learning.patch" "$AM" "codigo-antes): --type learning.patch <↳> --viejo"
 
-echo "== 16. --por-prefijo: la regla que queda es una vineta (hueco seo-16 #3, 2.91.0) =="
+echo "== 16. --por-prefijo: la regla que queda es una vineta (p-38dff6817d, 2.91.0) =="
 # Un topic escrito con vinetas no tiene numeros, asi que --por N no podia nombrar la regla que
 # queda: el caso real (un topic de vinetas del proyecto que lo reporto) tuvo que retirar 3 duplicadas como
 # 'obsoleta'. --por-prefijo la nombra por el inicio de su texto, como --match-prefix.

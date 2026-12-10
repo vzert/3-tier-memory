@@ -784,7 +784,7 @@ sin preguntar al usuario (es un dato, no una decision):
 arranco con un snippet `Retomamos:`, todo `pendiente.add` queda ligado a los ids de su tarea
 principal (la linea `Tarea principal:` si la trae, desde F5 del plan de hilos; si no, su `Proximo
 paso`), y lo avisa por stderr (`ligado al paso recibido: …`). No lo pases tu ni lo quites: es la
-decision de Victor del 2026-10-13 (sin ella, `_relacionado` estaba en 3 de 617 pendientes). Lo lee
+decision del usuario del 2026-10-13 (sin ella, `_relacionado` estaba en 3 de 617 pendientes). Lo lee
 del sello de la ficha (5c-bis) o, antes de sellar, de la transcripcion de `CLAUDE_CODE_SESSION_ID`.
 Los `--relacionado` de abajo se suman a esa liga.
 El compactador anade `— _relacionado: X, Y_` a la linea de Tier 2 (no a la fila mensual, igual que
@@ -809,8 +809,8 @@ inmediato, sin esperar a nadie?". **Una decision del usuario NUNCA es bloqueo** 
 usuario la toma en la sesion siguiente, con el agente al lado, asi que el pendiente se queda sin
 `--bloqueado-por` y el snippet de Step 8 lo pone delante con `Proximo paso: decidir con el usuario
 <que decisiones, donde estan> (p-…)`. Caso real (proyecto-vps, 2026-10-16): `p-9a2f3e5c68` nacio
-con `--bloqueado-por "decisiones de Victor"`, el snippet salio `Ninguno` y las decisiones quedaron
-escondidas; Victor lo senalo: "si no me muestras las decisiones pendientes, ¿como se supone que las
+con `--bloqueado-por "decisiones del usuario"`, el snippet salio `Ninguno` y las decisiones quedaron
+escondidas; el usuario lo senalo: "si no me muestras las decisiones pendientes, ¿como se supone que las
 tome?". Desde 2.62.11 `checkpoint-audit.py` avisa (`snippet.ninguno_bloqueo`, POR-DISEÑO) cuando el
 snippet dice `ninguno` y la ficha deja un pendiente `_bloqueado`, y el hook de cierre pregunta en la
 revision si ese bloqueo espera a alguien que no es el usuario. El compactador anade `— _bloqueado: <que>_` a la linea de Tier 2. Ese campo tiene un
@@ -820,7 +820,7 @@ existe: `journal-emit.py --type pendiente.block --id p-… --bloqueado-por "…"
 `--desbloquear` cuando ya no espera). Caso real (2026-09-22, sesion 5790b9f2): `p-a4439fa8fd`
 ("verificar... una vez esa instalacion actualice a 2.32.0") llego a `Proximo paso` porque nada
 lo marcaba. La regla en prosa de Step 8 ya lo prohibia y no bastaba. Desde 2.60.0 un `Proximo
-paso:` que escribe la espera en el texto sin el campo ("si Victor lo decide", "pedir permiso")
+paso:` que escribe la espera en el texto sin el campo ("si el usuario lo decide", "pedir permiso")
 sale como aviso `POR-DISEÑO` en `snippet.marco`. Es una red de formato que no bloquea. El campo
 sigue siendo la via que el audit hace cumplir. `decidir con el usuario` dejo de ser senal en
 2.62.11: es la forma del paso que pone delante una decision del usuario (`decidir con <otro>`

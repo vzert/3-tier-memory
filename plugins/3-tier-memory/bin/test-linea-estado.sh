@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prueba de F5 del plan de hilos, entrega 1 (H1 y H2; diseno [[research/diseno-cierre-hilos-f3]],
-# aprobado por Victor el 2026-12-02):
+# aprobado por el usuario el 2026-12-02):
 #
 #  1. checkpoint-audit.py acepta las cuatro lineas de estado del caso 5 (`Ninguno`, `Aparcado
 #     hasta`, `Esperando a`, `Lo lleva otra sesion`) y les aplica las guardias del colapso que hasta

@@ -646,7 +646,7 @@ def limpiar_relacionados(valores, propio=None):
 def paso_recibido(origen, memory_dir, transcript=None):
     """Pieza 1 del hilo (2.57.0, p-b282a8cfc4): los ids del `Proximo paso` que esta sesion recibio
     en su snippet `Retomamos:`. Un pendiente que nace aqui se liga a ellos solo, sin criterio del
-    agente (decision de Victor, 2026-10-13: `_relacionado` estaba en 3 de 617 pendientes cuando
+    agente (decision del usuario, 2026-10-13: `_relacionado` estaba en 3 de 617 pendientes cuando
     dependia de que el agente lo pusiera).
 
     Fuente: el sello `hilo_paso` de la ficha de `--origen` (stamp-hilo.py) y, si no esta, la

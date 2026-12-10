@@ -17,7 +17,7 @@ M = {
     # journal-compact.py
     "por-sin-validar": [
         ("            comprobar_por(lines, start, related, por, n, donde)", "            pass")],
-    # --por-prefijo (2.91.0, hueco seo-16 #3): la regla que queda tiene que ser otra, unica y viva.
+    # --por-prefijo (2.91.0, p-38dff6817d): la regla que queda tiene que ser otra, unica y viva.
     "por-prefijo-sin-propio": [
         ("    if casan == [propio]:", "    if False:")],
     "por-prefijo-sin-unica": [
