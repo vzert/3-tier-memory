@@ -344,7 +344,7 @@ def trabajo_propio(transcript, ids, paso_recibido=None):
                 if b.get("tool_use_id") in altas:
                     # Solo el id que journal-emit imprime solo en su linea de stdout: el resto del
                     # texto (stderr con el AVISO de solape, hooks) nombra pendientes ajenos.
-                    # Caso real (claude-vzert, 2026-11-24): el aviso de solape de un alta cito 4
+                    # Caso real (un proyecto del usuario, 2026-11-24): el aviso de solape de un alta cito 4
                     # pendientes abiertos y los 4 contaron como "lo creo"; snippet.hilo bloqueo.
                     creados = {ln.strip() for ln in _texto_tool_result(b).splitlines()
                                if ID_SOLO.fullmatch(ln.strip())}
@@ -461,7 +461,7 @@ def planes_editados(transcript):
     esta sesion edito con Edit/Write/MultiEdit o con un Bash que lo escribe (la heuristica de
     `hilos_sin_reconciliar`, y desde 2.74.2 con `>`/`>>`/`tee` solo si el plan es el destino: ver
     `_bash_escribe_plan`), en cualquier turno. Es "el plan que la sesion ejecuto" del hilo
-    (2.70.0, decision de Victor del 2026-11-11): trabajar una pieza ligada a un plan, o citar el
+    (2.70.0, decision del usuario del 2026-11-11): trabajar una pieza ligada a un plan, o citar el
     plan en `## Plans`, no lo vuelve del hilo; editarlo si. `plan.upsert` no cuenta: el cierre lo
     emite para la fila del indice aunque el plan no cambie. None sin transcript legible."""
     regs = [r for _, r in _registros(transcript)] if transcript else []

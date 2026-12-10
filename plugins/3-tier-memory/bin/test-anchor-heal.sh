@@ -185,7 +185,7 @@ PLANS_NEW=$(sed -n '/^## Plans$/,/^## Inventory$/p' "$M/_plans-index.md" | grep 
 [ "$PLANS_NEW" = "1" ] || { echo "  FAIL: no se inserto la fila nueva en '## Plans' (se enganchó a Inventory en vez de insertar)"; FAIL=1; }
 [ "$FAIL" = 0 ] && echo "  ok"
 
-echo "== caso 7: filas de tabla HUERFANAS (sin cabecera ni separador) -> cuarentena, no auto-crear (hallazgo del adversario, ronda 4, sobre paperclip real) =="
+echo "== caso 7: filas de tabla HUERFANAS (sin cabecera ni separador) -> cuarentena, no auto-crear (hallazgo del adversario, ronda 4, sobre un proyecto real del usuario) =="
 rm -rf "$M/.journal"
 cat > "$M/_plans-index.md" <<'EOF'
 ---

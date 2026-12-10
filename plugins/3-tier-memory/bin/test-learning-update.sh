@@ -435,7 +435,7 @@ caso22 "tramo de dos lineas que abre valla" 'Usa `texto\n~~~ texto` aqui.\n\n- *
 caso24 "tramo de dos lineas sin bloque" 'Usa `a ~~~\nb` aqui.\n\n- **Vieja** - regla'
 
 echo "== 25. una valla solo abre bloque al principio de la linea (p-f30ff01da5) =="
-# Caso real (claude-vzert, 2026-10-21): una fila de tabla con una valla sin pareja a mitad
+# Caso real (un proyecto del usuario, 2026-10-21): una fila de tabla con una valla sin pareja a mitad
 # ("````bash)") bloqueaba todas las reglas de detras, 161 de 161 del Quick Reference.
 # CommonMark 4.5: una valla solo abre bloque tras sangria, `>` o marcadores de lista.
 caso24 "valla sin pareja a mitad de una fila" '| a | usa ````bash) |\n|---|---|\n\n- **Vieja** - regla'

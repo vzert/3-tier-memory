@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
 3-tier-memory plugin: imprime el bloque de PENDIENTE del cierre de /checkpoint-3t (Step 8e): desde
-2.70.0 solo la capa 🔔 (capas desde 2.44.0, reglas de Victor del 2026-10-01).
+2.70.0 solo la capa 🔔 (capas desde 2.44.0, reglas del usuario del 2026-10-01).
 
   🔔 vence hoy — UN pendiente con `_revisar` igual a hoy (los ya vencidos no). Acompana a
      Retomamos, sea cual sea el snippet, para que no pase desapercibido. Si vencen varios, sale
      uno cada vez: el de mayor prioridad y, dentro de ella, la fila mas arriba. Su cabecera dice
      que es un recordatorio del proyecto, no un paso de este hilo (2.70.0).
-  ➕ opcional — QUITADA en 2.70.0 (decision de Victor del 2026-11-11): ponia, bajo un snippet del
+  ➕ opcional — QUITADA en 2.70.0 (decision del usuario del 2026-11-11): ponia, bajo un snippet del
      caso 5 (`Ninguno — …`), hasta 2 pendientes vencidos de cualquier plan. Un hilo terminado debe
      decir que no queda nada suyo, no ofrecer trabajo de otro hilo. El backlog lo muestran el
      sidebar de pendientes y el recall por peticion.
@@ -42,7 +42,7 @@ for _flujo in (sys.stdout, sys.stderr):
     if hasattr(_flujo, "reconfigure"):
         _flujo.reconfigure(encoding="utf-8")
 
-# 2.70.0: la cabecera dice que no es paso de este hilo (decision de Victor del 2026-11-11): el 🔔
+# 2.70.0: la cabecera dice que no es paso de este hilo (decision del usuario del 2026-11-11): el 🔔
 # sale con cualquier snippet, y un agente lo leia como trabajo propio de la sesion.
 CABECERA_HOY = "🔔 Vence hoy — recordatorio del proyecto, no es paso de este hilo; ábrelo en otra sesión:"
 CABECERA_OPCIONAL = "➕ Opcional — otra sesión, si tienes tiempo:"
@@ -165,7 +165,7 @@ def main():
     fuera = proximo_paso_ids(ficha_texto)
     vivos = [p for p in todos if not (p[5] and not p[4]) and p[0] not in fuera]
     hoy_ = sorted([p for p in vivos if p[4] == hoy], key=lambda p: (PRIORIDAD.get(p[2], 3), p[7]))
-    # 2.70.0: la capa ➕ ya no sale (decision de Victor del 2026-11-11). Ponia, debajo de un snippet
+    # 2.70.0: la capa ➕ ya no sale (decision del usuario del 2026-11-11). Ponia, debajo de un snippet
     # `ninguno`, pendientes vencidos de cualquier plan: un hilo terminado debe decir que no queda
     # nada suyo, no ofrecer trabajo de otro hilo. CABECERA_OPCIONAL queda para leer cierres viejos.
     if not hoy_:

@@ -312,7 +312,7 @@ PYT
 chk "bloquea por la segunda ficha del mismo comando" "1" "$(corre "$T/t.jsonl" false - | grep -c 'recordatorios de calendario no estan')"
 
 echo "== 2.33.1 (p-c72a33ae7a), caso REAL: se cierra un pendiente que el snippet cita y el snippet no se rehace =="
-# Fixture: bin/fixtures/cierre-9ce2e917/ — el snippet que Victor tenia (con p-477bb60303 en
+# Fixture: bin/fixtures/cierre-9ce2e917/ — el snippet que el usuario tenia (con p-477bb60303 en
 # `Sigue abierto`), el comando real que lo resolvio y la respuesta real de ese turno.
 FX2="$BIN/fixtures/cierre-9ce2e917"
 viejo() {   # memoria con la ficha del checkpoint; p-477bb60303 ya NO esta abierto (se resolvio)
@@ -1119,7 +1119,7 @@ chk "bloquea" "1" "$(bloquea "$O")"
 chk "por el snippet, como antes" "1" "$(razon "$O" | grep -c 'snippet `Como retomar` no esta en tu respuesta')"
 
 # ================================================================================================
-# 2.44.0 — capas y emojis del cierre (reglas de Victor del 2026-10-01). Desde la ficha del corte
+# 2.44.0 — capas y emojis del cierre (reglas del usuario del 2026-10-01). Desde la ficha del corte
 # (2026-10-01) el hook exige las cabeceras: 🔁 snippet en fence, 🔔 vence hoy / ➕ opcional, 🗓️
 # calendario sin fence; orden snippet, pendiente, calendario.
 fecha01() { python3 -c 'import sys;p=sys.argv[1];t=open(p,encoding="utf-8").read();open(p,"w",encoding="utf-8").write(t.replace("date: 2026-09-22","date: 2026-10-01",1))' "$1"; }
@@ -1198,7 +1198,7 @@ chk "silencio" "0" "$(razon "$(corre "$T/t.jsonl" true -)" | grep -cE 'despues d
 echo "== 2.44.0: caso 5 sin nada que venza hoy -> ➕ solo con un vencido; con uno que vence hoy -> 🔔 y no ➕ =="
 armar "$M" -; fecha01 "$F"
 python3 "$BIN/print-pendiente-opcional.py" "$F" > "$T/c5.txt"
-# 2.63.22 (decision de Victor, d265-d266): sin vencidos, el Alta abierto ya no sale en ➕.
+# 2.63.22 (decision del usuario, d265-d266): sin vencidos, el Alta abierto ya no sale en ➕.
 chk "sin vencidos: ni ➕ ni el Alta" "0 0" "$(grep -c '^➕ ' "$T/c5.txt") $(grep -c 'p-daf3051915' "$T/c5.txt")"
 chk "caso 5 en una linea con 🔁" "1" "$(python3 "$BIN/print-como-retomar.py" "$F" | grep -c '^🔁 Como retomar: Ninguno')"
 vence_hoy "$M/_pendientes.md" p-0c0c0c0c0c
@@ -1521,23 +1521,23 @@ marco_ficha() {
 # en `.3t-revision-cierre-<id>.md` del cwd: se mide aparte al final.
 RM="$T/repo-marco"; rm -rf "$RM"; mkdir -p "$RM"; git -C "$RM" init -q
 AM="$RM/.git/3t-revision-cierre-sin-sesion.md"
-marco_ficha "resolver de raiz si Victor lo decide (p-daf3051915)."
+marco_ficha "resolver de raiz si el usuario lo decide (p-daf3051915)."
 OJ=$(corre_en "$T/t.jsonl" false - "$RM")
 chk "el reason visible senala el archivo y no trae los avisos" "1 0" "$(razon_corta "$OJ" | grep -c 'Lee con Read') $(razon_corta "$OJ" | grep -c 'Avisos del marco')"
 chk "el archivo de la revision trae el bloque de avisos del marco" "1" "$(grep -c '^Avisos del marco del `Proximo paso`' "$AM" 2>/dev/null)"
-chk "con la senal concreta" "1" "$(grep -c '^- espera una decision o accion de fuera de la sesion ("si Victor lo decide")' "$AM" 2>/dev/null)"
+chk "con la senal concreta" "1" "$(grep -c '^- espera una decision o accion de fuera de la sesion ("si el usuario lo decide")' "$AM" 2>/dev/null)"
 chk "y no la cuenta como falta del cierre" "0" "$(grep -c 'checkpoint-audit.py snippet.marco:' "$AM" 2>/dev/null)"
 chk "remite a la ultima linea de la revision" "1" "$(grep -c 'di en la linea 9 de la revision' "$AM" 2>/dev/null)"
 marco_ficha "resolver de raiz (p-daf3051915)."
 corre_en "$T/t.jsonl" false - "$RM" >/dev/null
 chk "paso limpio: el archivo existe y no trae bloque de avisos" "1 0" "$([ -f "$AM" ] && echo 1 || echo 0) $(grep -c 'Avisos del marco' "$AM" 2>/dev/null)"
-marco_ficha "resolver de raiz si Victor lo decide (p-daf3051915)."
+marco_ficha "resolver de raiz si el usuario lo decide (p-daf3051915)."
 chk "fuera de git: los avisos van en el archivo del cwd" "1 1" "$(O=$(corre "$T/t.jsonl" false -); echo $(razon_corta "$O" | grep -c 'Lee con Read') $(razon "$O" | grep -c '^Avisos del marco del `Proximo paso`'))"
 
 echo "== 2.62.11: Ninguno con un pendiente _bloqueado en la ficha: la revision pregunta por el bloqueo =="
 # bloqueo_ficha PEND: la ficha del caso 5 (snippet `Ninguno`) con fecha 2026-10-16 y esa linea en
 # `## Pendientes`. p-a4439fa8fd lleva `_bloqueado:` en _pendientes.md (armar); p-014255373e no.
-# Forma del caso real (proyecto-vps, p-9a2f3e5c68): el bloqueo era "decisiones de Victor".
+# Forma del caso real (proyecto-vps, p-9a2f3e5c68): el bloqueo era "decisiones del usuario".
 bloqueo_ficha() {
   armar "$M" -
   python3 -c 'import sys;p=sys.argv[1];t=open(p,encoding="utf-8").read();t=t.replace("date: 2026-09-22","date: 2026-10-16",1).replace("## Pendientes\n- Ninguno","## Pendientes\n"+sys.argv[2],1);open(p,"w",encoding="utf-8").write(t)' "$F" "$1"
@@ -1545,7 +1545,7 @@ bloqueo_ficha() {
 }
 RB="$T/repo-bloqueo"; mkdir -p "$RB"; git -C "$RB" init -q
 AB="$RB/.git/3t-revision-cierre-sin-sesion.md"
-bloqueo_ficha '- [ ] Fase 0: decisiones de Victor — `p-a4439fa8fd`'
+bloqueo_ficha '- [ ] Fase 0: decisiones del usuario — `p-a4439fa8fd`'
 OJ=$(corre_en "$T/t.jsonl" false - "$RB")
 chk "bloquea con la revision" "1" "$(bloquea "$OJ")"
 chk "la revision pregunta si el bloqueo espera a alguien que no es el usuario" "1" "$(grep -c 'El bloqueo espera a alguien que no es el usuario' "$AB" 2>/dev/null)"

@@ -143,7 +143,7 @@ RECONCILIACION: 3 de 109 pendientes abiertos revisados — 106 sin revisar, barr
 ## Como retomar
 
 ```
-Retomamos: /checkpoint-3t cometio en vivo, en su propio cierre, los 4 defectos que Victor ve en otros agentes.
+Retomamos: /checkpoint-3t cometio en vivo, en su propio cierre, los 4 defectos que el usuario ve en otros agentes.
 
 Lee memory/sessions/2026-09-22-snippet-cierre-regresion-proyecto-vps.md para el contexto completo.
 

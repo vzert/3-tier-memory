@@ -180,13 +180,13 @@ DESDE_NINGUNO_PLAN = "2026-10-21"
 DESDE_BLOQUEADO_FECHA = "2026-10-20"
 # snippet.hilo_externo (2.67.0): incluye el caso real (2026-10-26).
 DESDE_HILOS = "2026-10-26"
-# snippet.paso_no_trabajado y snippet.paso_otra_ventana bloquean (SALTADO) desde 2.70.0 (decision de
-# Victor del 2026-11-11, tras una auditoria de otro proyecto: dos ventanas sobre el mismo pendiente
+# snippet.paso_no_trabajado y snippet.paso_otra_ventana bloquean (SALTADO) desde 2.70.0 (decision del
+# usuario del 2026-11-11, tras una auditoria de otro proyecto: dos ventanas sobre el mismo pendiente
 # ajeno). Una ficha anterior se re-audita con los avisos de antes (POR-DISENO).
 DESDE_PASO_PROPIO = "2026-11-11"
 # `snippet.proximo_paso` (2.71.0): un paso que espera uso real o tiempo sin fecha ISO ("los
 # proximos dias", medir la version que la ficha publico) es SALTADO, como la fecha futura
-# (pendientes_afines.espera_uso; decision de Victor del 2026-11-12). Fichas anteriores no.
+# (pendientes_afines.espera_uso; decision del usuario del 2026-11-12). Fichas anteriores no.
 DESDE_ESPERA_USO = "2026-11-12"
 CONFIG_HILOS_ROTA = ("`.hilos-externos.json` no se pudo leer (JSON o regex invalido, sin `fuentes`, o "
                      "una fuente sin `leer` con `{id}`)")
@@ -1015,7 +1015,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # concreta, no generica). Sin el wikilink en `## Plans`, el caso 1 nunca puede aplicar: "sin
     # cambios al plan" no es lo mismo que "el plan no es el contexto de esta sesion", y confundir
     # una cosa con la otra es la misma fuente que la regla 214 de aprendizajes ya nombra (fallo de
-    # RELACION, no de PERSISTENCIA). Victor lo vio en vivo ("no hay un paso siguiente de la fase 7
+    # RELACION, no de PERSISTENCIA). El usuario lo vio en vivo ("no hay un paso siguiente de la fase 7
     # en vez de que me des un prompt generico") y el propio agente lo corrigio en la misma sesion.
     # La membresia NO se mide solo contra `planes` (WIKILINK_PLAN exige `[[plans/…]]` exacto):
     # una ficha real enlaza con `[[../plans/plan-x]]` (ruta relativa desde `sessions/`) y ese
@@ -1311,7 +1311,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             abiertos_ficha.append(m.group(0))
     sin_sigue_abierto = bool(fecha_ficha and fecha_ficha >= DESDE_SIN_SIGUE_ABIERTO)
     if sin_sigue_abierto and "<filled in Step 8>" not in sec_retomar:
-        # 2.35.0: el snippet ya no lleva `Sigue abierto:` (Victor, 2026-09-23: el agente solo
+        # 2.35.0: el snippet ya no lleva `Sigue abierto:` (el usuario, 2026-09-23: el agente solo
         # actua sobre `Proximo paso` y al humano la lista de ids no le da nada que hacer; lo
         # reemplaza el prompt opcional de print-pendiente-opcional.py, Step 8e). Los pendientes
         # propios quedan en `## Pendientes` de la ficha, que el snippet manda leer. Lo que SIGUE
@@ -1600,7 +1600,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             h.append(Hallazgo(HECHO, "snippet.proximo_paso",
                               "`Proximo paso:` es caso 1, 5, o un pendiente registrado e inmediato"))
 
-    # 8-ter-bis. El paso es el primero del hilo (2.57.0, p-b282a8cfc4, regla 3 de Victor): el de
+    # 8-ter-bis. El paso es el primero del hilo (2.57.0, p-b282a8cfc4, regla 3 del usuario): el de
     # mayor prioridad; en empate el nuevo antes que el resto (desde 2.70.0 sin la prioridad del
     # heredado "saltado 2+ sesiones", y el hilo es solo el propio). Solo cuenta (prioridad, grupo): entre dos del mismo
     # rango el agente elige. El caso 1 (plan activo citado) va antes que el hilo. Todo sale de
@@ -1625,7 +1625,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                 transcript, [p["id"] for p in orden]).items() if v}
             orden = [p for p in orden if p["id"] not in ocupados]
         rango = {p["id"]: (af.PRIORIDAD_HILO[p["prio"]], p["grupo"]) for p in orden}
-        # El id del paso es el PRIMERO que cita la linea: un paso es una accion (marco de Victor,
+        # El id del paso es el PRIMERO que cita la linea: un paso es una accion (marco del usuario,
         # 2026-10-13), y nombrar al de mayor rango de pasada ("hacer p-baja, no p-alta") no lo
         # convierte en el paso (adversario externo, ronda 1 de 2.57.0).
         paso = "" if colapsado else pp
@@ -1658,7 +1658,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # 8-ter-ter. El marco del `Proximo paso` (2.60.0, p-88a7cc28c2 + p-3d1c7ab131): una espera de
     # fuera de la sesion escrita solo en el texto, varios pendientes, una lista "(1)… (2)…" o mas
     # de 600 caracteres. Redes de formato (pendientes_afines.senales_marco), asi que el estado es
-    # POR-DISENO y nunca SALTADO (decision de Victor, 2026-10-14): checkpoint-close-guard.sh lo
+    # POR-DISENO y nunca SALTADO (decision del usuario, 2026-10-14): checkpoint-close-guard.sh lo
     # pone en la revision del cierre para que el agente rehaga el paso o diga por que se queda.
     # Se lee el campo entero, no solo su primera linea. El caso 5 (`ninguno — …`) no es un paso.
     if pp is not None and "```" in sec_retomar and fecha_ficha and fecha_ficha >= DESDE_MARCO \
@@ -1784,7 +1784,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
 
     # 8-sexies-bis. `ninguno` con un pendiente de la ficha `_bloqueado` (2.62.11). Una decision del
     # usuario no es un bloqueo: la toma el en la sesion siguiente, con el agente. Caso real
-    # (proyecto-vps, 2026-10-16): `p-9a2f3e5c68` nacio con `--bloqueado-por "decisiones de Victor"`,
+    # (proyecto-vps, 2026-10-16): `p-9a2f3e5c68` nacio con `--bloqueado-por "decisiones del usuario"`,
     # el bloqueo lo saco de `Proximo paso` y el snippet salio `Ninguno`, con las decisiones
     # escondidas. Quien espera el bloqueo es texto libre y no se clasifica (regla 216), asi que el
     # estado es POR-DISENO: checkpoint-close-guard.sh lo pone en la revision del cierre, que bloquea
@@ -1958,7 +1958,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # de `Proximo paso` y de la caducidad; sin `_revisar` tampoco sale en el recordatorio de
     # calendario, asi que nada lo vuelve a mostrar y "pedirle a X" o "mirar si X ya contesto" se
     # olvida. Caso real (proyecto-vps, 2026-10-20): `p-0940093a1e` bloqueado por "que infra
-    # instale el plugin y un dev mande el mensaje", snippet `Ninguno`, y Victor tuvo que
+    # instale el plugin y un dev mande el mensaje", snippet `Ninguno`, y el usuario tuvo que
     # preguntar como se iba a acordar nadie. Medido ese dia: 50 de 54 bloqueados abiertos en 7
     # proyectos, sin `_revisar`. Desde 2.63.32 journal-emit.py pone hoy+5 al bloquear; este
     # chequeo atrapa lo que no paso por ahi (un bloqueado viejo reconciliado, una linea a mano).
@@ -1992,10 +1992,10 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
 
     # 8-sexies-ter. Otra ficha del mismo dia ya deja el mismo `Proximo paso` (2.63.22). Caso real
     # (otro proyecto, 2026-10-20): dos sesiones cerraron con 23 s de diferencia y las dos
-    # dejaron el mismo `p-…` como paso; Victor recibio dos snippets casi iguales para un solo
+    # dejaron el mismo `p-…` como paso; el usuario recibio dos snippets casi iguales para un solo
     # trabajo. Solo se comparan ids del campo `Proximo paso` (sin "ver tambien"), y el estado es
     # POR-DISENO: viaja en la revision del cierre, que ya bloquea una vez, y no suma un rechazo
-    # (decision de Victor, d267). La sesion que cierra primero no ve nada; la segunda, si.
+    # (decision del usuario, d267). La sesion que cierra primero no ve nada; la segunda, si.
     # El `ninguno` se mira con re.match y no copiando la linea de snippet.marco: la mutacion
     # marco-con-ninguno (tools/mutaciones/m_hilo.py) exige que esa linea calce una sola vez.
     if pp is not None and fecha_ficha and fecha_ficha >= DESDE_PASO_COMPARTIDO \
@@ -2105,7 +2105,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                                   "ninguna otra sesion del proyecto corrio comandos con el paso"))
 
     # 8-sexies-quinquies-ter. La tarea principal (F5 entrega 2 del plan de hilos, p-891d36d7bd;
-    # diseno [[research/diseno-cierre-hilos-f3]] §6, decision 3 de Victor del 2026-12-02: bloquea).
+    # diseno [[research/diseno-cierre-hilos-f3]] §6, decision 3 del usuario del 2026-12-02: bloquea).
     # Si la ficha recibio un paso (`hilo_paso`) o guarda su primera orden (`hilo_objetivo`), el
     # cierre nombra la tarea principal con su estado: `Tarea principal:` en el bloque, o una linea
     # de estado que la cita y lleva el estado del hijo que vuelve antes. «Ninguno» solo con el hilo
@@ -2219,7 +2219,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                               f"los {len(ids_sa)} id(s) de `Sigue abierto:` siguen abiertos"))
 
     # 9. Research con recomendaciones sin resolver que ESTA ficha enlaza. Desde 2.44.0 no van en el
-    # cierre (Victor, 2026-10-01: no le servian y repetian lo que ya tenia su pendiente). En su
+    # cierre (el usuario, 2026-10-01: no le servian y repetian lo que ya tenia su pendiente). En su
     # lugar, cada recomendacion sin marcar tiene que CITAR un pendiente abierto (`p-…`), que es el
     # que la lleva por las capas del cierre y el calendario; o marcarse `[x]` (declinada). Asi no
     # vuelve el caso del 2026-09-17 (tres recomendaciones sin dueno que nadie recordo).
