@@ -28,9 +28,13 @@ fechadas) y unas 330 etiquetas falsas en unos 175 topics tras un solo `--apply` 
   solo avisa, asi que la misma lista se puede pasar otra vez.
 - El dry-run imprime, bajo cada fila de tabla o parrafo sin enlace, la fila lista para el TSV
   (`    destino (fila para --destinos, cambia <topic>): ...`). `/migrar-tier2-3t` la ensena, pide el
-  topic a la persona y repite el dry-run con `--destinos` antes del si.
-- `test-migrar-tier2.sh` seccion 11 y un caso de cabecera en la 9. Con el `migrar-tier2.py` de
-  2.89.0 fallan 22 comprobaciones.
+  topic a la persona y repite el dry-run con `--destinos` antes del si. Sus bloques de Step 1 y
+  Step 3 pasan la lista (`--destinos`) cuando existe, y Step 0 borra la de una corrida anterior.
+- Una linea con TAB: la fila propuesta usa solo el texto antes del primer TAB (un campo del TSV no
+  puede llevarlo); si ese trozo no da un prefijo unico, no hay fila.
+- `test-migrar-tier2.sh` secciones 11 y 12 (la 12 ejecuta los bloques de la plantilla) y un caso
+  de cabecera en la 9. Con el `migrar-tier2.py` de
+  2.89.0 (y su plantilla) fallan 30 comprobaciones.
 
 ## [2.103.0] - 2026-12-10
 El repo es publico y entradas viejas del CHANGELOG nombraban proyectos privados del usuario y su

@@ -22,6 +22,8 @@
 #     fila |---| no pega su primera fila como etiqueta; el TSV se arma con lo que imprime el
 #     dry-run; errores del TSV salen 2 sin escribir; la segunda pasada queda en 0. (La 9 comprueba
 #     que una tabla CON |---| sigue llevando la etiqueta de su columna.)
+# 12. Los bloques de Step 0, 1 y 3 de /migrar-tier2-3t, ejecutados tal cual: borran una lista
+#     vieja, pasan --destinos y aplican.
 #
 # Uso: test-migrar-tier2.sh (exit 0 = todo verde). Resumen final: "pass=N fail=M".
 set -u
@@ -405,6 +407,50 @@ chk "segunda pasada con el mismo TSV: rc=0 y 0 migrables" "0|1" "$rc|$(echo "$OU
 chk "segunda pasada: avisa de los prefijos que ya no casan" "3" "$(grep -c 'no casa con ninguna linea larga' "$T/err")"
 chk "tras migrar, el aviso calla" "" "$(mig --aviso)"
 chk "nada fuera de banda tras --apply" "0" "$(python3 "$BIN/journal-compact.py" --memory-dir "$LD" --check-drift 2>&1 | grep -c 'FUERA DEL JOURNAL')"
+# Una linea con TAB (revision externa de 2.105.0): la fila impresa cambiaba el TAB por un espacio y
+# casar_destinos no la casaba nunca. Ahora el prefijo es el texto antes del primer TAB.
+LT="$T/lt"; mkdir -p "$LT/learnings"
+cp "$LD/learnings/t.md" "$LT/learnings/t.md"
+# El TAB va pronto: el prefijo que se propone (40 caracteres o mas) lo cruzaria.
+printf -- '# L\n\n## 2026-10-04 — X-2: con tab\n\n**Tabulado.**\t%s\n\n## Related\n' \
+  "$(largo TB 150)" > "$LT/_learnings.md"
+OUT=$(python3 "$BIN/migrar-tier2.py" "$LT")
+echo "$OUT" | grep '^    destino' | sed 's/^    destino (fila para --destinos, cambia <topic>): //; s/<topic>$/t/' > "$T/tab.tsv"
+chk "linea con TAB: hay fila, y su prefijo no lleva el texto de despues del TAB" "1|0" "$(wc -l < "$T/tab.tsv" | tr -d ' ')|$(grep -c 'TB palabra' "$T/tab.tsv")"
+OUT=$(python3 "$BIN/migrar-tier2.py" "$LT" --destinos "$T/tab.tsv" 2>&1)
+chk "linea con TAB: la fila impresa casa (1 migrable, sin aviso)" "1|0" "$(echo "$OUT" | grep -c 'candidatos=1 migrables=1 ')|$(echo "$OUT" | grep -c 'no casa')"
+
+echo "== 12. los bloques de /migrar-tier2-3t pasan --destinos (2.105.0) =="
+# Revision externa de 2.105.0: el texto de la plantilla pedia --destinos en Step 3, pero su bloque
+# llamaba a --apply sin el, y copiado tal cual dejaba las lineas sin migrar. Aqui se ejecutan los
+# bloques de Step 0 (solo su rm), Step 1 y Step 3 tal como estan en la plantilla.
+TPL="$BIN/../templates/migrar-tier2-3t.md"
+bloque() { python3 - "$TPL" "$1" <<'EOF'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+i = s.index(sys.argv[2])
+m = re.search(r"```bash\n(.*?)```", s[i:], re.S)
+print(m.group(1))
+EOF
+}
+LB="$T/lb"; mkdir -p "$LB/learnings" "$T/tmpdir"
+cp "$LD/learnings/t.md" "$LB/learnings/t.md"
+printf -- '# L\n\n## 2026-10-05 — X-3: plantilla\n\n**Parrafo de plantilla.** %s\n\n## Related\n' "$(largo PL 140)" > "$LB/_learnings.md"
+python3 "$BIN/journal-compact.py" --memory-dir "$LB" --quiet >/dev/null 2>&1
+corre() { env JBIN="$BIN" MEMORY_DIR="$LB" TMPDIR="$T/tmpdir" bash -c "$1" 2>&1; }
+# Una lista vieja en TMPDIR: Step 0 la borra antes de nada (los topics los elige la persona en esta corrida).
+printf 'algo viejo\tt\n' > "$T/tmpdir/migrar-tier2-destinos.tsv"
+corre "$(bloque '## Step 0' | grep '^rm -f')" >/dev/null
+chk "Step 0 borra una lista de --destinos de otra corrida" "no" "$([ -e "$T/tmpdir/migrar-tier2-destinos.tsv" ] && echo si || echo no)"
+corre "$(bloque '## Step 1: Dry-run')" >/dev/null
+chk "Step 1 sin lista: la linea sale sin destino y con su fila" "1" "$(grep -c '^    destino (fila para --destinos' "$T/tmpdir/migrar-tier2-dry.txt")"
+grep '^    destino' "$T/tmpdir/migrar-tier2-dry.txt" | sed 's/^    destino (fila para --destinos, cambia <topic>): //; s/<topic>$/t/' > "$T/tmpdir/migrar-tier2-destinos.tsv"
+corre "$(bloque '## Step 1: Dry-run')" >/dev/null
+chk "Step 1 con la lista: la linea pasa a mueve" "1" "$(grep -c 'candidatos=1 migrables=1 ' "$T/tmpdir/migrar-tier2-dry.txt")"
+OUT=$(corre "$(bloque '## Step 3: Apply')")
+chk "Step 3 tal cual: aplica la linea con --destinos" "1" "$(echo "$OUT" | grep -c 'aplicados=1 errores=0')"
+chk "Step 3: el texto queda en learnings/t.md" "1" "$(grep -c 'FIN-PL' "$LB/learnings/t.md")"
+chk "Step 3: la segunda pasada del bloque queda en 0" "1" "$(echo "$OUT" | grep -c '^candidatos=0 migrables=0 ')"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

@@ -452,8 +452,12 @@ def casar_destinos(filas, lines, largas):
 def prefijo_unico(lines, i):
     """El comienzo mas corto (40, 60, 80, 120, 200 caracteres o la linea entera) de lines[i] que no
     es el comienzo de ninguna otra linea del indice, cortado en un espacio. Es lo que el dry-run
-    propone para --destinos."""
-    s = lines[i].strip().replace("\t", " ")
+    propone para --destinos.
+
+    Solo mira el texto antes del primer TAB: un campo del TSV no puede llevar un TAB, y cambiarlo por
+    un espacio (como hasta la revision externa de 2.105.0) daba una fila que casar_destinos nunca
+    casaba. Si ese trozo no basta para un prefijo unico, no hay fila."""
+    s = lines[i].strip().split("\t", 1)[0].rstrip()
     otras = [linea.strip() for k, linea in enumerate(lines) if k != i]
     for largo in (40, 60, 80, 120, 200, len(s)):
         corte = s.rfind(" ", 0, largo + 1) if largo < len(s) else len(s)

@@ -53,6 +53,7 @@ else
 fi
 { [ -n "$JBIN" ] && [ -f "$JBIN/migrar-tier2.py" ] && [ -f "$JBIN/journal-compact.py" ]; } || JBIN=NONE
 echo "JBIN=$JBIN"
+rm -f "${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv"   # una lista de --destinos de otra corrida no vale: los topics los elige la persona en esta
 ls "$MEMORY_DIR/.journal/pending" 2>/dev/null | grep -c '\.json$'
 ```
 
@@ -64,7 +65,8 @@ the script refuses to apply with events still pending.
 ## Step 1: Dry-run
 
 ```bash
-python3 "$JBIN/migrar-tier2.py" "$MEMORY_DIR" > "${TMPDIR:-/tmp}/migrar-tier2-dry.txt"; echo "rc=$?"
+DEST=(); [ -s "${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv" ] && DEST=(--destinos "${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv")   # solo tras el si de la persona (ver --destinos al final)
+python3 "$JBIN/migrar-tier2.py" "$MEMORY_DIR" "${DEST[@]}" > "${TMPDIR:-/tmp}/migrar-tier2-dry.txt"; echo "rc=$?"
 tail -1 "${TMPDIR:-/tmp}/migrar-tier2-dry.txt"
 grep -c ' mueve' "${TMPDIR:-/tmp}/migrar-tier2-dry.txt"
 grep -c ' acorta' "${TMPDIR:-/tmp}/migrar-tier2-dry.txt"
@@ -89,9 +91,10 @@ Only on Apply go on. On "Not now", stop: the session-start line will keep remind
 ## Step 3: Apply
 
 ```bash
+DEST=(); [ -s "${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv" ] && DEST=(--destinos "${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv")   # solo tras el si de la persona (ver --destinos al final)
 python3 "$JBIN/journal-compact.py" --memory-dir "$MEMORY_DIR"
-python3 "$JBIN/migrar-tier2.py" "$MEMORY_DIR" --apply; echo "rc=$?"
-python3 "$JBIN/migrar-tier2.py" "$MEMORY_DIR" | tail -1
+python3 "$JBIN/migrar-tier2.py" "$MEMORY_DIR" "${DEST[@]}" --apply; echo "rc=$?"
+python3 "$JBIN/migrar-tier2.py" "$MEMORY_DIR" "${DEST[@]}" | tail -1
 python3 "$JBIN/migrar-tier2.py" "$MEMORY_DIR" --aviso
 ```
 
@@ -130,10 +133,12 @@ instead with `    destino (fila para --destinos, cambia <topic>): <prefix><TAB><
 learning.patch cannot anchor tables or paragraphs. Show these rows to the user and ask which topic
 each line belongs to (the topic file must exist). Only after their answer, write the rows with
 `<topic>` replaced into `${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv` (one `<prefix><TAB><topic>` per
-line; keep the real TAB) and run Step 1 again with `--destinos "${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv"`:
-those lines then show as `mueve`. Show the new table and ask for the yes of Step 2 again, then run
-Step 3 with the same `--destinos` on the `--apply` and on the second dry-run. The shortened line
+line; keep the real TAB) and run Step 1 again: its block passes the file with `--destinos` when it
+exists, and Step 0 deletes a file left by an earlier run. Those lines then show as `mueve`. Show the
+new table and ask for the yes of Step 2 again; the Step 3 block passes the same `--destinos` to the
+`--apply` and to the second dry-run. The shortened line
 gets `[[learnings/<topic>]]`, in the same write and with the same backup. `rc=2` means the file is
 wrong (stderr says which row: `<topic>` left as is, a missing topic file, a prefix that matches two
-long lines); nothing is written. A long `## ` heading stays as it is: it is the exact anchor of
+long lines); nothing is written. A line with a TAB gets a row only if the text before its first TAB
+is long enough and unique (a TSV field cannot hold a TAB); otherwise it gets none. A long `## ` heading stays as it is: it is the exact anchor of
 `learning.patch --seccion`, and shortening it would break events already emitted.
