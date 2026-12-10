@@ -41,7 +41,21 @@ pendientes_afines.py, "El hilo".
 Si la seccion esta vacia o dice solo el placeholder (`<filled in Step 8>`), no imprime nada y
 sale con codigo 1 — Step 8a todavia no corrio.
 
-Uso:  print-como-retomar.py SESSION_FILE
+Cabecera segun el modo (2.108.0). el usuario lee «🔁 Siguiente sesión — copia y pega» como «este
+agente termino, cierra la pestaña». En la sesion f4583cc3 (2026-12-09) un agente imprimio, solo
+para revisarla, la ficha de TRASPASO de otro hilo; el guardia de cierre le exigio pegarla al final
+y el usuario cerro el agente con su fase 5 abierta. Desde entonces:
+  - `--cierre` (solo Step 8b de /checkpoint-3t, ficha propia) → `🔁 Siguiente sesión — copia y pega:`
+  - sin `--cierre` → `📋 Prompt de retomar (consulta) — esta sesión sigue abierta:`
+  - ficha con `status: traspaso` en el frontmatter, con o sin `--cierre` →
+    `↪️ Prompt de OTRO hilo (traspaso) — esta sesión sigue abierta, no la cierres:`
+La forma de una linea (caso 5): `🔁 Como retomar:` solo con `--cierre`; si no,
+`📋 Prompt de retomar (consulta; esta sesión sigue abierta):` o, en un traspaso,
+`↪️ Prompt de OTRO hilo (traspaso; esta sesión sigue abierta, no la cierres):`. La palabra de estado
+sigue justo tras los dos puntos. Fuera del cierre ninguna forma dice «Como retomar» ni «Siguiente
+sesión»: el supervisor lookout las lee como el cierre del agente (ver LINEA_CASO5_TRASPASO).
+
+Uso:  print-como-retomar.py [--cierre] SESSION_FILE
 """
 # sella-huellas: no (solo lee un session file y lo re-imprime; no escribe nada)
 import importlib.util
@@ -57,6 +71,31 @@ for _flujo in (sys.stdout, sys.stderr):
 # ➕ opcional (print-pendiente-opcional.py; ya no sale desde 2.70.0), 🗓️ calendario (print-recordatorios.py).
 CABECERA = "🔁 Siguiente sesión — copia y pega:"
 LINEA_CASO5 = "🔁 Como retomar:"
+CABECERA_CONSULTA = "📋 Prompt de retomar (consulta) — esta sesión sigue abierta:"
+LINEA_CASO5_CONSULTA = "📋 Prompt de retomar (consulta; esta sesión sigue abierta):"
+CABECERA_TRASPASO = "↪️ Prompt de OTRO hilo (traspaso) — esta sesión sigue abierta, no la cierres:"
+LINEA_CASO5_TRASPASO = "↪️ Prompt de OTRO hilo (traspaso; esta sesión sigue abierta, no la cierres):"
+# Fuera del cierre, ninguna forma dice «Como retomar» ni «Siguiente sesión»: esas dos frases son las
+# que el supervisor lookout (retomar.py, HEAD_RE) toma como el bloque de cierre de un agente, y con
+# el decide jubilar la pestaña (retiro.py) o relevarla (relevo.py). Una consulta que dijera
+# «Como retomar: Ninguno» a media sesion le haria creer que el agente termino. La palabra de estado
+# sigue justo tras los dos puntos en las tres formas.
+TRASPASO_RE = re.compile(r"(?m)^status:\s*['\"]?traspaso['\"]?\s*$")
+
+
+def es_traspaso(text):
+    """Ficha de traspaso: su frontmatter (al inicio, entre `---`) dice `status: traspaso`."""
+    m = re.match(r"---\s*\n([\s\S]*?)\n---", text)
+    return bool(m and TRASPASO_RE.search(m.group(1)))
+
+
+def cabeceras(text, cierre):
+    """(cabecera del bloque, prefijo y cola de la forma de una linea) para esta ficha y este modo."""
+    if es_traspaso(text):
+        return CABECERA_TRASPASO, LINEA_CASO5_TRASPASO, ""
+    if cierre:
+        return CABECERA, LINEA_CASO5, ""
+    return CABECERA_CONSULTA, LINEA_CASO5_CONSULTA, ""
 FENCE = "```"
 
 
@@ -120,10 +159,13 @@ def con_afines(inner, text, path):
 
 
 def main():
-    if len(sys.argv) != 2:
-        print("uso: print-como-retomar.py SESSION_FILE", file=sys.stderr)
+    args = sys.argv[1:]
+    cierre = "--cierre" in args
+    args = [a for a in args if a != "--cierre"]
+    if len(args) != 1:
+        print("uso: print-como-retomar.py [--cierre] SESSION_FILE", file=sys.stderr)
         return 2
-    path = sys.argv[1]
+    path = args[0]
     try:
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
@@ -139,10 +181,11 @@ def main():
         print("⚠ print-como-retomar.py: Step 8a todavia no lleno esta seccion.", file=sys.stderr)
         return 1
 
+    cabecera, linea_caso5, cola = cabeceras(text, cierre)
     fence = FENCE_RE.match(body)
     if fence:
         inner = con_afines(fence.group(1).strip("\n"), text, path)
-        print(CABECERA)
+        print(cabecera)
         print(FENCE)
         print(inner)
         print(FENCE)
@@ -152,7 +195,7 @@ def main():
     # El markdown de origen a veces envuelve esta "una linea" en varios renglones fisicos (editor,
     # o una sesion anterior a esta convencion) — colapsar a una sola linea real antes de imprimir,
     # o "Como retomar: " queda pegado al primer renglon y el resto sale suelto debajo, partido.
-    print(f"{LINEA_CASO5} {' '.join(body.split())}")
+    print(f"{linea_caso5} {' '.join(body.split())}{cola}")
     return 0
 
 
