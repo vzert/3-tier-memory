@@ -8,7 +8,7 @@ El plugin solo cambia de texto, no de conducta; `tools/run-tests.sh` corre una p
 ### Fixed
 - CHANGELOG: 52 lineas con el nombre de un proyecto, y 10 que nombraban una instalacion por el
   nombre de su producto, dicen ahora «un proyecto del usuario» (o «proyecto A», «B»... en la tabla
-  de 2.11.0, que compara varios); 48 dicen «el usuario». Sin reflujo: el archivo conserva sus lineas
+  de 2.11.0, que compara varios); 57 lineas con el nombre de pila, con o sin tilde, dicen «el usuario». Sin reflujo: el archivo conserva sus lineas
   y las citas literales de `tools/recall-bench` siguen en su sitio. Las versiones viejas siguen en
   el historial de git; el historial no se reescribio.
 - Comentarios y textos de prueba de `checkpoint-close-guard.sh`, `journal-compact.py`,
@@ -5143,7 +5143,7 @@ test nuevo.
 
 ## [2.35.0] - 2026-09-23
 El snippet `Como retomar` pierde la línea `Sigue abierto:` y el cierre gana un prompt opcional para
-cerrar un pendiente en otra sesión. Víctor lo pidió al revisar el cierre de 2.34.0. El agente que
+cerrar un pendiente en otra sesión. El usuario lo pidió al revisar el cierre de 2.34.0. El agente que
 recibe el snippet solo actúa sobre `Proximo paso`, y al humano una lista de ids no le da nada que
 hacer. Tampoco había ningún prompt para los pendientes que vencen hoy sin relación con la sesión.
 
@@ -5196,7 +5196,7 @@ hacer. Tampoco había ningún prompt para los pendientes que vencen hoy sin rela
 ## [2.34.0] - 2026-09-23
 Resuelve `p-272254efc5`, la salida que 2.33.0 dejó abierta. Una ficha con `Proximo paso: ninguno`
 pasaba todos los checks aunque la sesión hubiera hallado un defecto en vivo sin registrarlo. Caso
-real: en la sesión 5790b9f2, el defecto que Víctor señaló y se "arregló" reescribiendo una regla
+real: en la sesión 5790b9f2, el defecto que el usuario señaló y se "arregló" reescribiendo una regla
 tenía en `## Bugs fixed` la misma forma que los dos defectos verificados.
 
 ### Added
@@ -5254,9 +5254,9 @@ tenía en `## Bugs fixed` la misma forma que los dos defectos verificados.
 
 ## [2.33.1] - 2026-09-23
 Resuelve `p-c72a33ae7a`, un quinto defecto de cierre que salió en vivo en la misma sesión de
-2.33.0. Tras el checkpoint, Víctor hizo el push y el agente resolvió `p-477bb60303`. La respuesta
+2.33.0. Tras el checkpoint, el usuario hizo el push y el agente resolvió `p-477bb60303`. La respuesta
 de ese turno no avisó de que el snippet quedaba viejo ni lo reimprimió: seguía listando el push en
-`Sigue abierto`. Víctor tuvo que señalarlo.
+`Sigue abierto`. El usuario tuvo que señalarlo.
 
 ### Added
 - `checkpoint-audit.py`: check `snippet.ids_vivos`. Marca `SALTADO` si la línea `Sigue abierto:`
@@ -5271,7 +5271,7 @@ de ese turno no avisó de que el snippet quedaba viejo ni lo reimprimió: seguí
     `--id=p-…`, un id en variable y un bucle. El coste es un aviso de más si `--nota` cita un id
     que el snippet también cita.
   - `pendiente.update` no dispara: no cambia si el pendiente está abierto.
-- Fixture real en `bin/fixtures/cierre-9ce2e917/`: el snippet que Víctor tenía, el comando que
+- Fixture real en `bin/fixtures/cierre-9ce2e917/`: el snippet que el usuario tenía, el comando que
   resolvió el pendiente y la respuesta de ese turno.
 
 ### Changed
@@ -5297,7 +5297,7 @@ de ese turno no avisó de que el snippet quedaba viejo ni lo reimprimió: seguí
 
 ## [2.33.0] - 2026-09-22
 Resuelve `p-daf3051915`. Son los 4 defectos de cierre que `/checkpoint-3t` cometió en vivo, en
-su propio cierre, en la sesión 5790b9f2 de este repo. Son los mismos que Víctor ve en otros
+su propio cierre, en la sesión 5790b9f2 de este repo. Son los mismos que el usuario ve en otros
 agentes. 2.32.1 los "arregló" solo con prosa, y el cierre siguiente volvió a fallar. Esta
 versión los convierte en checks y en un hook. Cada forma se reprodujo como fixture con el texto
 real del transcript (`bin/fixtures/cierre-5790b9f2/`).
@@ -5380,7 +5380,7 @@ real del transcript (`bin/fixtures/cierre-5790b9f2/`).
 
 
 ## [2.32.1] - 2026-09-22
-Al cerrar la propia sesión de 2.32.0, Víctor señaló en vivo un tercer defecto del mismo tipo que
+Al cerrar la propia sesión de 2.32.0, el usuario señaló en vivo un tercer defecto del mismo tipo que
 los dos que esa versión acababa de arreglar: el `## Como retomar` que el agente generó promovía a
 `Proximo paso` un pendiente (`p-a4439fa8fd`) cuyo único trabajo era "verificar... una vez OTRA
 instalación actualice el plugin" — bloqueado por una decisión ajena, no accionable de inmediato.
@@ -5403,10 +5403,10 @@ lo impidió porque la frase real no coincidía literal con el patrón que la reg
   regla más explícita se sigue mejor que la anterior.
 
 ## [2.32.0] - 2026-09-22
-Víctor pidió (vía `/goalspec:interview`) revisar el JSONL de las sesiones recientes de
+El usuario pidió (vía `/goalspec:interview`) revisar el JSONL de las sesiones recientes de
 un proyecto del usuario buscando una sospecha de regresión: el mecanismo de "próximo paso lee el plan
 activo" (2.25.0/2.25.1) y el de "no repitas un id que ya tiene su propio recordatorio futuro"
-(2.25.7/8/9) llevan semanas sin tocarse en el template, pero Víctor los vio fallar en vivo — en
+(2.25.7/8/9) llevan semanas sin tocarse en el template, pero el usuario los vio fallar en vivo — en
 la sesión "fase 7" el agente dio un `<next-step>` genérico teniendo el paso concreto documentado
 en el propio plan, y no corrigió hasta que se lo señaló.
 

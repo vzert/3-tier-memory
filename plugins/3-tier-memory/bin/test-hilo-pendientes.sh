@@ -299,7 +299,7 @@ pend Alta p-1111111111 "el paso" 2026-10-14-hoy
 pend Alta p-2222222222 "Confirmar en vivo la version 1.4 en una supervisión real tras /reload-plugins" 2026-10-14-hoy
 pend Media p-3333333333 "Verificar en una instalacion real que el instalador deja el icono" 2026-10-14-hoy
 pend Media p-4444444444 "Probar en una sesion nueva que el aviso sale una vez" 2026-10-14-hoy
-pend Media p-5555555555 "Comprimir la tabla de pedidos — probado en la copia, falta OK de Víctor" 2026-10-14-hoy
+pend Media p-5555555555 "Comprimir la tabla de pedidos — probado en la copia, falta OK del usuario" 2026-10-14-hoy
 pend Media p-6666666666 "Re-disparar el issue cuando el usuario decida" 2026-10-14-hoy
 pend Media p-7777777777 "arreglar el parser" 2026-10-14-hoy
 pend Media p-8888888888 "Publicar la nota, a la espera de la aprobación del cliente" 2026-10-14-hoy
