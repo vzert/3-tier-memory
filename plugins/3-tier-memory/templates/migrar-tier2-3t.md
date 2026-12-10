@@ -126,7 +126,7 @@ topic each line belongs to (the topic file must exist). After their answer, run 
 run with `<topic>` left as is is refused by journal-emit (2.84.0): it would leave a broken link.
 
 A table row, a paragraph of a dated `## ` section, or a list line with no `enlazala` command comes
-instead with `    destino (fila para --destinos, cambia <topic>): <prefix><TAB><topic>` (2.98.0):
+instead with `    destino (fila para --destinos, cambia <topic>): <prefix><TAB><topic>` (2.101.0):
 learning.patch cannot anchor tables or paragraphs. Show these rows to the user and ask which topic
 each line belongs to (the topic file must exist). Only after their answer, write the rows with
 `<topic>` replaced into `${TMPDIR:-/tmp}/migrar-tier2-destinos.tsv` (one `<prefix><TAB><topic>` per

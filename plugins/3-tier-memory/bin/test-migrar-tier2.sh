@@ -18,7 +18,7 @@
 # 10. Una linea de _learnings.md sin enlace (2.78.0): el dry-run imprime la orden learning.patch
 #     que se lo pone; el emisor la acepta, tras compactar la linea se migra y nada queda fuera de
 #     banda (sin --reseal).
-# 11. Parrafos de secciones fechadas, filas de tabla sin enlace y --destinos (2.98.0): una tabla sin
+# 11. Parrafos de secciones fechadas, filas de tabla sin enlace y --destinos (2.101.0): una tabla sin
 #     fila |---| no pega su primera fila como etiqueta; el TSV se arma con lo que imprime el
 #     dry-run; errores del TSV salen 2 sin escribir; la segunda pasada queda en 0. (La 9 comprueba
 #     que una tabla CON |---| sigue llevando la etiqueta de su columna.)
@@ -327,7 +327,7 @@ chk "tras --apply, nada fuera de banda" "0" "$(drift)"
 printf -- '- a mano\n' >> "$LG/_learnings.md"
 chk "control: una edicion a mano si sale fuera de banda" "1" "$(drift)"
 
-echo "== 11. parrafos, tablas sin cabecera y --destinos (2.98.0) =="
+echo "== 11. parrafos, tablas sin cabecera y --destinos (2.101.0) =="
 # Medido 2026-12-09 en un proyecto real: 59 lineas largas de _learnings.md sin via soportada.
 # Filas de tabla sin enlace (learning.patch no ancla tablas) y parrafos de secciones legacy fechadas
 # (`**Titulo.** cuerpo`, sin vineta), con o sin enlace. Y la tabla del indice no tiene fila |---|:
