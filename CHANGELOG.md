@@ -18,7 +18,7 @@ El plugin solo cambia de texto, no de conducta; `tools/run-tests.sh` corre una p
   `print-pendientes-alcance.py`, `repair-plans-index.py`, `test-anchor-heal.sh`) dice ahora
   `proyecto-agentes`, como los `proyecto-edge` y `proyecto-docs` que ya usaba. El producto, sus
   agentes y su variable de entorno se siguen llamando por su nombre.
-- El nombre de pila del usuario sale de 35 ficheros mas (comentarios, plantillas de
+- El nombre de pila del usuario sale de 31 ficheros mas (comentarios, plantillas de
   `/checkpoint-3t`, textos y etiquetas de prueba, y la del caso que usa `tools/mutation-check.sh`).
   Queda solo, en minusculas, en el patron `ESPERA_OK` de `pendientes_afines.py`, que reconoce esa
   palabra en las notas: quitarla cambiaria que esperas detecta, y el usuario decidio dejarla.
