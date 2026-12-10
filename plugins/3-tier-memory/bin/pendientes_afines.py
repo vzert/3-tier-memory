@@ -87,7 +87,7 @@ def fecha_futura(texto, hoy):
     return None
 
 
-# La espera de uso real (2.71.0, decision de Victor del 2026-11-12). `fecha_futura` solo ve una
+# La espera de uso real (2.71.0, decision del usuario del 2026-11-12). `fecha_futura` solo ve una
 # fecha `AAAA-MM-DD`; la regla 216 dejaba dicho que una espera sin fecha ISO dependia de
 # `--revisar`. Caso real (este repo, cierre de 2.70.0 del 2026-11-11): el paso fue "medir con las
 # fichas y transcripciones de los proximos dias cuantos choques quedan con 2.70.0", el pendiente
@@ -174,7 +174,7 @@ def espera_uso(paso, ficha_texto=""):
 
 # El marco del `Proximo paso` (2.60.0, p-88a7cc28c2 + p-3d1c7ab131, research
 # hilo-pendientes-relacionados-medicion, Anexo 2). Redes de FORMATO, no juicio: lo que avisan es un
-# POR-DISENO que el hook de cierre pone en la revision, nunca un SALTADO (decision de Victor del
+# POR-DISENO que el hook de cierre pone en la revision, nunca un SALTADO (decision del usuario del
 # 2026-10-14). La via principal de una espera sigue siendo `_bloqueado:` (regla 216).
 # Una espera escrita solo en el texto: el paso depende de que otro decida, responda o actue.
 # Medido en 163 snippets con respuesta util (de 211): 27 % de problema contra 8 % de un paso
@@ -321,7 +321,7 @@ def pendientes(path):
 
 
 # --- El hilo (2.57.0, p-b282a8cfc4) -----------------------------------------------------------
-# Decidido por Victor el 2026-10-13 sobre la medicion de research/hilo-pendientes-relacionados-
+# Decidido por el usuario el 2026-10-13 sobre la medicion de research/hilo-pendientes-relacionados-
 # medicion: la linea de afines de 2.55.0 dependia solo de `_relacionado`, y ese campo estaba en 3 de
 # 617 pendientes. Lo que se perdia no era el paso: era el paso recibido que no se cerraba (se caia
 # del snippet siguiente y no volvia, 8 casos), los hermanos que se separaban (61 de 119 sesiones) y
@@ -361,7 +361,7 @@ ETIQUETA = re.compile(r"^\s*\**\s*(retomamos:|tarea principal:|lee\s|pr[oó]ximo
 LEE_FICHA = re.compile(r"memory/sessions/([^\s`)\]]+?)\.md")
 
 # --- El cierre de una linea (F5 del plan de hilos, entrega 1) ---------------------------------
-# Diseno [[research/diseno-cierre-hilos-f3]] §3.3, aprobado por Victor el 2026-12-02: si hoy no hay
+# Diseno [[research/diseno-cierre-hilos-f3]] §3.3, aprobado por el usuario el 2026-12-02: si hoy no hay
 # nada que hacer, `## Como retomar` es UNA linea sin bloque que empieza por el estado del hilo.
 # Hasta F5 la unica forma era `Ninguno — …`, y `Ninguno` escondia trabajo aparcado (H1). Las cuatro
 # formas son estas; `Ninguno` queda solo para el hilo cerrado. Las lee checkpoint-audit.py (las
@@ -561,7 +561,7 @@ def hacible(p, hoy):
 def hilo(ficha_texto, pend_path, slug=None, hoy=None):
     """Los pendientes hacibles del hilo PROPIO de la ficha, en el orden de la regla (3). [] sin datos.
 
-    Desde 2.70.0 (decision de Victor del 2026-11-11, auditoria de otro proyecto del 2026-11-10/11)
+    Desde 2.70.0 (decision del usuario del 2026-11-11, auditoria de otro proyecto del 2026-11-10/11)
     el hilo es solo el trabajo de la sesion:
       - lo que nacio en ella (`_origen` = la ficha);
       - el `Proximo paso` que recibio en su snippet (`hilo_paso`): era su tarea, aunque sus
@@ -604,7 +604,7 @@ def hilo(ficha_texto, pend_path, slug=None, hoy=None):
 
 
 # --- La tarea principal (F5 del plan de hilos, entrega 2) --------------------------------------
-# Diseno [[research/diseno-cierre-hilos-f3]] §2, §3.1 y §6, aprobado por Victor el 2026-12-02: la
+# Diseno [[research/diseno-cierre-hilos-f3]] §2, §3.1 y §6, aprobado por el usuario el 2026-12-02: la
 # tarea principal es el HILO anclado en el paso recibido (`hilo_paso`). El cierre la nombra siempre
 # salvo con el hilo cerrado, con su estado; lo hacible hoy va aparte en `Proximo paso`. Estas
 # funciones son puras (reciben la lista de pendientes, no la leen): las usa checkpoint-audit.py
@@ -896,7 +896,7 @@ def primera_orden(ruta):
 
     Se saltan: `isMeta` que no es de otra sesion, resultados de herramientas, `task-notification`
     y los comandos locales (`/clear`, `/mcp`): Claude Code los anota tras un `local-command-caveat`
-    (medido en cloudflare-expert: los 8 locales lo traen, los 154 del plugin no)."""
+    (medido en un proyecto del usuario: los 8 locales lo traen, los 154 del plugin no)."""
     import json
     try:
         with open(ruta, encoding="utf-8", errors="replace") as fh:
@@ -1139,7 +1139,7 @@ def paso_recibido_de(ficha_path=None, transcripcion=None):
 # esperaban un OK, una decision, una prueba en vivo o una sesion real no cerraron ninguno y dieron 5
 # de las 7 fricciones (el usuario pregunta que es, o el agente los reporta como "no avanzaron"). Y en
 # 3 snippets la linea sugeria un id que el `Terminas cuando` del MISMO snippet mandaba a otra sesion.
-# Decidido por Victor el 2026-10-15: esos salen de la linea de extras y van a `quedan N`. No salen
+# Decidido por el usuario el 2026-10-15: esos salen de la linea de extras y van a `quedan N`. No salen
 # del hilo: `checkpoint-audit.py` (`snippet.hilo`) sigue viendo el mismo orden. Sobre esa muestra el
 # filtro, con el texto que cada pendiente tenia en la fecha de su sesion, saca 9 de 35: 3 de las 7
 # fricciones y 1 de los 7 cerrados (uno que el `No repitas` de su snippet mandaba a otro PR); las
@@ -1159,7 +1159,7 @@ EN_VIVO = re.compile(
     re.I)
 # Espera un OK o una decision de otro. Tiene que nombrar el OK o a quien decide: `ESPERA_AJENA` (del
 # marco del paso) sobre el texto de un pendiente casaba "si se quiere", "decidir con datos" o "si
-# GitHub lo acepta", trabajo que el agente si puede hacer. "OK de Victor para el <fecha>" ya dado
+# GitHub lo acepta", trabajo que el agente si puede hacer. "OK del usuario para el <fecha>" ya dado
 # no cuenta: la fecha la cubre `fecha_futura`.
 ESPERA_OK = re.compile(
     r"\b(?:falta|faltan|espera|esperan|esperar|requiere|necesita|pendiente\s+de)\s+"
@@ -1172,7 +1172,7 @@ ESPERA_OK = re.compile(
     r"|\bdepende\s+de\s+que\s+(?:victor|el\s+usuario|user)\s+(?:lo\s+|la\s+)?"
     r"(?:decida|apruebe|autorice|responda|confirme)\b"
     r"|\b(?:pedir(?:le)?|solicitar)\s+(?:el\s+|su\s+)?(?:ok|permiso|autorizacion|aprobacion|visto\s+bueno)\b"
-    # "decision de Victor" a secas casi siempre cita una ya tomada ("por decision de Victor del …").
+    # "decision de <nombre>" a secas casi siempre cita una ya tomada ("por decision de <nombre> del …").
     r"|\bdecision\s+(?:de\s+)?victor\s+pendiente\b|\bpide\s+(?:la\s+|una\s+)?decision\b",
     re.I)
 

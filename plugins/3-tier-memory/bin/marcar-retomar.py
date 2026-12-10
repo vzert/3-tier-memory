@@ -7,7 +7,7 @@ Por que existe: el snippet `Retomamos:` de Step 8 se copia y se pega a mano. Si 
 el snippet se olvida, el paso queda enterrado entre los demas pendientes: el mod pendientes solo ve
 el `Proximo paso` de la ULTIMA ficha, y otra sesion que cierre despues lo desplaza. Con la marca, el
 mod saca ese pendiente en PLANES ACTIVOS (una fila por ficha, con si su sesion sigue abierta) hasta
-que se cierre, y el clic pega el snippet de la ficha nombrada en la marca. Decision de Victor
+que se cierre, y el clic pega el snippet de la ficha nombrada en la marca. Decision del usuario
 (d65-d68, 2026-10-16; seccion propia y no VENCEN desde el mod 0.3.0, d372).
 
 Por que un campo aparte y no `_revisar`: con `_revisar` = hoy, el 🔔 de 8e de CUALQUIER cierre del

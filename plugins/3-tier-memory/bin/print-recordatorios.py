@@ -5,7 +5,7 @@ el cierre de /checkpoint-3t (Step 8c, 2.44.0).
 
 Por que existe: hasta 2.43.0 el agente copiaba a mano los bloques de `## Recordatorios de
 calendario` de la ficha. En la ficha el prompt del evento va dentro de un fence ```, y pegado asi
-salia en color en la terminal, compitiendo con el snippet. Victor (2026-10-01): solo Retomamos va
+salia en color en la terminal, compitiendo con el snippet. El usuario (2026-10-01): solo Retomamos va
 en color; el resto, sin color. Quitar el fence a mano es una segunda redaccion, la que
 print-como-retomar.py ya elimino para el snippet; este script hace lo mismo con el calendario.
 

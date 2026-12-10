@@ -7,14 +7,14 @@ importance: 8
 # Dos regresiones reales del snippet "Como retomar", confirmadas en el JSONL crudo de proyecto-vps (2.32.0)
 
 ## Contexto
-Víctor pidió (vía `/goalspec:interview`) revisar el JSONL de las sesiones recientes de
+El usuario pidió (vía `/goalspec:interview`) revisar el JSONL de las sesiones recientes de
 `proyecto-vps` por una sospecha de regresión: el mecanismo de "próximo paso lee el plan activo"
 (2.25.0/2.25.1) y el de "no repitas un id que ya tiene su propio recordatorio futuro" (2.25.7/8/9)
-llevan semanas sin tocarse en el template, pero Víctor los vio fallar en vivo en la sesión "fase 7".
+llevan semanas sin tocarse en el template, pero el usuario los vio fallar en vivo en la sesión "fase 7".
 
 ## Cambios realizados
 - Localicé el JSONL de `proyecto-vps` (`~/.claude/projects/-Users-will-Projects-proyecto-vps/`,
-  149-202 sesiones) y encontré el turno exacto donde Víctor corrigió al agente ("no hay un paso
+  149-202 sesiones) y encontré el turno exacto donde el usuario corrigió al agente ("no hay un paso
   siguiente de la fase 7 en vez de que me des un prompt genérico"), grepeando mensajes de usuario
   reales, no la ficha ya compactada.
 - Reconstruí el borrador ORIGINAL (pre-corrección) de `2026-09-22-verificacion-cierre-pr238.md`
@@ -41,7 +41,7 @@ llevan semanas sin tocarse en el template, pero Víctor los vio fallar en vivo e
   (`journal-compact.py`, `repair-research-index.py`, `setup-memory.md`, dos tests, y otro párrafo
   de `checkpoint-3t.md`) — ninguno de esos archivos se tocó ni se commiteó.
 - Versión 2.31.9 → 2.32.0, CHANGELOG.
-- **Al cerrar esta misma sesión, Víctor señaló en vivo un tercer defecto, del mismo tipo que los
+- **Al cerrar esta misma sesión, el usuario señaló en vivo un tercer defecto, del mismo tipo que los
   dos que acababa de arreglar**: mi primer `## Como retomar` promovió a `Proximo paso` un
   pendiente (`p-a4439fa8fd`) cuyo único trabajo era "verificar... una vez OTRA instalación
   actualice el plugin" — bloqueado por una decisión ajena, no accionable de inmediato. La regla
@@ -122,7 +122,7 @@ Ninguno.
   proponer siguiente prioridad") → es el síntoma exacto de "fase 7": había trabajo inmediato
   (resolver el defecto recién visto), pero lo di por cerrado con 2.32.1 (solo prosa) y nunca lo
   registré como pendiente, así que la escalera no tenía candidato → registrado como `p-daf3051915`
-  (Alta, sin fecha) y puesto como `Proximo paso`. Víctor lo señaló en vivo por segunda vez.
+  (Alta, sin fecha) y puesto como `Proximo paso`. El usuario lo señaló en vivo por segunda vez.
 - Tercer y cuarto intento de entrega: pegué en la respuesta solo el recordatorio de calendario y
   dejé el snippet de trabajo inmediato dentro de un tool result, que el usuario no ve → es la
   OMISION que Step 8b ya declara como límite; "pega la salida del script" no la impide → queda
@@ -143,7 +143,7 @@ RECONCILIACION: 3 de 109 pendientes abiertos revisados — 106 sin revisar, barr
 ## Como retomar
 
 ```
-Retomamos: /checkpoint-3t cometio en vivo, en su propio cierre, los 4 defectos que Victor ve en otros agentes.
+Retomamos: /checkpoint-3t cometio en vivo, en su propio cierre, los 4 defectos que el usuario ve en otros agentes.
 
 Lee memory/sessions/2026-09-22-snippet-cierre-regresion-proyecto-vps.md para el contexto completo.
 

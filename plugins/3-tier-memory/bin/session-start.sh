@@ -519,7 +519,7 @@ else
   # /consolidate-3t, o una regla viva que "corrige" a otra (H11). Una linea, solo si hay algo, a
   # los dos canales: consolidar pide aprobar fusiones, y eso lo decide la persona. Los pares
   # parecidos NO van aqui (son O(n^2) por topic): los saca /audit-3t y /consolidate-3t. Fuera de
-  # la rama de Paperclip a proposito: sus agentes no consolidan (F7 lo decide Victor).
+  # la rama de Paperclip a proposito: sus agentes no consolidan (F7 lo decide el usuario).
   if [ -f "${CLAUDE_PLUGIN_ROOT}/bin/consolidate-aviso.py" ] && [ -d "$MEMORY_DIR/learnings" ]; then
     CONSOL_AVISO=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/consolidate-aviso.py" --memory-dir "$MEMORY_DIR" --aviso 2>/dev/null | tr -d '\r' | head -1)
     if [ -n "$CONSOL_AVISO" ]; then
@@ -590,7 +590,7 @@ done
 
 if [ -n "$MIGRATED" ]; then
   out "MIGRADO:$MIGRATED (renamed to avoid collisions with global skills)."
-  # Los cambios de comandos llegan tambien a la persona desde 2.63.0: son el "update" que Victor
+  # Los cambios de comandos llegan tambien a la persona desde 2.63.0: son el "update" que el usuario
   # pidio ver al arrancar (d72), y con los pendientes fuera es lo que le dice que algo cambio.
   human "MEMORIA: comandos renombrados con sufijo -3t:$MIGRATED."
   out ""

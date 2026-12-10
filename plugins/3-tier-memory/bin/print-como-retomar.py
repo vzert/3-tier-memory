@@ -25,7 +25,7 @@ empieza por su estado: `Aparcado hasta`, `Esperando a`, `Lo lleva otra sesión` 
 excepcion), la imprime en una sola linea con el emoji del bloque. Si es un bloque de codigo (el
 snippet de 6 lineas, con o sin condicionales), imprime una cabecera con el emoji y el snippet
 DENTRO de un fence ``` (2.44.0): pegado en la respuesta, el fence es lo que sale en color, y es el
-unico bloque del cierre que va en color (Victor lo comprobo el 2026-10-01). Sin separadores ni
+unico bloque del cierre que va en color (el usuario lo comprobo el 2026-10-01). Sin separadores ni
 texto de introduccion: el emoji marca donde empieza el bloque.
 Extras (2.55.0; la regla de hoy es la del hilo, abajo): si el snippet es un bloque y su
 `Proximo paso:` cita un `p-…` o un `plan-…`, mete justo debajo una linea `Si ese paso es corto,
@@ -53,7 +53,7 @@ for _flujo in (sys.stdout, sys.stderr):
     if hasattr(_flujo, "reconfigure"):
         _flujo.reconfigure(encoding="utf-8")
 
-# Un emoji por tipo de bloque del cierre (2.44.0, elegidos por Victor): 🔁 retomar, 🔔 vence hoy y
+# Un emoji por tipo de bloque del cierre (2.44.0, elegidos por el usuario): 🔁 retomar, 🔔 vence hoy y
 # ➕ opcional (print-pendiente-opcional.py; ya no sale desde 2.70.0), 🗓️ calendario (print-recordatorios.py).
 CABECERA = "🔁 Siguiente sesión — copia y pega:"
 LINEA_CASO5 = "🔁 Como retomar:"

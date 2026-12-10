@@ -20,7 +20,7 @@ items. Si ningun research enlazado tiene items sin marcar (o `## Research` dice 
 existe la seccion), no imprime nada y sale 0 -- silencio es el caso normal, a diferencia de
 `## Como retomar` que siempre tiene contenido que imprimir.
 
-Desde 2.44.0 su salida NO se pega en el cierre (Victor, 2026-10-01: repetia lo que ya tenia su
+Desde 2.44.0 su salida NO se pega en el cierre (el usuario, 2026-10-01: repetia lo que ya tenia su
 pendiente). La usa el agente en Step 5 para dar a cada recomendacion sin marcar un pendiente abierto
 que la lleve; checkpoint-audit.py (`research.recomendaciones`) lo exige.
 

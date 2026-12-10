@@ -14,7 +14,7 @@ export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
 #
 # Fuente del contenido: la seccion "## Quick Reference" de _learnings.md, TAL CUAL (curada a
 # mano hoy via /save-learning y /consolidate-3t) -- no un calculo dinamico por `importance`.
-# Decision explicita de Victor (2026-09-17): evita una dependencia nueva contra el indice
+# Decision explicita del usuario (2026-09-17): evita una dependencia nueva contra el indice
 # derivado de recall.
 #
 # Ventana ROTATIVA, no la lista completa: mostrar las 40+ reglas en cada disparo seria ruido.

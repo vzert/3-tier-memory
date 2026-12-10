@@ -225,8 +225,8 @@ def main():
         check("ventana nueva: vence y alta siguen", any(i["grupo"] == "vence" for i in dv["items"]))
         check("sin --session-id: sin hilo",
               sin["ficha"] is None and all(i["grupo"] != "hilo" for i in sin["items"] + sin["resto"]))
-        # Una ventana sin ficha cuyos prompts citan un id: ese id hace de paso (decision 2A de
-        # Victor: "ids en sus prompts o su ficha"). p-aaaaaaaaaa liga a p-bbbbbbbbbb, pero desde
+        # Una ventana sin ficha cuyos prompts citan un id: ese id hace de paso (decision 2A del
+        # usuario: "ids en sus prompts o su ficha"). p-aaaaaaaaaa liga a p-bbbbbbbbbb, pero desde
         # 3-tier-memory 2.70.0 un ligado por `_relacionado` no entra solo al hilo.
         transcripcion("solo-ids", [u("mira p-aaaaaaaaaa por favor")], hace=0)
         di = correr(mem, lib, "--session-id", "solo-ids", "--projects-root", raiz, "--max", "20")

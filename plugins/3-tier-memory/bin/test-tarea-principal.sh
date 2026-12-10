@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prueba de F5 del plan de hilos, entrega 2 (diseno [[research/diseno-cierre-hilos-f3]] §6-§8,
-# aprobado por Victor el 2026-12-02; plan aprobado por el usuario el 2026-12-06, d50):
+# aprobado por el usuario el 2026-12-02; plan aprobado por el usuario el 2026-12-06, d50):
 #
 #  1. checkpoint-audit.py `snippet.tarea_principal` BLOQUEA (SALTADO) en fichas desde
 #     DESDE_TAREA_PRINCIPAL cuando la ficha recibio un paso (`hilo_paso`) o guarda su primera orden
