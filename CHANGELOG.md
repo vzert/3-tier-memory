@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.92.0] - 2026-12-08
+## [2.99.0] - 2026-12-09
 El aviso de trabajo posterior al checkpoint (H6, 2.73.0) cuenta las escrituras por MCP
 (`p-7dfbd3f709`, opcion A de la decision d79). Medido en uso real: una sesion cambio produccion con
 siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo por un Bash de backup.
@@ -28,6 +28,17 @@ siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo po
   GraphQL no cuenta.
 - `tabs_create_mcp` (abrir una pestana del navegador) cuenta: un aviso de mas posible. Lo mismo un
   nombre con `pin`, `label` o `post` como sustantivo.
+## [2.97.0] - 2026-12-09
+`test-expire-reopen.sh` con fechas relativas a hoy: la suite tenia una bomba de tiempo.
+
+### Fixed
+- El pendiente "nuevo" del fixture llevaba `_creado: 2026-09-10` fijo y la prueba lo caduca con
+  `--days 90`: el 2026-12-10 UTC cumplio 91 dias y la suite fallo ("el nuevo sigue", "indice byte a
+  byte"), en el CI de main y de todos los PR. Con la hora de Mexico aun pasaba, por eso no se vio en
+  local. Ahora es hoy menos 10 dias.
+- El `_revisar` "futuro" del caso de la valvula era `2027-01-01` y habria fallado igual desde esa
+  fecha. Ahora es hoy mas un ano.
+
 ## [2.91.0] - 2026-12-07
 `learning.retire --motivo duplicada|superada` exigia `--por N`, el numero de la regla que queda. Un
 topic escrito con vinetas no tiene numeros: `--por` no podia nombrar esa regla y el compactador iba a
