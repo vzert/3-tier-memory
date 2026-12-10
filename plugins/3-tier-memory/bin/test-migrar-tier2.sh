@@ -328,7 +328,7 @@ chk "control: una edicion a mano si sale fuera de banda" "1" "$(drift)"
 #     Quick Reference que cita de paso y termina en "Ver [[tema]]": iba al de paso. Control: en una
 #     fila de tabla sigue mandando la primera celda-enlace.
 MP="$T/mp"; mkdir -p "$MP/learnings"
-for t in propia otro solo paso tema fila; do
+for t in propia otro solo paso tema fila ancla punto largo; do
   printf -- '---\ntype: learning\n---\n# %s\n\n## Related\n\n- [[_learnings]]\n' "$t" > "$MP/learnings/$t.md"
 done
 {
@@ -339,6 +339,10 @@ done
   printf -- '## Reglas\n\n'
   printf -- '- [Propia](learnings/propia.md) — %s como en [[learnings/otro]]\n' "$(largo PO 140)"
   printf -- '- [Solo](learnings/solo.md) — %s\n' "$(largo SO 140)"
+  printf -- '- [Ancla](learnings/ancla.md#sec) — %s como en [[learnings/otro]]\n' "$(largo AN 140)"
+  printf -- '- [Punto](./learnings/punto.md) — %s como en [[learnings/otro]]\n' "$(largo PU 140)"
+  # Titulo de enlace largo con ". " pasado el minimo de corte: titulo() cortaba dentro del enlace.
+  printf -- '- [%s. y mas](learnings/largo.md) — %s\n' "$(largo TL 25)" "$(largo LA 140)"
 } > "$MP/_learnings.md"
 OUT=$(python3 "$BIN/migrar-tier2.py" "$MP")
 chk "enlace propio + [[otro]]: va a propia.md" "1" "$(echo "$OUT" | grep -c 'mueve -> learnings/propia.md')"
@@ -346,11 +350,17 @@ chk "enlace propio + [[otro]]: nada va a otro.md" "0" "$(echo "$OUT" | grep -c '
 chk "solo enlace propio: se mueve a solo.md" "1" "$(echo "$OUT" | grep -c 'mueve -> learnings/solo.md')"
 chk "Quick Reference: manda el Ver [[tema]] final" "1" "$(echo "$OUT" | grep -c 'mueve -> learnings/tema.md')"
 chk "fila de tabla: manda la primera celda-enlace" "1" "$(echo "$OUT" | grep -c 'mueve -> learnings/fila.md')"
+chk "enlace propio con #ancla: va a ancla.md" "1" "$(echo "$OUT" | grep -c 'mueve -> learnings/ancla.md')"
+chk "enlace propio con ./: va a punto.md" "1" "$(echo "$OUT" | grep -c 'mueve -> learnings/punto.md')"
 chk "ningun no-migrable" "0" "$(echo "$OUT" | grep -c 'no-migrable')"
 python3 "$BIN/migrar-tier2.py" "$MP" --apply >/dev/null 2>&1
 chk "--apply: cada texto en su tema" "1|1|1|1" "$(grep -c FIN-PO "$MP/learnings/propia.md")|$(grep -c FIN-SO "$MP/learnings/solo.md")|$(grep -c FIN-QV "$MP/learnings/tema.md")|$(grep -c FIN-FT "$MP/learnings/fila.md")"
 chk "--apply: nada en los citados de paso" "0" "$(cat "$MP/learnings/otro.md" "$MP/learnings/paso.md" | grep -c 'FIN-')"
-chk "--apply: la linea acortada conserva el enlace propio" "2" "$(grep -c '^- \[[A-Za-z]*\](learnings/' "$MP/_learnings.md")"
+chk "--apply: la linea acortada conserva el enlace propio" "3" "$(grep -c '^- \[[A-Za-z]*\](learnings/' "$MP/_learnings.md")"
+chk "--apply: el titulo largo no parte su enlace" "1" "$(grep -c '^- \[TL .*\](learnings/largo.md)' "$MP/_learnings.md")"
+chk "--apply: el texto largo esta en largo.md" "1" "$(grep -c FIN-LA "$MP/learnings/largo.md")"
+OUT=$(python3 "$BIN/migrar-tier2.py" "$MP")
+chk "segunda pasada: ningun no-migrable" "0" "$(echo "$OUT" | grep -c 'no-migrable')"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

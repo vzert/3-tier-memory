@@ -78,7 +78,10 @@ REGLA_RE = re.compile(r"<!--\s*regla:\s*([A-Za-z0-9_.-]+)(?:#\d+)?\s*-->")
 LINK_RE = {"learnings": re.compile(r"\[\[learnings/([^\]|#]+)"),
            "research": re.compile(r"\[\[research/([^\]|#]+)")}
 # El enlace propio con que abre una linea de indice: `- [Titulo](learnings/x.md) — ...`.
-PROPIO_RE = re.compile(r"^\s*(?:\d+\.|[-*])\s+\[[^\]]*\]\(learnings/([^)#]+)\)")
+# Acepta `./learnings/x.md` y `learnings/x.md#ancla`: sin eso esas lineas volvian al `[[...]]` de paso.
+PROPIO_RE = re.compile(r"^\s*(?:\d+\.|[-*])\s+\[[^\]]*\]\((?:\./)?learnings/([^)#\s]+)(?:#[^)]*)?\)")
+# Un enlace markdown `[texto](ruta)`: titulo() no lo parte (2.104.0).
+ENLACE_MD_RE = re.compile(r"\[[^\]]*\]\([^)]*\)")
 SOLO_ENLACE_RE = re.compile(r"^\s*\[\[[^\]]+\]\]\s*$")
 CLAVES_META = "origen|creado|id|revisar|actualizado|bloqueado|relacionado|retomar"
 # Un metadato termina en el `_` que va seguido de espacio o fin: `[[sessions/a_b]]` lleva `_` dentro.
@@ -115,7 +118,7 @@ def normalizar(texto):
 
 def titulo(texto, lim=LIM_TITULO):
     """Recorta a <= lim caracteres por un final de frase o de clausula, nunca a mitad de un
-    `[[enlace]]`, sin dejar `**` o comillas invertidas abiertas ni un `\\` suelto al final (en una
+    `[[enlace]]` ni de un `[texto](ruta)`, sin dejar `**` o comillas invertidas abiertas ni un `\\` suelto al final (en una
     celda escaparia el `|` que la cierra)."""
     t = texto.strip()
     if len(t) <= lim:
@@ -130,6 +133,12 @@ def titulo(texto, lim=LIM_TITULO):
         k = corte.rfind(" ")
     if k >= MIN_CORTE:
         corte = corte[:k]
+    # Un corte dentro de `[texto](ruta)` borraba la ruta: la linea perdia su enlace propio y en la
+    # pasada siguiente ya no apuntaba a nada. Se conserva el enlace entero aunque pase de `lim`.
+    for e in ENLACE_MD_RE.finditer(t):
+        if e.start() < len(corte) < e.end():
+            corte = t[:e.end()]
+            break
     if corte.count("[[") > corte.count("]]"):
         corte = corte[:corte.rfind("[[")]
     corte = corte.rstrip(" \\,;:—-")
