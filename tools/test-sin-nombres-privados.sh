@@ -5,7 +5,8 @@
 # instalacion real queda publicado; despues solo se puede borrar del arbol, no del historial.
 #
 # La lista de nombres NO va en el repo (seria publicarlos): se lee de NOMBRES_PRIVADOS o, si no
-# esta, de ~/.config/3-tier-memory/nombres-privados.txt. Un nombre por linea; `#` y lineas vacias
+# esta, de $XDG_CONFIG_HOME/3-tier-memory/nombres-privados.txt (sin XDG_CONFIG_HOME, la carpeta
+# .config de la cuenta). Un nombre por linea; `#` y lineas vacias
 # se ignoran; sin distinguir mayusculas; casa el nombre tambien dentro de otra palabra (`_nombre_`,
 # `nombre-c3`), asi que un nombre corto puede dar falsos positivos. Sin lista, la prueba sale SKIP.
 #
@@ -13,10 +14,11 @@
 # fichero temporal y exige encontrarlo. Si no lo encuentra, falla (un buscador roto no da verde).
 set -u
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
-LISTA="${NOMBRES_PRIVADOS:-$HOME/.config/3-tier-memory/nombres-privados.txt}"
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+LISTA="${NOMBRES_PRIVADOS:-$CONFIG/3-tier-memory/nombres-privados.txt}"
 
 if [ ! -s "$LISTA" ]; then
-  echo "SKIP: sin lista de nombres privados (NOMBRES_PRIVADOS o ~/.config/3-tier-memory/nombres-privados.txt)"
+  echo 'SKIP: sin lista de nombres privados (NOMBRES_PRIVADOS o $XDG_CONFIG_HOME/3-tier-memory/nombres-privados.txt)'
   exit 0
 fi
 case "$(cd "$(dirname "$LISTA")" && pwd)/" in

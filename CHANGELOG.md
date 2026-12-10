@@ -26,7 +26,7 @@ El plugin solo cambia de texto, no de conducta; `tools/run-tests.sh` corre una p
 ### Added
 - `tools/test-sin-nombres-privados.sh`, en `tools/run-tests.sh`: falla si un fichero trackeado
   nombra un proyecto de la lista. La lista no va en el repo: se lee de `NOMBRES_PRIVADOS` o de
-  `~/.config/3-tier-memory/nombres-privados.txt` (fuera del repo; si esta dentro, falla). Sin lista
+  `$XDG_CONFIG_HOME/3-tier-memory/nombres-privados.txt` (fuera del repo; si esta dentro, falla). Sin lista
   sale SKIP. Antes de buscar planta un nombre en un temporal y exige encontrarlo.
 
 ## [2.99.0] - 2026-12-09
