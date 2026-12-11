@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.109.0] - 2026-12-10
+## [2.105.0] - 2026-12-10
 `test-tomado-por.sh` en verde en macOS y en Windows. Tras 2.88.0, el job de macOS de platforms en main fallaba
 con «rc=0 sin linea de resumen»: los 42 asertos pasaban, pero el bash 3.2 de macOS imprimia
 «Terminated: 15 sleep 600» al matar, en el trap de salida, el `sleep` que hace de pid vivo, y esa

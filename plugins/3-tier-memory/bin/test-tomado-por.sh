@@ -17,7 +17,7 @@ BIN="$(cd "$(dirname "$0")" && pwd)"
 T=$(mktemp -d)
 # El pid vivo va FUERA de la tabla de trabajos de esta shell: con `sleep 600 &` el bash 3.2 de macOS
 # imprimia «Terminated: 15 sleep 600» al matarlo en el trap de salida, DESPUES de RESULTADO, y
-# run-tests lo leia como «sin linea de resumen» (platforms en main tras 2.88.0, 2.94.0).
+# run-tests lo leia como «sin linea de resumen» (platforms en main tras 2.88.0, 2.105.0).
 VIVO=$(sh -c 'sleep 600 >/dev/null 2>&1 & echo $!')
 trap 'kill $VIVO 2>/dev/null; rm -rf "$T"' EXIT
 sh -c 'exit 0' & MUERTO=$!; wait $MUERTO 2>/dev/null
@@ -58,7 +58,7 @@ print(json.dumps(d))" "$1" "$P" "$3" "$T/tx-$1.jsonl")
 }
 # El texto va por stdin, no como argumento: Git Bash convierte un argumento que empieza por «/» en una
 # ruta de Windows antes de pasarlo a python3, y «/checkpoint-3t» no llegaba como tal (platforms en main
-# tras 2.88.0, 2.94.0). Un prompt real llega por el stdin del hook, sin esa conversion.
+# tras 2.88.0, 2.105.0). Un prompt real llega por el stdin del hook, sin esa conversion.
 prompt() { printf '%s' "$1" | python3 -c 'import json,sys;print(json.dumps({"hook_event_name":"UserPromptSubmit","prompt":sys.stdin.read()}))'; }
 bash_ev() { python3 -c 'import json,sys;print(json.dumps({"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":sys.argv[1]},"tool_response":{"stdout":sys.argv[2],"stderr":sys.argv[3] if len(sys.argv)>3 else ""}}))' "$@"; }
 # edit_ev RUTA [HERRAMIENTA] [TEXTO]: un Edit/Write; TEXTO va en new_string (citar el id no marca).
