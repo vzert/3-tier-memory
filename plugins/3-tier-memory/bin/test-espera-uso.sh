@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prueba de 2.71.0: un `Proximo paso` que espera uso real o tiempo, sin fecha ISO, es SALTADO
-# (decision de Victor del 2026-11-12).
+# (decision del usuario del 2026-11-12).
 #
 # Caso real (este repo, cierre de 2.70.0 del 2026-11-11): el paso fue "medir con las fichas y
 # transcripciones de los proximos dias cuantos choques quedan con 2.70.0", el pendiente nacio sin

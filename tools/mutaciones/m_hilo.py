@@ -1,5 +1,5 @@
 import io, sys
-# El hilo de pendientes (2.57.0, p-b282a8cfc4). Cada mutacion apaga una pieza de la regla de Victor
+# El hilo de pendientes (2.57.0, p-b282a8cfc4). Cada mutacion apaga una pieza de la regla del usuario
 # y su aserto de test-hilo-pendientes.sh tiene que caer: (1) la liga al nacer y su guardia contra
 # fichas de otra sesion; el sello (campo partido, snippet pegado, saltos); (2) el salto directo (2.62.0);
 # (3) el empate nuevo/heredado y el heredado saltado, y el chequeo del audit; (4) el paso recibido

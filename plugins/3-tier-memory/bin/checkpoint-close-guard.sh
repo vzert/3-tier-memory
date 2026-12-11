@@ -35,7 +35,7 @@
 # tras un mensaje de teammate o del supervisor (que no abre turno) volvia a pedir la revision en
 # cada Stop (p-c42ead8e3d, p-66dd0052b6).
 # Y una excepcion a «se calla» (H6, 2.73.0): si despues de ese cierre hay TRABAJO (Edit/Write fuera
-# de memory/, o un Bash que cambia algo; ver `es_trabajo`) bloquea una sola vez por checkpoint: pide
+# de memory/, un Bash que cambia algo o un MCP que escribe; ver `es_trabajo`) bloquea una sola vez por checkpoint: pide
 # decirle al usuario que la ficha no recoge ese trabajo y actualizarla en un turno propio. La marca MARCA_H6 en `hookErrors` de su propio bloqueo es lo que
 # hace que los Stop siguientes callen; un checkpoint nuevo reinicia la cuenta.
 #
@@ -727,13 +727,13 @@ if disparo and any(stop_final(r) for r in recs[ult_disparo + 1:]):
     disparo = False
 
 # (2) Trabajo despues del checkpoint (H6). En df696497 el guard bloqueo una vez en el checkpoint y
-# callo en los 6 cierres de turno siguientes, con cambios en produccion por medio; Victor tuvo que
+# callo en los 6 cierres de turno siguientes, con cambios en produccion por medio; el usuario tuvo que
 # preguntar «¿falta algo de tu checkpoint?». Avisa UNA vez por checkpoint: el primer Stop no
 # reentrante con trabajo despues de que el turno del checkpoint termino. Bloquea (no `systemMessage`)
 # porque el bloqueo deja rastro en el transcript (`hookErrors` con MARCA_H6) y es lo que hace que el
 # siguiente Stop calle; ademas el que tiene que actualizar la ficha es el agente, no el usuario.
 #
-# QUE ES TRABAJO (medido el 2026-11-30 sobre 284 sesiones de cloudflare-expert con checkpoint:
+# QUE ES TRABAJO (medido el 2026-11-30 sobre 284 sesiones de un proyecto del usuario con checkpoint:
 # avisaria en 11; con «cualquier Bash» serian 32, casi todas consultas; con solo Edit/Write, 4, y
 # df696497 quedaba fuera porque cambio produccion con heredocs de python):
 #   - Edit/Write/MultiEdit/NotebookEdit aplicado (tool_result sin is_error) fuera de `memory/`,
@@ -744,6 +744,14 @@ if disparo and any(stop_final(r) for r in recs[ult_disparo + 1:]):
 #     POST/PUT/PATCH/DELETE, o en el codigo de un heredoc `open(…, 'w')`, `write_text(`,
 #     `method='PUT'`, `requests.post(`. Un comando que nombra `memory/` o `journal-` es
 #     mantenimiento de la memoria y no cuenta.
+#   - una herramienta MCP aplicada que escribe (2.99.0, p-7dfbd3f709): en d5707bc3 siete
+#     `chatbase_update_source` cambiaron produccion y el aviso salio solo por un Bash de backup. Se
+#     lee el nombre de la herramienta (lo que va tras `mcp__<servidor>__`), partido en palabras por
+#     `_`, `-`, `.` y camelCase: decide el PRIMER verbo conocido. Si es de lectura (get, list,
+#     search…) no cuenta; si es de escritura (update, create, delete, send…) cuenta. Sin verbo
+#     conocido, cuenta `execute_workflow` (correr un flujo) o una entrada con `method: POST|PUT|
+#     PATCH|DELETE` que no va a GraphQL (opcion B); si no, no cuenta (`chatbase_chat`). El nombre del
+#     servidor no se lee.
 # Limites declarados: un script que escribe sin esas formas (un `python3 aplicar.py`) no cuenta; una
 # redireccion a un archivo del scratchpad nombrado con variable si cuenta (un aviso de mas).
 MARCA_H6 = "3t-aviso-trabajo-posterior"  # unica: «trabajo-tras-checkpoint» ya sale en la plantilla del checkpoint
@@ -783,6 +791,60 @@ _CAMBIO_CODIGO = re.compile(
     r"|\bdocker\s+(?:compose\s+(?:up|down|restart)|run|restart|rm|stop|start)\b")
 
 
+_MCP_LECTURA = frozenset(
+    "get list search read query fetch find describe check count view show lookup inspect "
+    "preview estimate simulate validate whoami status stats".split())
+_MCP_ESCRITURA = frozenset(
+    "add append apply archive assign cancel clear create delete deploy disable drop duplicate edit "
+    "enable forward import insert label mark merge move patch pin post publish purge push put "
+    "register remove rename replace reply reset restore revoke save send set share submit trash "
+    "unlabel unpin unshare untrash update upload upsert write".split())
+
+
+# Opcion B (2.99.0): una herramienta generica sin verbo conocido (`execute` de una API, un `exec`) se
+# lee por su entrada: escribe si trae `method: POST|PUT|PATCH|DELETE` y esa peticion no va a GraphQL
+# (en la API de Cloudflare la lectura de analitica es un POST a /graphql). Medido el 2026-12-07 en
+# transcripciones reales: ~400 `execute`, ~25 % escriben; el resto son GET o POST a GraphQL.
+_MCP_METODO = re.compile(r"""\bmethod["']?\s*[:=]\s*["'`](POST|PUT|PATCH|DELETE)["'`]""", re.I)
+# Herramientas sin verbo de escritura que siempre cambian algo: correr un flujo de n8n.
+_MCP_SIEMPRE = frozenset({"execute_workflow"})
+
+
+def _textos(v):
+    """Los textos de la entrada tal cual: `json.dumps` escaparia las comillas (`\\"POST\\"`)."""
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            # El metodo como clave (`{"method": "POST"}`, revisor externo r2): se lee como en un texto.
+            if isinstance(k, str) and k.lower() == "method" and isinstance(x, str):
+                yield f'method: "{x}"'
+            else:
+                yield from _textos(x)
+    elif isinstance(v, (list, tuple)):
+        for x in v:
+            yield from _textos(x)
+
+
+def _mcp_escribe(nombre, inp=None):
+    partes = nombre.split("__", 2)
+    if len(partes) < 3 or partes[0] != "mcp":
+        return False
+    for p in re.split(r"[_\-.]+|(?<=[a-z0-9])(?=[A-Z])", partes[2]):
+        p = p.lower()
+        if p in _MCP_LECTURA:
+            return False
+        if p in _MCP_ESCRITURA:
+            return True
+    if partes[2].lower() in _MCP_SIEMPRE:
+        return True
+    texto = "\n".join(_textos(inp))
+    for m in _MCP_METODO.finditer(texto):
+        if "graphql" not in texto[max(0, m.start() - 120):m.end() + 120].lower():
+            return True
+    return False
+
+
 def es_trabajo(nombre, inp):
     if nombre in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         ruta = str(inp.get("file_path") or inp.get("notebook_path") or "")
@@ -799,7 +861,7 @@ def es_trabajo(nombre, inp):
         shell = _COMILLAS.sub(lambda m: "/tmp/x" if re.match(r"['\"](?:/private)?/tmp/", m.group(0)) else "''",
                               _HEREDOC.sub(lambda m: m.group(1), cmd))
         return bool(_CAMBIO_SHELL.search(shell) or _CAMBIO_CODIGO.search(cmd))
-    return False
+    return _mcp_escribe(nombre, inp)
 
 
 def _avisado(r):
@@ -908,7 +970,7 @@ avisos_marco = []
 # el bloqueo espera a alguien que no es el usuario (caso real: proyecto-vps, p-9a2f3e5c68).
 avisos_bloqueo = []
 # Avisos `snippet.paso_compartido` (2.63.22): otra ficha de hoy ya deja el mismo `Proximo paso`.
-# Mismo camino: viajan en la revision y no suman un rechazo (decision de Victor, d267; caso real:
+# Mismo camino: viajan en la revision y no suman un rechazo (decision del usuario, d267; caso real:
 # otro proyecto, 2026-10-20, dos cierres con 23 s de diferencia sobre el mismo `p-…`).
 avisos_compartido = []
 # Avisos `paso_no_trabajado` y `paso_otra_ventana` (2.63.43): el paso no es
@@ -926,7 +988,7 @@ presentes = []      # (orden, lineas, texto) de cada bloque del cierre, para med
 # scripts y una linea corta. Mas que eso ya empuja el cierre hacia arriba (adversario de 2.43.0:
 # el cierre duplicado y seguido de mas texto pasaba sin aviso).
 COLA_MAX = 300
-# Capas y emojis del cierre (2.44.0, reglas de Victor del 2026-10-01): cada bloque abre con su emoji
+# Capas y emojis del cierre (2.44.0, reglas del usuario del 2026-10-01): cada bloque abre con su emoji
 # (🔁 snippet, 🔔/➕ pendiente, 🗓️ calendario) y el snippet va en un fence. Desde este corte el hook
 # exige tambien esas cabeceras; en una ficha anterior, la respuesta se escribio con el formato viejo
 # y solo se exige el contenido (las cabeceras se quitan y el `🔁 ` delante de la linea del caso 5).
@@ -1307,7 +1369,7 @@ if reentrante and presentes and not anexo:
         otros.append(f"el snippet sale {v.count(snip[0])} veces despues de la revision")
     if bloques and not otros and len(v) - cursor > COLA_MAX:
         otros.append(f"despues del ultimo bloque siguen {len(v) - cursor} caracteres de texto")
-    # Solo el snippet va en color (2.44.0, regla 6 de Victor): desde la ultima cabecera 🔁 tras la
+    # Solo el snippet va en color (2.44.0, regla 6 del usuario): desde la ultima cabecera 🔁 tras la
     # revision, los unicos fences permitidos son los dos del snippet (ninguno en el caso 5). Un
     # 🔔 o un 🗓️ envuelto en un fence tambien saldria en color (adversario externo de 2.44.0).
     if cierre_nuevo and not otros:
@@ -1321,7 +1383,7 @@ if reentrante and presentes and not anexo:
             if fences > permitidos:
                 # Todos los bloques estan, en orden y al final: el cierre ya lo tiene el usuario.
                 # Reimprimirlo en el aviso (gris, debajo) entierra el snippet azul que el aviso
-                # protege (Victor, 2026-10-28: el agente envolvia el prompt del 🗓️ en un fence).
+                # protege (el usuario, 2026-10-28: el agente envolvia el prompt del 🗓️ en un fence).
                 # Una linea, sin anexo (2.68.1).
                 fence_extra = fences - permitidos
                 problemas.append(f"el cierre esta completo arriba, pero lleva {fence_extra} linea(s) "

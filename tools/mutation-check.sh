@@ -370,7 +370,7 @@ caso "tarea: marcar-retomar consume hilo_hoy" marcar-retomar.py m_linea_estado.p
 caso "hilo: --transcript con guardia" journal-emit.py m_hilo.py $T "--transcript a mano pasa por la misma guardia de fecha" liga-sin-guardia
 caso "sid: lee CLAUDE_CODE_SESSION_ID" journal-emit.py m_hilo.py $T "solo CLAUDE_CODE_SESSION_ID: el evento lleva ese id" sid-sin-claude-code
 caso "sid: lo explicito gana" journal-emit.py m_hilo.py $T "THREET_SESSION_ID gana a CLAUDE_CODE_SESSION_ID" sid-claude-code-gana
-caso "marco: espera de Victor" pendientes_afines.py m_hilo.py $T "espera de Victor sin _bloqueado: POR-DISENO" marco-sin-espera
+caso "marco: espera del usuario" pendientes_afines.py m_hilo.py $T "espera del usuario sin _bloqueado: POR-DISENO" marco-sin-espera
 caso "marco: varios ids" pendientes_afines.py m_hilo.py $T "dos pendientes, el segundo en otra linea del campo: POR-DISENO" marco-sin-ids
 caso "marco: ver tambien" pendientes_afines.py m_hilo.py $T "ver tambien no cuenta como segundo objetivo: HECHO" marco-con-ver-tambien
 caso "marco: lista" pendientes_afines.py m_hilo.py $T "lista \(1\)… \(2\)…: POR-DISENO" marco-sin-lista
@@ -464,6 +464,9 @@ echo
 echo "learning.retire / --supersedes (2.45.0): cada pieza que retira, valida o lee el marcador"
 caso "recall sin filtro"       build-recall-index.py m_learning_retire.py test-learning-retire.sh "la retirada con el marcador nuevo no esta" recall-sin-filtro
 caso "--por sin validar"       journal-compact.py m_learning_retire.py test-learning-retire.sh "motivo no-anchor que nombra #99" por-sin-validar
+caso "por-prefijo: misma regla" journal-compact.py m_learning_retire.py test-learning-retire.sh "por-prefijo que es la misma regla: ciclo" por-prefijo-sin-propio
+caso "por-prefijo: ambiguo"    journal-compact.py m_learning_retire.py test-learning-retire.sh "por-prefijo que casa dos reglas" por-prefijo-sin-unica
+caso "por-prefijo: retirada"   journal-compact.py m_learning_retire.py test-learning-retire.sh "por-prefijo a una regla ya retirada" por-prefijo-sin-viva
 caso "ciclo sin detectar"      journal-compact.py m_learning_retire.py test-learning-retire.sh "A por B con B retirada por A: ciclo" ciclo-sin-detectar
 caso "update pierde la marca"  journal-compact.py m_learning_retire.py test-learning-retire.sh "texto nuevo \+ el mismo marcador" update-pierde-marca
 caso "replay de update"        journal-compact.py m_learning_retire.py test-learning-retire.sh "replay del retire y del update" replay-update-retirada

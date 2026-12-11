@@ -45,6 +45,13 @@ month: 2026-01
 |---|---|---|---|---|---|---|
 | 1 | Item viejo con `pipe \| dentro` y **negritas** _id: p-2222222222_ | Media | 2026-01-02 | [[sessions/2026-01-02-y]] | | |
 EOF
+# Fechas relativas a hoy (2.97.0). El pendiente "nuevo" llevaba `_creado: 2026-09-10` fijo y con
+# --days 90 caduco el 2026-12-10 UTC: el CI de main y de todos los PR se puso rojo ese dia (en la
+# hora de Mexico aun pasaba). Hoy menos 10 dias nunca llega a 90; el `_revisar` "futuro" del caso
+# de la valvula, que era 2027-01-01, pasa a hoy mas un ano por la misma razon.
+NUEVO=$(python3 -c 'import datetime; print(datetime.date.today() - datetime.timedelta(days=10))')
+FUTURO=$(python3 -c 'import datetime; print(datetime.date.today() + datetime.timedelta(days=365))')
+edita "$MEM/_pendientes.md" -e "s|sessions/2026-09-10-x|sessions/$NUEVO-x|" -e "s|_creado: 2026-09-10_|_creado: ${NUEVO}_|"
 cp "$MEM/_pendientes.md" "$T/antes-index.md"
 cp "$MEM/pendientes/2026-01.md" "$T/antes-mensual.md"
 
@@ -73,7 +80,7 @@ python3 "$BIN/journal-compact.py" --memory-dir "$MEM" --quiet >/dev/null 2>&1
 chk "reopen dos veces no duplica" "1" "$(grep -c 'p-2222222222' "$MEM/_pendientes.md")"
 
 echo "== valvula _revisar futuro =="
-edita "$MEM/_pendientes.md" -e 's|_creado: 2026-01-02_|_creado: 2026-01-02_ — _revisar: 2027-01-01_|'
+edita "$MEM/_pendientes.md" -e "s|_creado: 2026-01-02_|_creado: 2026-01-02_ — _revisar: ${FUTURO}_|"
 python3 "$BIN/expire-pendientes.py" --memory-dir "$MEM" --modo edad --days 90 --apply >/dev/null 2>&1
 python3 "$BIN/journal-compact.py" --memory-dir "$MEM" --quiet >/dev/null 2>&1
 chk "no caduca con _revisar futuro" "1" "$(grep -c 'p-2222222222' "$MEM/_pendientes.md")"

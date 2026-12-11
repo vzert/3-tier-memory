@@ -35,7 +35,7 @@ no dependen de `Retomamos:`:
   hilo_planes: plan-…, …     los planes cuyo archivo la sesion edito (paso_ajeno.planes_editados).
 
 Con ellos el hilo (pendientes_afines.hilo) es el trabajo propio de la sesion y no lo que el
-snippet anterior le paso (decision de Victor del 2026-11-11). Van a stderr como `trabajados=N
+snippet anterior le paso (decision del usuario del 2026-11-11). Van a stderr como `trabajados=N
 planes=M`; la linea de stdout no cambia.
 
 Desde 2.74.0 (F4 del plan de hilos, p-50866d76cb), una sesion que NO arranco con un snippet
