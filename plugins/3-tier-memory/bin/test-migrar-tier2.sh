@@ -18,7 +18,7 @@
 # 10. Una linea de _learnings.md sin enlace (2.78.0): el dry-run imprime la orden learning.patch
 #     que se lo pone; el emisor la acepta, tras compactar la linea se migra y nada queda fuera de
 #     banda (sin --reseal).
-# 11. Parrafos de secciones fechadas, filas de tabla sin enlace y --destinos (2.105.0): una tabla sin
+# 11. Parrafos de secciones fechadas, filas de tabla sin enlace y --destinos (2.110.0): una tabla sin
 #     fila |---| no pega su primera fila como etiqueta; el TSV se arma con lo que imprime el
 #     dry-run; errores del TSV salen 2 sin escribir; la segunda pasada queda en 0. (La 9 comprueba
 #     que una tabla CON |---| sigue llevando la etiqueta de su columna.)
@@ -329,7 +329,7 @@ chk "tras --apply, nada fuera de banda" "0" "$(drift)"
 printf -- '- a mano\n' >> "$LG/_learnings.md"
 chk "control: una edicion a mano si sale fuera de banda" "1" "$(drift)"
 
-echo "== 11. parrafos, tablas sin cabecera y --destinos (2.105.0) =="
+echo "== 11. parrafos, tablas sin cabecera y --destinos (2.110.0) =="
 # Medido 2026-12-09 en un proyecto real: 59 lineas largas de _learnings.md sin via soportada.
 # Filas de tabla sin enlace (learning.patch no ancla tablas) y parrafos de secciones legacy fechadas
 # (`**Titulo.** cuerpo`, sin vineta), con o sin enlace. Y la tabla del indice no tiene fila |---|:
@@ -407,7 +407,7 @@ chk "segunda pasada con el mismo TSV: rc=0 y 0 migrables" "0|1" "$rc|$(echo "$OU
 chk "segunda pasada: avisa de los prefijos que ya no casan" "3" "$(grep -c 'no casa con ninguna linea larga' "$T/err")"
 chk "tras migrar, el aviso calla" "" "$(mig --aviso)"
 chk "nada fuera de banda tras --apply" "0" "$(python3 "$BIN/journal-compact.py" --memory-dir "$LD" --check-drift 2>&1 | grep -c 'FUERA DEL JOURNAL')"
-# Una linea con TAB (revision externa de 2.105.0): la fila impresa cambiaba el TAB por un espacio y
+# Una linea con TAB (revision externa de 2.110.0): la fila impresa cambiaba el TAB por un espacio y
 # casar_destinos no la casaba nunca. Ahora el prefijo es el texto antes del primer TAB.
 LT="$T/lt"; mkdir -p "$LT/learnings"
 cp "$LD/learnings/t.md" "$LT/learnings/t.md"
@@ -420,8 +420,8 @@ chk "linea con TAB: hay fila, y su prefijo no lleva el texto de despues del TAB"
 OUT=$(python3 "$BIN/migrar-tier2.py" "$LT" --destinos "$T/tab.tsv" 2>&1)
 chk "linea con TAB: la fila impresa casa (1 migrable, sin aviso)" "1|0" "$(echo "$OUT" | grep -c 'candidatos=1 migrables=1 ')|$(echo "$OUT" | grep -c 'no casa')"
 
-echo "== 12. los bloques de /migrar-tier2-3t pasan --destinos (2.105.0) =="
-# Revision externa de 2.105.0: el texto de la plantilla pedia --destinos en Step 3, pero su bloque
+echo "== 12. los bloques de /migrar-tier2-3t pasan --destinos (2.110.0) =="
+# Revision externa de 2.110.0: el texto de la plantilla pedia --destinos en Step 3, pero su bloque
 # llamaba a --apply sin el, y copiado tal cual dejaba las lineas sin migrar. Aqui se ejecutan los
 # bloques de Step 0 (solo su rm), Step 1 y Step 3 tal como estan en la plantilla.
 TPL="$BIN/../templates/migrar-tier2-3t.md"

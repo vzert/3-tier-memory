@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.105.0] - 2026-12-10
+## [2.110.0] - 2026-12-10
 `migrar-tier2.py` dejaba lineas largas de `_learnings.md` sin ninguna via soportada, y al migrar
 filas de una tabla sin cabecera escribia etiquetas falsas en Tier 3. Medido el 2026-12-09 en un
 proyecto real: 59 lineas atrapadas (filas de tabla sin enlace y parrafos de secciones legacy
