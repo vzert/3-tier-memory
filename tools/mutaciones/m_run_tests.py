@@ -105,15 +105,25 @@ M = {
         ('      if [ $(( $(date +%s) - ultimo )) -ge "${RUN_TESTS_CANDADO_AVISO:-600}" ]; then', '      if false; then')],
     # p-d4a09292da: dueno y lector en espacios de pids distintos (el sandbox de codex).
     "ns-ignorado": [
-        ('  if [ -z "$suyo" ] || [ -z "$mio" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi',
-         '  echo "$1"; return 0')],
+        ('  if [ -z "$mio" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi', '  echo "$1"; return 0')],
     "ns-sin-raiz-muerto": [
-        ('  [ "$mio" = "$NS_RAIZ" ] || return 2', '  [ "$mio" = "$NS_RAIZ" ] || return 1')],
+        ('    return 2', '    return 1')],
+    "sin-ns-como-antes": [
+        ('  if [ -z "$mio" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi',
+         '  if [ -z "$mio" ] || [ -z "$suyo" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi')],
+    "anidado-viejo-ignorado": [
+        ('  if [ -n "$guardada" ]; then', '  if false; then')],
     "ns-muerto-espera": [
         ('    elif [ "$ns_rc" = 1 ] || { [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; }; then',
          '    elif [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; then')],
     "ns-sin-escribir": [
         ('      candado_ns > "$CANDADO/ns" 2>/dev/null   # tambien antes que el pid (p-d4a09292da)', '      :')],
+    "latido-ignorado": [
+        ('    candado_latido_viejo && return 1', '    :')],
+    "latido-siempre-viejo": [
+        ('  [ -n "$m" ] && [ $(( $(date +%s) - m )) -gt "${RUN_TESTS_CANDADO_LATIDO_MAX:-120}" ]', '  true')],
+    "sin-latido": [
+        ('  candado_latido_inicia   # mientras lo tenga, toca su latido (p-d4a09292da)', '  :')],
 }
 p, nombre = sys.argv[1], sys.argv[2]
 s = io.open(p, encoding="utf-8", newline="").read()

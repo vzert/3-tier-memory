@@ -9,22 +9,33 @@ El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas
   `/tmp` con el anfitrion. Dentro, el pid de una corrida viva del anfitrion no existia: `kill -0` lo
   dio por muerto, le quito el candado y dejo escrito su propio pid, 2, que en el anfitrion es
   kthreadd; las corridas del anfitrion lo quitaban luego por «reusado». Dos suites a la vez y un
-  mutation-check de 7,6 h. Ahora el candado guarda tambien el espacio de pids de su dueno (`ns`).
-  Desde el espacio raiz se busca en `/proc` el proceso de ese espacio con ese pid (`NSpid`): vivo y
-  con su hora, se espera; sin el, se quita. Desde dentro de un sandbox no se ve: se espera, no se
-  quita. Un candado sin `ns` (de antes de este cambio, o de macOS y Git Bash) sigue como antes.
-- `tools/test-run-tests.sh`: seccion nueva con tres casos (dueno en el anfitrion y lector en un
-  sandbox, al reves, y dueno del sandbox muerto) y un aserto de que el dueno guarda su `ns`. Crea
-  el otro espacio con `unshare -Urpf` o con un bwrap (el del PATH o el que trae codex); sin
-  ninguno, imprime SKIP. Contra el `run-tests.sh` de 2.103.0 fallan 8 asertos.
-- `tools/mutation-check.sh`: cuatro mutaciones nuevas del espacio de pids; las de «candado muerto
-  bloquea» y «pid reusado espera» apuntan a las lineas nuevas.
+  mutation-check de 7,6 h. Volvio a pasar el 2026-12-11, con la suite de otra rama. Ahora el
+  candado guarda tambien el espacio de pids de su dueno (`ns`), y el dueno toca un `latido` cada 20 s.
+  - Mismo espacio, o sin `/proc/self/ns` (macOS, Git Bash): como antes.
+  - Desde el espacio raiz, un candado de otro espacio: se busca en `/proc` el proceso de ese
+    espacio con ese pid de dentro (`NSpid`); vivo y con su hora, se espera; sin el, se quita. Un
+    candado sin `ns` cuyo pid y hora casan con un proceso anidado es de una corrida vieja dentro de
+    un sandbox: se espera.
+  - Desde dentro de un sandbox no se ven los demas espacios: un candado de otro espacio, o sin `ns`
+    (del anfitrion con una version vieja), se espera, salvo que su latido tenga mas de 120 s
+    (`RUN_TESTS_CANDADO_LATIDO_MAX`): su dueno murio y se quita.
+- `tools/test-run-tests.sh`: seccion nueva. Lector en un sandbox: dueno vivo con `ns`, dueno vivo
+  sin `ns`, latido viejo y latido fresco. Lector en el anfitrion (solo en el espacio raiz; si no,
+  SKIP): dueno vivo en un sandbox, ese dueno muerto, y dueno viejo sin `ns` dentro de un sandbox.
+  Mas dos asertos: el dueno guarda su `ns` y su latido. Crea el otro espacio con `unshare -Urpf` o
+  con un bwrap (el del PATH o el que trae codex); sin ninguno, SKIP. Los candados de prueba que
+  imitan a una corrida de hoy llevan `ns`, asi la suite tambien pasa dentro de un sandbox. Contra el
+  `run-tests.sh` de 2.103.0 fallan 14 asertos.
+- `tools/mutation-check.sh`: nueve mutaciones nuevas del espacio de pids y del latido; las de
+  «candado muerto bloquea» y «pid reusado espera» apuntan a las lineas nuevas.
 
 ### Limites
 - Los turnos de la cola no guardan su espacio de pids: un sandbox puede borrar el turno vivo de
   una corrida del anfitrion y desordenar la cola. El candado sigue dejando una corrida a la vez.
-- Si todos los procesos corren dentro de contenedores (ninguno en el espacio raiz), un candado de
-  otro espacio se espera siempre: hay que borrarlo a mano si su dueno murio.
+- Un candado sin `ns` (de una version vieja) cuyo dueno murio no lo quita un lector dentro de un
+  sandbox: no tiene latido. Lo quita la siguiente corrida del anfitrion.
+- Tras suspender la maquina mas de 120 s, un lector dentro de un sandbox puede ver viejo el latido
+  de un dueno vivo y quitarle el candado antes de que lo vuelva a tocar (hasta 20 s).
 
 ## [2.103.0] - 2026-12-10
 El repo es publico y entradas viejas del CHANGELOG nombraban proyectos privados del usuario y su
