@@ -18,6 +18,12 @@
 # 10. Una linea de _learnings.md sin enlace (2.78.0): el dry-run imprime la orden learning.patch
 #     que se lo pone; el emisor la acepta, tras compactar la linea se migra y nada queda fuera de
 #     banda (sin --reseal).
+# 11. Parrafos de secciones fechadas, filas de tabla sin enlace y --destinos (2.110.0): una tabla sin
+#     fila |---| no pega su primera fila como etiqueta; el TSV se arma con lo que imprime el
+#     dry-run; errores del TSV salen 2 sin escribir; la segunda pasada queda en 0. (La 9 comprueba
+#     que una tabla CON |---| sigue llevando la etiqueta de su columna.)
+# 12. Los bloques de Step 0, 1 y 3 de /migrar-tier2-3t, ejecutados tal cual: borran una lista
+#     vieja, pasan --destinos y aplican.
 #
 # Uso: test-migrar-tier2.sh (exit 0 = todo verde). Resumen final: "pass=N fail=M".
 set -u
@@ -287,6 +293,9 @@ chk "enlace con .md: la fila de research se mueve a research/r.md" "1" "$(echo "
 python3 "$BIN/migrar-tier2.py" "$MD" --apply >/dev/null 2>&1
 chk "enlace con .md: --apply lleva el texto a learnings/t.md" "1" "$(grep -c 'FIN-QM' "$MD/learnings/t.md")"
 chk "enlace con .md: --apply lleva el texto a research/r.md" "1" "$(grep -c 'FIN-RM' "$MD/research/r.md")"
+# Tabla CON fila |---|: la celda movida sigue llevando el nombre de su columna como etiqueta (el
+# arreglo de la seccion 11 no apaga el caso bueno).
+chk "tabla con cabecera: la celda movida lleva su etiqueta" "1" "$(grep -c '^> \*\*Tema:\*\* RM palabra0' "$MD/research/r.md")"
 
 echo "== 10. linea sin enlace: el dry-run da la orden learning.patch y tras ella se migra (2.78.0) =="
 # Hueco #2 de otra sesion (p-f559de70c1): para mover 8 lineas legacy sin enlace hubo que editar
@@ -319,6 +328,129 @@ chk "--apply lleva su texto a learnings/t.md" "1" "$(grep -c 'FIN-LG' "$LG/learn
 chk "tras --apply, nada fuera de banda" "0" "$(drift)"
 printf -- '- a mano\n' >> "$LG/_learnings.md"
 chk "control: una edicion a mano si sale fuera de banda" "1" "$(drift)"
+
+echo "== 11. parrafos, tablas sin cabecera y --destinos (2.110.0) =="
+# Medido 2026-12-09 en un proyecto real: 59 lineas largas de _learnings.md sin via soportada.
+# Filas de tabla sin enlace (learning.patch no ancla tablas) y parrafos de secciones legacy fechadas
+# (`**Titulo.** cuerpo`, sin vineta), con o sin enlace. Y la tabla del indice no tiene fila |---|:
+# su primera fila es una regla, y 2.89.0 la pegaba entera como etiqueta de cada celda movida.
+LD="$T/ld"; mkdir -p "$LD/learnings"
+printf -- '---\ntype: learning\n---\n# T\n\nCuerpo.\n\n## Related\n\n- [[_learnings]]\n' > "$LD/learnings/t.md"
+# Primero la cabecera sola, sin --destinos: una tabla sin |---| con una fila larga YA enlazada, que
+# 2.89.0 migraba con la primera fila de etiqueta.
+LH="$T/lh"; mkdir -p "$LH/learnings"
+cp "$LD/learnings/t.md" "$LH/learnings/t.md"
+printf -- '# L\n\n| **FILA-CERO es otra regla** | [[learnings/t]] |\n| %s | [[learnings/t]] |\n\n## Topic Files\n' "$(largo HQ 140)" > "$LH/_learnings.md"
+python3 "$BIN/migrar-tier2.py" "$LH" --apply >/dev/null 2>&1
+chk "tabla sin |---|: la celda movida llega a learnings/t.md" "1" "$(grep -c 'FIN-HQ' "$LH/learnings/t.md")"
+chk "tabla sin |---|: sin la primera fila como etiqueta" "0" "$(grep -c 'FILA-CERO' "$LH/learnings/t.md")"
+chk "tabla sin |---|: la cita empieza por el texto de la celda" "1" "$(grep -c '^> HQ palabra0' "$LH/learnings/t.md")"
+{
+  printf -- '---\ntype: index\n---\n# Learnings Index\n\nIntro corta.\n\n'
+  printf -- '| **FILA-UNO es una regla corta** | [[learnings/t]] |\n'
+  printf -- '| %s |\n' "$(largo TP 140)"
+  printf -- '| %s | [[learnings/t]] |\n' "$(largo TQ 140)"
+  printf -- '\n## Topic Files\n\n- [[learnings/t]]\n\n## Quick Reference\n\n- corta [[learnings/t]]\n\n'
+  printf -- '## 2026-10-02 — X-1: seccion fechada\n\n'
+  printf -- '**Parrafo sin enlace.** %s\n\n' "$(largo PS 140)"
+  printf -- '**Parrafo enlazado.** %s [[learnings/t]] %s\n\n' "$(largo PE 60)" "$(largo PF 80)"
+  printf -- '| **Fila en seccion.** %s |\n\n' "$(largo FS 140)"
+  printf -- '```\n%s\n```\n\n' "$(largo CO 140)"
+  printf -- '## 2026-10-03 — %s\n\nCorta.\n\n## Related\n\n- [[learnings/t]]\n' "$(largo HD 140)"
+} > "$LD/_learnings.md"
+python3 "$BIN/journal-compact.py" --memory-dir "$LD" --quiet >/dev/null 2>&1
+mig() { python3 "$BIN/migrar-tier2.py" "$LD" "$@"; }
+OUT=$(mig)
+chk "dry-run: 7 candidatos, 2 migrables (fila y parrafo con enlace)" "1" "$(echo "$OUT" | grep -c '^candidatos=7 migrables=2 no_migrables=5 ')"
+chk "el parrafo enlazado se mueve aunque el enlace este pasado el corte" "1" "$(echo "$OUT" | grep -c '^_learnings.md:[0-9]* mueve -> learnings/t.md | \*\*Parrafo enlazado')"
+chk "tres filas para --destinos (fila sin enlace, parrafo, fila en seccion)" "3" "$(echo "$OUT" | grep -c '^    destino (fila para --destinos, cambia <topic>): ')"
+chk "ni el codigo ni el encabezado largo reciben fila" "0" "$(echo "$OUT" | grep '^    destino' | grep -c 'CO palabra\|HD palabra\|## ')"
+chk "la plantilla agrupa igual (la fila no lleva ' no-migrable:')" "0" "$(echo "$OUT" | grep '^    destino' | grep -c ' no-migrable:')"
+chk "el aviso cuenta lo mismo que el plan (2)" "1" "$(mig --aviso | grep -c '^MIGRAR-TIER2: 2 linea')"
+# El TSV se arma con las filas del dry-run, cambiando <topic>.
+echo "$OUT" | grep '^    destino' | sed 's/^    destino (fila para --destinos, cambia <topic>): //; s/<topic>$/t/' > "$T/dest.tsv"
+chk "cada fila del TSV lleva un TAB" "3" "$(grep -c "$(printf '\t')t$" "$T/dest.tsv")"
+# Errores: rc=2 y nada escrito.
+H0=$(M="$LD" huella)
+sed "s/$(printf '\t')t\$/$(printf '\t')<topic>/" "$T/dest.tsv" > "$T/mal1.tsv"
+mig --destinos "$T/mal1.tsv" >/dev/null 2>"$T/err"; rc=$?
+chk "--destinos con <topic> sin cambiar: rc=2" "2|1" "$rc|$(grep -c 'cambia <topic>' "$T/err")"
+printf '| TP palabra0 palabra1\tno-existe\n' > "$T/mal2.tsv"
+mig --destinos "$T/mal2.tsv" >/dev/null 2>"$T/err"; rc=$?
+chk "--destinos con topic que no existe: rc=2" "2|1" "$rc|$(grep -c 'no existe learnings/no-existe.md' "$T/err")"
+printf '| T\tt\n' > "$T/mal3.tsv"
+mig --destinos "$T/mal3.tsv" >/dev/null 2>"$T/err"; rc=$?
+chk "--destinos con prefijo demasiado corto: rc=2" "2" "$rc"
+printf '**Parrafo\tt\n' > "$T/mal4.tsv"
+mig --destinos "$T/mal4.tsv" >/dev/null 2>"$T/err"; rc=$?
+chk "--destinos con un prefijo que casa con 2 lineas: rc=2" "2|1" "$rc|$(grep -c 'casa con 2 lineas' "$T/err")"
+printf 'sin tabulador\n' > "$T/mal5.tsv"
+mig --destinos "$T/mal5.tsv" >/dev/null 2>"$T/err"; rc=$?
+chk "--destinos sin TAB: rc=2" "2" "$rc"
+chk "los errores no escriben nada" "$H0" "$(M="$LD" huella)"
+OUT=$(mig --destinos "$T/dest.tsv")
+chk "con --destinos: 5 migrables (codigo y encabezado quedan fuera)" "1" "$(echo "$OUT" | grep -c '^candidatos=7 migrables=5 no_migrables=2 ')"
+OUT=$(mig --destinos "$T/dest.tsv" --apply 2>&1)
+chk "--apply con --destinos: 5 aplicados, 0 errores" "1" "$(echo "$OUT" | grep -c 'aplicados=5 errores=0')"
+for f in TP TQ PS PF FS; do
+  chk "el texto de $f esta en learnings/t.md" "1" "$(grep -c "FIN-$f" "$LD/learnings/t.md")"
+done
+chk "tabla sin |---|: ninguna celda movida lleva la primera fila como etiqueta" "0" "$(grep -c 'FILA-UNO' "$LD/learnings/t.md")"
+chk "tabla sin |---|: ni 'columna N' como etiqueta" "0" "$(grep -c '^> \*\*columna' "$LD/learnings/t.md")"
+chk "la fila sin enlace acortada apunta a learnings/t" "1" "$(grep -c '^| TP palabra0 .* \[\[learnings/t\]\] |$' "$LD/_learnings.md")"
+chk "el parrafo sin enlace acortado apunta a learnings/t" "1" "$(grep -c '^\*\*Parrafo sin enlace\.\*\* .* \[\[learnings/t\]\]$' "$LD/_learnings.md")"
+chk "el parrafo enlazado acortado conserva su enlace" "1" "$(grep -c '^\*\*Parrafo enlazado\.\*\* .*\[\[learnings/t\]\]' "$LD/_learnings.md")"
+chk "el encabezado largo no se toca (ancla de --seccion)" "1" "$(grep -c '^## 2026-10-03 — HD .* FIN-HD$' "$LD/_learnings.md")"
+chk "el bloque de codigo no se toca" "1" "$(grep -c '^CO palabra0 .* FIN-CO$' "$LD/_learnings.md")"
+OUT=$(mig --destinos "$T/dest.tsv" 2>"$T/err"); rc=$?
+chk "segunda pasada con el mismo TSV: rc=0 y 0 migrables" "0|1" "$rc|$(echo "$OUT" | grep -c '^candidatos=2 migrables=0 ')"
+chk "segunda pasada: avisa de los prefijos que ya no casan" "3" "$(grep -c 'no casa con ninguna linea larga' "$T/err")"
+chk "tras migrar, el aviso calla" "" "$(mig --aviso)"
+chk "nada fuera de banda tras --apply" "0" "$(python3 "$BIN/journal-compact.py" --memory-dir "$LD" --check-drift 2>&1 | grep -c 'FUERA DEL JOURNAL')"
+# Una linea con TAB (revision externa de 2.110.0): la fila impresa cambiaba el TAB por un espacio y
+# casar_destinos no la casaba nunca. Ahora el prefijo es el texto antes del primer TAB.
+LT="$T/lt"; mkdir -p "$LT/learnings"
+cp "$LD/learnings/t.md" "$LT/learnings/t.md"
+# El TAB va pronto: el prefijo que se propone (40 caracteres o mas) lo cruzaria.
+printf -- '# L\n\n## 2026-10-04 — X-2: con tab\n\n**Tabulado.**\t%s\n\n## Related\n' \
+  "$(largo TB 150)" > "$LT/_learnings.md"
+OUT=$(python3 "$BIN/migrar-tier2.py" "$LT")
+echo "$OUT" | grep '^    destino' | sed 's/^    destino (fila para --destinos, cambia <topic>): //; s/<topic>$/t/' > "$T/tab.tsv"
+chk "linea con TAB: hay fila, y su prefijo no lleva el texto de despues del TAB" "1|0" "$(wc -l < "$T/tab.tsv" | tr -d ' ')|$(grep -c 'TB palabra' "$T/tab.tsv")"
+OUT=$(python3 "$BIN/migrar-tier2.py" "$LT" --destinos "$T/tab.tsv" 2>&1)
+chk "linea con TAB: la fila impresa casa (1 migrable, sin aviso)" "1|0" "$(echo "$OUT" | grep -c 'candidatos=1 migrables=1 ')|$(echo "$OUT" | grep -c 'no casa')"
+
+echo "== 12. los bloques de /migrar-tier2-3t pasan --destinos (2.110.0) =="
+# Revision externa de 2.110.0: el texto de la plantilla pedia --destinos en Step 3, pero su bloque
+# llamaba a --apply sin el, y copiado tal cual dejaba las lineas sin migrar. Aqui se ejecutan los
+# bloques de Step 0 (solo su rm), Step 1 y Step 3 tal como estan en la plantilla.
+TPL="$BIN/../templates/migrar-tier2-3t.md"
+bloque() { python3 - "$TPL" "$1" <<'EOF'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+i = s.index(sys.argv[2])
+m = re.search(r"```bash\n(.*?)```", s[i:], re.S)
+print(m.group(1))
+EOF
+}
+LB="$T/lb"; mkdir -p "$LB/learnings" "$T/tmpdir"
+cp "$LD/learnings/t.md" "$LB/learnings/t.md"
+printf -- '# L\n\n## 2026-10-05 — X-3: plantilla\n\n**Parrafo de plantilla.** %s\n\n## Related\n' "$(largo PL 140)" > "$LB/_learnings.md"
+python3 "$BIN/journal-compact.py" --memory-dir "$LB" --quiet >/dev/null 2>&1
+corre() { env JBIN="$BIN" MEMORY_DIR="$LB" TMPDIR="$T/tmpdir" bash -c "$1" 2>&1; }
+# Una lista vieja en TMPDIR: Step 0 la borra antes de nada (los topics los elige la persona en esta corrida).
+printf 'algo viejo\tt\n' > "$T/tmpdir/migrar-tier2-destinos.tsv"
+corre "$(bloque '## Step 0' | grep '^rm -f')" >/dev/null
+chk "Step 0 borra una lista de --destinos de otra corrida" "no" "$([ -e "$T/tmpdir/migrar-tier2-destinos.tsv" ] && echo si || echo no)"
+corre "$(bloque '## Step 1: Dry-run')" >/dev/null
+chk "Step 1 sin lista: la linea sale sin destino y con su fila" "1" "$(grep -c '^    destino (fila para --destinos' "$T/tmpdir/migrar-tier2-dry.txt")"
+grep '^    destino' "$T/tmpdir/migrar-tier2-dry.txt" | sed 's/^    destino (fila para --destinos, cambia <topic>): //; s/<topic>$/t/' > "$T/tmpdir/migrar-tier2-destinos.tsv"
+corre "$(bloque '## Step 1: Dry-run')" >/dev/null
+chk "Step 1 con la lista: la linea pasa a mueve" "1" "$(grep -c 'candidatos=1 migrables=1 ' "$T/tmpdir/migrar-tier2-dry.txt")"
+OUT=$(corre "$(bloque '## Step 3: Apply')")
+chk "Step 3 tal cual: aplica la linea con --destinos" "1" "$(echo "$OUT" | grep -c 'aplicados=1 errores=0')"
+chk "Step 3: el texto queda en learnings/t.md" "1" "$(grep -c 'FIN-PL' "$LB/learnings/t.md")"
+chk "Step 3: la segunda pasada del bloque queda en 0" "1" "$(echo "$OUT" | grep -c '^candidatos=0 migrables=0 ')"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

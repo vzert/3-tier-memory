@@ -1,5 +1,41 @@
 # Changelog
 
+## [2.110.0] - 2026-12-10
+`migrar-tier2.py` dejaba lineas largas de `_learnings.md` sin ninguna via soportada, y al migrar
+filas de una tabla sin cabecera escribia etiquetas falsas en Tier 3. Medido el 2026-12-09 en un
+proyecto real: 59 lineas atrapadas (filas de tabla sin enlace y parrafos de secciones legacy
+fechadas) y unas 330 etiquetas falsas en unos 175 topics tras un solo `--apply` de 2.89.0.
+
+### Fixed
+- `cabecera_de_tabla()` solo toma la primera fila del bloque `|` como cabecera si la sigue una fila
+  separadora (`|---|`). Antes, en la tabla de Topic Files (sin cabecera) la primera fila es una
+  regla, y cada celda movida se escribia como `> **<regla ajena entera>:** texto`. Sin cabecera, la
+  cita va sin etiqueta. Una tabla con `|---|` sigue llevando el nombre de su columna.
+- Un parrafo de prosa de una seccion `## ` (`**Titulo.** cuerpo`, sin vineta) ya es migrable, con
+  o sin enlace propio. No cuentan los encabezados (un `## ` largo es el ancla de
+  `learning.patch --seccion`), las tablas, citas, comentarios, lineas sangradas, bloques de codigo,
+  el preambulo antes del primer `## ` ni Quick Reference, Topic Files y Related. El aviso de
+  arranque cuenta lo mismo.
+- Si el corte del titulo deja fuera el enlace de la linea (un parrafo con `[[learnings/x]]` en el
+  caracter 1277), el enlace se anade al final de la linea corta, o de la ultima celda recortada:
+  la linea no pierde su destino.
+
+### Added
+- `--destinos <tsv>`: filas `<prefijo><TAB><topic>` que dan destino a lineas largas sin enlace. La
+  linea acortada lleva `[[learnings/<topic>]]` en la misma escritura y con el mismo respaldo.
+  Sale 2 sin escribir con un TSV mal formado (sin TAB, `<topic>` sin cambiar, topic inexistente,
+  prefijo de menos de 8 caracteres o que casa con dos lineas largas). Un prefijo que ya no casa
+  solo avisa, asi que la misma lista se puede pasar otra vez.
+- El dry-run imprime, bajo cada fila de tabla o parrafo sin enlace, la fila lista para el TSV
+  (`    destino (fila para --destinos, cambia <topic>): ...`). `/migrar-tier2-3t` la ensena, pide el
+  topic a la persona y repite el dry-run con `--destinos` antes del si. Sus bloques de Step 1 y
+  Step 3 pasan la lista (`--destinos`) cuando existe, y Step 0 borra la de una corrida anterior.
+- Una linea con TAB: la fila propuesta usa solo el texto antes del primer TAB (un campo del TSV no
+  puede llevarlo); si ese trozo no da un prefijo unico, no hay fila.
+- `test-migrar-tier2.sh` secciones 11 y 12 (la 12 ejecuta los bloques de la plantilla) y un caso
+  de cabecera en la 9. Con el `migrar-tier2.py` de
+  2.89.0 (y su plantilla) fallan 30 comprobaciones.
+
 ## [2.103.0] - 2026-12-10
 El repo es publico y entradas viejas del CHANGELOG nombraban proyectos privados del usuario y su
 nombre de pila, igual que comentarios, plantillas, textos de prueba y fixtures (`p-77b0a5fc34`).
@@ -28,6 +64,7 @@ El plugin solo cambia de texto, no de conducta; `tools/run-tests.sh` corre una p
   nombra un proyecto de la lista. La lista no va en el repo: se lee de `NOMBRES_PRIVADOS` o de
   `$XDG_CONFIG_HOME/3-tier-memory/nombres-privados.txt` (fuera del repo; si esta dentro, falla). Sin lista
   sale SKIP. Antes de buscar planta un nombre en un temporal y exige encontrarlo.
+
 
 ## [2.99.0] - 2026-12-09
 El aviso de trabajo posterior al checkpoint (H6, 2.73.0) cuenta las escrituras por MCP
@@ -85,6 +122,7 @@ cuarentena («no hay regla #N»). En el proyecto que lo reporto hubo que retirar
 - `test-learning-retire.sh` seccion 16 (roja antes del arreglo) y 3 mutaciones en
   `m_learning_retire.py`: sin comprobar que sea otra regla, que sea una sola o que siga viva.
   `/consolidate-3t`, `/checkpoint-3t` y el pie del recall nombran `--por-prefijo`.
+
 
 ## [2.89.0] - 2026-12-07
 El aviso de arranque `BACKFILL PENDIENTE` contaba las sesiones ya cerradas con `/checkpoint-3t`.
