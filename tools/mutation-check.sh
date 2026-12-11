@@ -249,6 +249,10 @@ caso "➕ ya no sale (2.70.0)" print-pendiente-opcional.py m_capas_cierre.py tes
 caso "🔔 solo _revisar = hoy" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "el que vence hoy" hoy-incluye-vencidos
 caso "🔔 uno cada vez" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "uno solo" hoy-sin-tope
 caso "cabecera 🔁 del snippet" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "empieza con la cabecera" sin-cabecera-retomar
+caso "🔁 solo con --cierre" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "sin --cierre: cabecera de consulta" cabecera-siempre-cierre
+caso "traspaso de OTRO hilo" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "traspaso CON --cierre: sigue siendo de OTRO hilo" traspaso-ignorado
+caso "el hook no exige traspasos" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "incidente f4583cc3" guard-exige-traspaso
+caso "el hook recalcula con --cierre" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "silencio" guard-sin-modo-cierre
 caso "🗓️ sin fence" print-recordatorios.py m_capas_cierre.py test-print-recordatorios.sh "sin fences" calendario-con-fence
 caso "el hook exige el emoji" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "reclama el snippet sin emoji" emoji-no-exigido
 caso "cabecera de la revision" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "la cita no tapa la cabecera" cabecera-rfind

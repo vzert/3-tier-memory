@@ -19,7 +19,8 @@ ok()   { printf '  ok   %s\n' "$1"; }
 bad()  { printf '  FAIL %s\n' "$1"; FAIL=1; }
 check(){ [ "$2" = "$3" ] && ok "$1" || { bad "$1"; printf '       esperado: %s\n       real:     %s\n' "$3" "$2"; }; }
 
-correr() { python3 "$BIN/print-como-retomar.py" "$1"; }
+# Las pruebas A-F miden el cierre de Step 8b, que corre con `--cierre` (2.108.0). La G mide los modos.
+correr() { python3 "$BIN/print-como-retomar.py" --cierre "$1"; }
 
 echo "A. forma de una linea ENVUELTA en varios renglones fisicos colapsa a una sola linea"
 FA="$TMP/a.md"
@@ -79,7 +80,7 @@ cat > "$FD" <<'EOF'
 
 ## Related
 EOF
-python3 "$BIN/print-como-retomar.py" "$FD" >"$TMP/d.out" 2>"$TMP/d.err"; RCD=$?
+python3 "$BIN/print-como-retomar.py" --cierre "$FD" >"$TMP/d.out" 2>"$TMP/d.err"; RCD=$?
 check "sale con error" "$([ "$RCD" -ne 0 ] && echo si || echo no)" "si"
 check "stdout vacio (no imprime el placeholder)" "$([ -s "$TMP/d.out" ] && echo tiene || echo vacio)" "vacio"
 check "avisa por stderr" "$(grep -c 'todavia no lleno' "$TMP/d.err")" "1"
@@ -92,7 +93,7 @@ algo
 
 ## Related
 EOF
-python3 "$BIN/print-como-retomar.py" "$FE" >"$TMP/e.out" 2>"$TMP/e.err"; RCE=$?
+python3 "$BIN/print-como-retomar.py" --cierre "$FE" >"$TMP/e.out" 2>"$TMP/e.err"; RCE=$?
 check "sale con error" "$([ "$RCE" -ne 0 ] && echo si || echo no)" "si"
 check "avisa por stderr" "$(grep -c 'no tiene seccion' "$TMP/e.err")" "1"
 
@@ -104,6 +105,34 @@ cat > "$FF" <<'EOF'
 Ninguno — ultima seccion del archivo, sin encabezado despues.
 EOF
 check "lee hasta EOF sin fallar" "$(correr "$FF")" "🔁 Como retomar: Ninguno — ultima seccion del archivo, sin encabezado despues."
+
+echo "G. cabecera segun el modo (2.108.0, sesion f4583cc3): «Siguiente sesion» solo con --cierre"
+sin() { python3 "$BIN/print-como-retomar.py" "$1"; }
+check "sin --cierre: cabecera de consulta" "$(sin "$FC" | head -1)" \
+  "📋 Prompt de retomar (consulta) — esta sesión sigue abierta:"
+check "sin --cierre: el contenido no cambia" "$(sin "$FC" | tail -n +2)" "$(correr "$FC" | tail -n +2)"
+check "sin --cierre, una linea: prefijo de consulta" "$(sin "$FB")" \
+  "📋 Prompt de retomar (consulta; esta sesión sigue abierta): Ninguno — sesion de verificacion puntual, no dejo trabajo pendiente."
+FG="$TMP/g.md"
+{ printf -- '---\ntype: session\ndate: 2026-12-09\nstatus: traspaso\n---\n# Traspaso\n\n'; cat "$FC"; } > "$FG"
+check "traspaso sin --cierre: prompt de OTRO hilo" "$(sin "$FG" | head -1)" \
+  "↪️ Prompt de OTRO hilo (traspaso) — esta sesión sigue abierta, no la cierres:"
+check "traspaso CON --cierre: sigue siendo de OTRO hilo" "$(correr "$FG" | head -1)" \
+  "↪️ Prompt de OTRO hilo (traspaso) — esta sesión sigue abierta, no la cierres:"
+check "ninguna salida de traspaso dice Siguiente sesion" "0" "$( { sin "$FG"; correr "$FG"; } | grep -c 'Siguiente sesión')"
+FH="$TMP/h.md"
+{ printf -- '---\ntype: session\nstatus: traspaso\n---\n\n## Como retomar\nNinguno — traspaso cerrado.\n'; } > "$FH"
+check "traspaso, una linea" "$(sin "$FH")" "↪️ Prompt de OTRO hilo (traspaso; esta sesión sigue abierta, no la cierres): Ninguno — traspaso cerrado."
+# Las frases que el supervisor lookout toma como bloque de cierre (retomar.py, HEAD_RE): fuera del
+# cierre no pueden salir, ni en bloque ni en una linea.
+check "fuera del cierre ninguna salida dice Como retomar ni Siguiente sesion" "0" \
+  "$( { sin "$FC"; sin "$FB"; sin "$FG"; sin "$FH"; correr "$FG"; correr "$FH"; } | grep -ciE 'como[[:space:]]+retomar|siguiente[[:space:]]+sesi')"
+check "una linea: la palabra de estado sigue justo tras los dos puntos (contrato de lookout)" "Ninguno" \
+  "$( { sin "$FB"; sin "$FH"; } | sed -E 's/^[^:]*: ([^ ]+).*/\1/' | sort -u)"
+FI="$TMP/i.md"
+{ printf -- '---\ntype: session\n---\nTexto que menciona\nstatus: traspaso\nfuera del frontmatter.\n\n'; cat "$FC"; } > "$FI"
+check "status: traspaso fuera del frontmatter no cuenta" "$(correr "$FI" | head -1)" "🔁 Siguiente sesión — copia y pega:"
+python3 "$BIN/print-como-retomar.py" --cierre >/dev/null 2>&1; check "--cierre sin ficha: uso (rc 2)" "$?" "2"
 
 echo
 [ $FAIL -eq 0 ] && echo "TODO VERDE" || echo "HAY FALLOS"
