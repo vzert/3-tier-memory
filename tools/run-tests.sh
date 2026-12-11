@@ -204,7 +204,7 @@ candado_toma() {
     # (/tmp de solo lectura en un sandbox, padre inexistente). Esperar ahi era colgarse sin decir nada
     # (adversario, ronda 4). Una vez puede ser el hueco entre que una suelta y otra toma; tres
     # seguidas, no. Y correr sin candado dejaba dos suites a la vez (ronda 5, unsafe): sale con rc 2
-    # y dice como apuntar el candado a otra carpeta (Victor, d64).
+    # y dice como apuntar el candado a otra carpeta (el usuario, d64).
     if [ ! -d "$CANDADO" ]; then
       nocrea=$(( nocrea + 1 ))
       if [ "$nocrea" -ge 3 ]; then
@@ -399,6 +399,9 @@ correr "oraculo-rewrite-rule" python3 tools/oraculo-rewrite-rule.py
 # Banco de recall (F0 del plan de ciclo de vida de learnings): sabotajes y equivalencia de motores
 # sobre un corpus sintetico; casos.jsonl real no se publica.
 correr "recall-bench" bash tools/recall-bench/test-bench.sh
+# Ningun fichero trackeado nombra un proyecto privado (p-77b0a5fc34). La lista vive fuera del
+# repo; sin ella sale SKIP (asi en CI).
+correr "sin-nombres-privados" bash tools/test-sin-nombres-privados.sh
 
 echo
 echo "Suites del plugin"

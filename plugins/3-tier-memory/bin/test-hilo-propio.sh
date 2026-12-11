@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prueba de 2.70.0: el hilo es solo el trabajo PROPIO de la sesion (decision de Victor del
+# Prueba de 2.70.0: el hilo es solo el trabajo PROPIO de la sesion (decision del usuario del
 # 2026-11-11, tras una auditoria de otro proyecto del 2026-11-10/11).
 #
 # Caso real (ids y textos inventados aqui; el repo es publico): una sesion de secretos de n8n

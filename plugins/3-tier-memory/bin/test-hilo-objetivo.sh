@@ -1,7 +1,7 @@
 #!/bin/bash
 # Prueba de F4 del plan de hilos (H3 etapa 1, p-50866d76cb): `stamp-hilo.py` escribe en la ficha
 # `hilo_objetivo`, la primera orden de una sesion que NO arranco con `Retomamos:`, segun la tabla
-# de primera orden aprobada por Victor el 2026-12-02 (research diseno-cierre-hilos-f3, §5):
+# de primera orden aprobada por el usuario el 2026-12-02 (research diseno-cierre-hilos-f3, §5):
 #
 #   orden libre                    -> el primer mensaje del humano, en una linea y recortado
 #   /comando <texto>               -> el texto del argumento, no el comando

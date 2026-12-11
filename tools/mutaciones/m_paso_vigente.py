@@ -3,7 +3,7 @@ import io, sys
 # que caer: (1) snippet-vigente.py, el aviso al pegar un snippet viejo (paso cerrado, ficha mas
 # nueva, marca `_retomar`, tarjeta del mod); (2) checkpoint-audit.py y checkpoint-close-guard.sh,
 # el aviso al cerrar `snippet.paso_compartido`; (3) print-pendiente-opcional.py, el ➕ sin el
-# respaldo del Alta mas nuevo (decision de Victor, d265-d266).
+# respaldo del Alta mas nuevo (decision del usuario, d265-d266).
 #
 # Uso: m_paso_vigente.py <fichero> <mutacion>
 # Patrones de una sola linea, sin "\n": el checkout de Windows trae CRLF (regla 322).

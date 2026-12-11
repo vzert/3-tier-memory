@@ -9,7 +9,7 @@ consolidacion dependia de que alguien se acordara. Este script lo dice solo, con
     guarda `memory/.consolidate-state.json` (lo escribe --guardar-estado, que corre
     /consolidate-3t al final). Se cuenta por el NUMERO mas alto del topic, no por las reglas vivas:
     retirar una regla no puede esconder el crecimiento. Un topic sin numeradas cuenta sus vinetas.
-    Sin estado (nunca se consolido) el punto de partida es 0: decision de Victor, 2026-10-06 — un
+    Sin estado (nunca se consolido) el punto de partida es 0: decision del usuario, 2026-10-06 — un
     corpus grande que nunca se consolido es justo el caso que el aviso existe para cubrir;
   - H11: una regla viva cuyo TITULO dice que corrige a otra ("Corrige regla 217: …",
     "Correccion de la regla 5: …", "CORREGIDO el …"). Corregir anadiendo deja las dos reglas en el

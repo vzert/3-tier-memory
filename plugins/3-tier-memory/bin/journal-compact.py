@@ -38,12 +38,15 @@ Fase 2 (sesiones, reglas, planes, research) — mismo principio, anclas de tabla
                    Idempotente por texto normalizado. --supersedes N (2.45.0) retira N en el
                    MISMO escrito del topic file (`superada por #M`, M el numero nuevo): o las
                    dos cosas o ninguna.
-  learning.retire  (2.45.0) anade `— ⊘ RETIRADA (FECHA, motivo[ por #N]): nota` al final de la
-                   regla anclada por prefijo, conservando su numero (I1); --quickref-prefix quita
-                   esa linea del Quick Reference sin renumerar. --por N tiene que ser una regla
-                   viva del mismo topic; un ciclo va a cuarentena. Replay = noop. Una regla que
-                   rewrite_rule no puede reescribir (2.69.0) recibe la marca solo en su PRIMERA
-                   linea, con las guardias de learning.patch.
+  learning.retire  (2.45.0) anade `— ⊘ RETIRADA (FECHA, motivo[ por #N| por «P»]): nota` al
+                   final de la regla anclada por prefijo, conservando su numero (I1);
+                   --quickref-prefix quita esa linea del Quick Reference sin renumerar. --por N
+                   tiene que ser una regla viva del mismo topic; un ciclo va a cuarentena.
+                   --por-prefijo P (2.91.0) la nombra por el inicio de su texto, para una vineta
+                   sin numero: una sola regla, distinta y viva; la marca dice `por #N` si es
+                   numerada con numero unico y si no `por «P»`, con P limpio (ref_por_prefijo).
+                   Replay = noop. Una regla que rewrite_rule no puede reescribir (2.69.0) recibe
+                   la marca solo en su PRIMERA linea, con las guardias de learning.patch.
   learning.patch   (2.69.0) cambia un trozo literal `viejo` por `nuevo` en la PRIMERA linea de la
                    regla anclada por prefijo (--match-prefix en el topic, o --quickref-prefix en el
                    Quick Reference). No pasa por regla_reescribible: es la via para las reglas que
@@ -2192,7 +2195,7 @@ def find_tables(lines):
 def orphan_pipe_rows(lines):
     """Cuenta lineas que empiezan por `|` y NO pertenecen a NINGUNA tabla que `find_tables`
     reconozca (necesita cabecera + fila separadora encima). Medido en 4 instalaciones reales
-    (2026-09-14, revision adversarial): 98 filas asi, la mayoria en `paperclip` — filas de tabla
+    (2026-09-14, revision adversarial): 98 filas asi, la mayoria en `proyecto-agentes` — filas de tabla
     sueltas de una version anterior a este formato, sin cabecera ni separador. Son invisibles
     para `find_row_anywhere`, asi que `need_table` las trata como una señal de dano previo, no
     como algo que auto-crear o adoptar pueda ver de forma segura.
@@ -2231,12 +2234,12 @@ def need_table(lines, header, fname):
         # Filas de tabla HUERFANAS (dano previo, no causado por este anexo): lineas que empiezan
         # por `|` pero no pertenecen a NINGUNA tabla que `find_tables` reconozca, porque no tienen
         # cabecera ni separador encima (medido en 4 instalaciones reales: 98 filas asi, la mayoria
-        # en paperclip). Ni adoptar ni crear vacio es seguro aqui: esas filas son INVISIBLES para
+        # en proyecto-agentes). Ni adoptar ni crear vacio es seguro aqui: esas filas son INVISIBLES para
         # `find_row_anywhere`, asi que un upsert futuro para una de ellas las duplicaria en
         # silencio. Antes de 2.24.0 esta instalacion no podia recibir NADA sin ancla — el evento
         # se cuarentenaba, visible y recuperable — asi que crear la tabla aqui seria PEOR que antes
         # para un archivo que ya esta danado. Se preserva esa misma seguridad: cuarentena, no
-        # adivinar. Hallazgo adversarial, 2026-09-14 (ronda 4, sobre datos reales de paperclip).
+        # adivinar. Hallazgo adversarial, 2026-09-14 (ronda 4, sobre datos reales de proyecto-agentes).
         huerfanas = orphan_pipe_rows(lines)
         if huerfanas:
             raise Quarantine(
@@ -2324,7 +2327,7 @@ def find_row_anywhere(lines, ncols, key_re, cell=None):
     mismo ancho (ambiguo), `need_table` crea una tabla vacia nueva en vez de adivinar cual de las
     viejas adoptar — correcto, no se puede saber cual es sin ambiguedad. Pero la busqueda de
     duplicados de `apply_session_add`/`apply_plan_upsert` solo miraba las filas de ESA tabla
-    (vacia), asi que una fila que ya vivia en una de las tablas viejas (paperclip: 70 planes bajo
+    (vacia), asi que una fila que ya vivia en una de las tablas viejas (proyecto-agentes: 70 planes bajo
     '## Active Plans'; proyecto-docs: bajo '## Active/Completed Plans') quedaba invisible y se
     insertaba OTRA VEZ en la nueva — la misma duplicacion silenciosa que el ancla-adopcion (2.24.0,
     misma noche) ya arreglo para el caso de UNA sola candidata. Aqui se cierra para N candidatas:
@@ -2645,6 +2648,47 @@ def comprobar_por(lines, start, end, por, propio, donde):
         raise Quarantine(f"no-anchor: en {donde}, #{por} ya esta retirada — --por tiene que nombrar "
                          f"la regla que hoy vale")
     return hits[0]
+
+
+def ref_por_prefijo(pp):
+    """El texto de `por «...»` en la marca de una regla retirada en favor de una vineta (2.91.0).
+
+    Es el prefijo con el que se nombro la regla que queda, sin enfasis ni los caracteres que
+    cerrarian la marca o abririan un code span (`*_` y comillas invertidas, parentesis, comillas
+    angulares, corchetes) y con 80 caracteres como mucho: la marca es `(FECHA, motivo por «...»)` y
+    learning_marks la lee hasta el primer `)`."""
+    t = normalize_text(re.sub(r"[*_`()«»\[\]]", "", pp or ""))
+    return t[:80].rstrip()
+
+
+def comprobar_por_prefijo(lines, start, end, pp, propio, donde):
+    """(indice, numero|None) de la regla viva que nombra --por-prefijo; si no vale, Quarantine.
+
+    La busca como find_rule_anchored busca --match-prefix (plain(): sin enfasis y en minusculas),
+    entre las reglas numeradas y las vinetas del mismo topic. Es la via de una regla escrita como
+    vineta, que no tiene numero que dar a --por (p-38dff6817d). Tiene que casar una sola regla,
+    distinta de la que se retira (`propio` es su indice) y viva."""
+    q = plain(pp)
+    casan = []
+    for i in range(start, end):
+        _n, t = rule_text(lines[i])
+        if t and q and plain(t).startswith(q):
+            casan.append(i)
+    if not casan:
+        raise Quarantine(f"no-anchor: en {donde} ninguna regla empieza por {pp!r} — --por-prefijo "
+                         f"tiene que nombrar una regla viva del mismo topic")
+    if casan == [propio]:
+        raise Quarantine(f"ciclo: en {donde}, --por-prefijo {pp!r} nombra la misma regla que se "
+                         f"retira; una regla no puede retirarse en favor de si misma")
+    if len(casan) > 1:
+        raise Quarantine(f"ambiguous: en {donde} hay {len(casan)} reglas que empiezan por {pp!r} — "
+                         f"--por-prefijo no sabe cual es; alargalo")
+    n, t = rule_text(lines[casan[0]])
+    viva = not learning_marks.regla_retirada(t)
+    if not viva:
+        raise Quarantine(f"no-anchor: en {donde}, la regla que empieza por {pp!r} ya esta retirada "
+                         f"— --por-prefijo tiene que nombrar la regla que hoy vale")
+    return casan[0], n
 
 
 def quickref_a_quitar(ilines, qp, retirada_ya):
@@ -3090,7 +3134,7 @@ def rewrite_rule(lines, i, end, nuevo, donde):
 # dentro de un bloque de codigo, se cambia texto de ese bloque, que sigue siendo el mismo bloque.
 # Lo que se rechaza es el caso que rompe el fichero: un salto de linea, una valla, un comentario
 # HTML o el simbolo de la marca dentro del trozo. Un parser de markdown (vendorizado) queda para
-# cuando esto no baste (decision de Victor, 2026-10-28, d488).
+# cuando esto no baste (decision del usuario, 2026-10-28, d488).
 
 PROHIBIDO_EN_TROZO = ("\n", "\r", "```", "~~~", "<!--", "-->", "⊘")
 # Lo que, al principio del texto de un item, abre otro bloque DENTRO de el (CommonMark 5.2: el
@@ -3546,12 +3590,24 @@ def apply_learning_retire(mem, p):
                          f"y reemite")
     ya = learning_marks.regla_retirada(t)
     por = p.get("por")
+    por_prefijo = normalize_text(p.get("por_prefijo") or "")
+    ref = ""
     nuevo = None
     if not ya:
         if por:
             comprobar_por(lines, start, related, por, n, donde)
+        elif por_prefijo:
+            # 2.91.0: la regla que queda, por el inicio de su texto. Si es numerada y su numero es
+            # unico, la marca dice `por #N` como con --por (y retirada_por la lee); si es vineta, o
+            # su numero se repite en el topic, la marca nombra el prefijo.
+            j, nj = comprobar_por_prefijo(lines, start, related, por_prefijo, i, donde)
+            if nj is not None and len(reglas_numero(lines, start, related, nj)) == 1:
+                por = nj
+            else:
+                ref = ref_por_prefijo(por_prefijo)
         nuevo = learning_marks.con_marca(t, learning_marks.marca_canonica(
-            p.get("fecha") or date.today().isoformat(), p["motivo"], por, p.get("nota") or ""))
+            p.get("fecha") or date.today().isoformat(), p["motivo"], por, p.get("nota") or "",
+            ref=ref))
         # 2.69.0: una regla que rewrite_rule no puede reescribir se marca igual, solo en su PRIMERA
         # linea y con las guardias de learning.patch (ver PROHIBIDO_EN_TROZO). Hasta 2.67 iba a
         # cuarentena y la persona tenia que marcarla a mano. Se comprueba antes de escribir nada.
@@ -4807,11 +4863,17 @@ def validate(ev):
         num = p.get("numero")
         if num not in (None, "", 0) and (not isinstance(num, int) or isinstance(num, bool) or num < 1):
             raise Quarantine(f"malformed: learning.retire con 'numero' {num!r} — tiene que ser un numero")
-        if p["motivo"] == "obsoleta" and por:
-            raise Quarantine("malformed: learning.retire 'obsoleta' no lleva 'por' (nada la reemplaza)")
-        if p["motivo"] != "obsoleta" and not por:
-            raise Quarantine(f"malformed: learning.retire '{p['motivo']}' necesita 'por' (la regla "
-                             f"que la reemplaza)")
+        pp = p.get("por_prefijo")
+        if pp not in (None, "") and not isinstance(pp, str):
+            raise Quarantine(f"malformed: learning.retire con 'por_prefijo' {pp!r} — tiene que ser texto")
+        if por and pp:
+            raise Quarantine("malformed: learning.retire con 'por' y 'por_prefijo' a la vez")
+        if p["motivo"] == "obsoleta" and (por or pp):
+            raise Quarantine("malformed: learning.retire 'obsoleta' no lleva 'por' ni 'por_prefijo' "
+                             "(nada la reemplaza)")
+        if p["motivo"] != "obsoleta" and not (por or pp):
+            raise Quarantine(f"malformed: learning.retire '{p['motivo']}' necesita 'por' o "
+                             f"'por_prefijo' (la regla que la reemplaza)")
         validar_fecha_evento(p, "learning.retire")
         check_slug(p["topic"], "topic")
         return t, p
