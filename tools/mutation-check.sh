@@ -691,6 +691,11 @@ caso "migrar aviso sin destino"    migrar-tier2.py m_migrar_tier2.py test-migrar
 caso "migrar aviso padre sin id"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "aviso: calla con una sub-vineta cuyo padre no tiene _id" aviso-vineta-padre-sin-id
 caso "migrar enlace sin orden"     migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "sin enlace: dos ordenes, una por linea" enlace-sin-orden
 caso "migrar enlace sin seccion"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "la orden impresa la acepta el emisor" enlace-sin-seccion
+caso "migrar destino sin propio"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "solo enlace propio: se mueve a solo.md" destino-sin-propio
+caso "migrar destino primer enlace" migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "Quick Reference: manda el Ver \[\[tema\]\] final" destino-primer-enlace
+caso "migrar destino ultimo tabla"  migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "fila de tabla: manda la primera celda-enlace" destino-ultimo-en-tabla
+caso "migrar propio ancla punto"    migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "enlace propio con #ancla: va a ancla.md" propio-sin-ancla-ni-punto
+caso "migrar titulo parte enlace"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "el titulo largo no parte su enlace" titulo-parte-enlace
 caso "ninguno plan sin prefijo"  checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "ligado con plan-<nombre>" plan-sin-prefijo
 caso "ninguno plan enlace"       checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "forma \[\[\.\./plans" plan-enlace-estricto
 caso "ninguno plan sin corte"    checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "antes de 2.63.33" plan-sin-corte

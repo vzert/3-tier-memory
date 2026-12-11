@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.109.0] - 2026-12-10
+`/migrar-tier2-3t` mandaba texto de `_learnings.md` al fichero equivocado. `destino_de()` solo miraba
+`<!-- regla: -->` y el primer `[[learnings/x]]` de la linea, y nunca el enlace propio con que abre
+una linea de indice (`- [Titulo](learnings/x.md) — ...`). Medido en otro proyecto el 2026-12-09:
+14 de 63 lineas migrables iban a un tema ajeno (el citado de paso) y 153 de 156 lineas con solo
+enlace propio salian `no-migrable`, aunque su fichero existia.
+
+### Fixed
+- `migrar-tier2.py`: el destino de una linea de `_learnings.md` es su enlace propio
+  `[T](learnings/x.md)`. Sin el, en un punto de lista manda el `[[...]]` final (donde lo ponen
+  `learning.add` y la orden de enlace) y en una fila de tabla la primera celda-enlace.
+  El enlace propio vale tambien con `./learnings/x.md` y con `learnings/x.md#ancla`.
+- `migrar-tier2.py` `titulo()`: no corta dentro de un enlace `[texto](ruta)`. Con un titulo de
+  enlace largo, el corte caia dentro y la linea acortada perdia su ruta; ahora el enlace queda
+  entero aunque la linea pase del limite. El defecto ya existia, pero el arreglo anterior hace
+  migrables muchas lineas que abren con enlace propio, y es ahi donde aparece.
+- `test-migrar-tier2.sh` seccion 11: enlace propio + `[[otro]]` de paso, solo enlace propio, punto
+  del Quick Reference que termina en `Ver [[tema]]`, una fila de tabla de control, `#ancla`, `./`
+  y un titulo de enlace largo. Cinco mutaciones nuevas en `m_migrar_tier2.py`.
+
 ## [2.103.0] - 2026-12-10
 El repo es publico y entradas viejas del CHANGELOG nombraban proyectos privados del usuario y su
 nombre de pila, igual que comentarios, plantillas, textos de prueba y fixtures (`p-77b0a5fc34`).
