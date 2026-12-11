@@ -317,15 +317,17 @@ if [ -n "$MIO" ]; then
 else
   echo "  SKIP aqui no hay /proc/self/ns: la corrida que toma el candado guarda su espacio de pids"
 fi
-ENPID=""
+# ENPID_NP: igual, pero sin montar un /proc propio (dentro se ve el del anfitrion; codex lo permite).
+ENPID=""; ENPID_NP=""
 if [ "$(uname -s)" = Linux ]; then
   if unshare -Urpf --kill-child --mount-proc true 2>/dev/null; then
-    ENPID="unshare -Urpf --kill-child --mount-proc"
+    ENPID="unshare -Urpf --kill-child --mount-proc"; ENPID_NP="unshare -Urpf --kill-child"
   else
     for b in "$(command -v bwrap 2>/dev/null)" \
       "$(ls "$HOME"/.nvm/versions/node/*/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-*/vendor/*/codex-resources/bwrap 2>/dev/null | head -1)"; do
       [ -n "$b" ] && [ -x "$b" ] && "$b" --unshare-pid --die-with-parent --dev-bind / / --proc /proc true 2>/dev/null \
-        && { ENPID="$b --unshare-pid --die-with-parent --dev-bind / / --proc /proc"; break; }
+        && { ENPID="$b --unshare-pid --die-with-parent --dev-bind / / --proc /proc"
+             ENPID_NP="$b --unshare-pid --die-with-parent --dev-bind / /"; break; }
     done
   fi
 fi
@@ -341,6 +343,7 @@ if [ -n "$ENPID" ] && [ "$MIO" != "pid:[4026531836]" ]; then
   echo "  SKIP aqui no es el espacio de pids raiz: un dueno vivo dentro de otro espacio de pids se respeta desde el anfitrion"
   echo "  SKIP aqui no es el espacio de pids raiz: el candado de un dueno muerto de otro espacio de pids no bloquea"
   echo "  SKIP aqui no es el espacio de pids raiz: el candado sin ns de un dueno vivo dentro de un sandbox se respeta"
+  echo "  SKIP aqui no es el espacio de pids raiz: un dueno vivo en un sandbox con el /proc del anfitrion se respeta"
 fi
 if [ -n "$ENPID" ]; then
   # enpid <salida> <comando...>: el comando en un espacio de pids nuevo, en segundo plano, con la
@@ -418,6 +421,17 @@ if [ -n "$ENPID" ]; then
     chk "el candado sin ns de un dueno vivo dentro de un sandbox se respeta desde el anfitrion: espera" "1" "$(termina "$n4" 5; echo $?)"
     chk "y no corre su suite con ese dueno viejo vivo" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
     kill -- "-$n4d" 2>/dev/null; wait "$n4d" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
+    # 5. Un dueno de hoy en un sandbox SIN /proc propio: su `arranque` sale del /proc del anfitrion,
+    # el del proceso que aqui tiene su pid de dentro (kthreadd para el 2). Encontrado por su espacio
+    # y su pid de dentro, es el: no se compara la hora (adversario, ronda 3).
+    ENPID_G="$ENPID"; ENPID="$ENPID_NP"
+    enpid "$T/n5d" bash "$R/tools/run-tests.sh" --con-candado sleep 120; n5d=$LANZADO
+    ENPID="$ENPID_G"
+    i=0; while [ ! -s "$CAND/pid" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$(( i + 1 )); done
+    : > "$T/registro"; completa "$T/n5"; n5=$LANZADO
+    chk "un dueno vivo en un sandbox con el /proc del anfitrion se respeta desde el anfitrion: espera" "1" "$(termina "$n5" 5; echo $?)"
+    chk "y no corre su suite con ese dueno vivo sin /proc propio" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+    kill -- "-$n5d" 2>/dev/null; wait "$n5d" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
   fi
 fi
 

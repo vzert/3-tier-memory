@@ -99,7 +99,10 @@ candado_latido_viejo() {
   [ -n "$m" ] && [ $(( $(date +%s) - m )) -gt "${RUN_TESTS_CANDADO_LATIDO_MAX:-120}" ]
 }
 # Pid del dueno <pid del candado> visto desde aqui, en stdout. rc 0: lo imprime. rc 1: murio. rc 2: no
-# se ve desde aqui y no hay latido viejo: vive (el lado seguro: esperar, nunca robar).
+# se ve desde aqui y no hay latido viejo: vive (el lado seguro: esperar, nunca robar). rc 3: lo
+# encontro por su espacio y su pid de dentro, asi que vive y es el; su hora no se compara: un dueno
+# en un sandbox con el /proc del anfitrion (codex lo permite) guarda la hora de otro proceso, la del
+# que en el anfitrion tiene su pid de dentro (adversario, ronda 3 de 2.103.1).
 # - Mismo espacio, o sin /proc/self/ns (macOS, Git Bash): el pid tal cual, como siempre.
 # - Desde el espacio raiz, de otro espacio: el proceso de ese espacio con ese pid de dentro; sin el,
 #   murio. Un candado sin `ns` (de antes de 2.103.1) cuyo pid y hora casan con un proceso anidado es
@@ -118,7 +121,7 @@ candado_pid_aqui() {
   fi
   if [ -n "$suyo" ]; then
     for f in $(candado_anidados "$1"); do
-      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 0; }
+      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 3; }
     done
     return 1
   fi
@@ -174,7 +177,7 @@ candado_abandonado() {  # <pid visto, vacio si no habia> <motivo>
   # De otro espacio de pids, se mira su pid de aqui; si desde aqui no se ve (rc 2), tampoco se quita.
   if [ -n "$1" ]; then
     aqui=$(candado_pid_aqui "$1"); ns_rc=$?
-    if [ "$ns_rc" = 2 ] || { [ "$ns_rc" = 0 ] && candado_vivo "$aqui" && ! candado_reusado "$aqui"; }; then
+    if [ "$ns_rc" = 2 ] || [ "$ns_rc" = 3 ] || { [ "$ns_rc" = 0 ] && candado_vivo "$aqui" && ! candado_reusado "$aqui"; }; then
       rmdir "$CANDADO/quitando" 2>/dev/null; return 0
     fi
   fi

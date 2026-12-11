@@ -118,6 +118,10 @@ M = {
          '    elif [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; then')],
     "ns-sin-escribir": [
         ('      candado_ns > "$CANDADO/ns" 2>/dev/null   # tambien antes que el pid (p-d4a09292da)', '      :')],
+    # Adversario, ronda 3: encontrado por su espacio y su pid de dentro, su hora no se compara.
+    "ns-compara-hora": [
+        ('      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 3; }',
+         '      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 0; }')],
     "latido-ignorado": [
         ('    candado_latido_viejo && return 1', '    :')],
     "latido-siempre-viejo": [
