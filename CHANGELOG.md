@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.104.0] - 2026-12-10
+## [2.109.0] - 2026-12-10
 `/migrar-tier2-3t` mandaba texto de `_learnings.md` al fichero equivocado. `destino_de()` solo miraba
 `<!-- regla: -->` y el primer `[[learnings/x]]` de la linea, y nunca el enlace propio con que abre
 una linea de indice (`- [Titulo](learnings/x.md) — ...`). Medido en otro proyecto el 2026-12-09:

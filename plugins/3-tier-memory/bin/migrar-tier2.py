@@ -80,7 +80,7 @@ LINK_RE = {"learnings": re.compile(r"\[\[learnings/([^\]|#]+)"),
 # El enlace propio con que abre una linea de indice: `- [Titulo](learnings/x.md) — ...`.
 # Acepta `./learnings/x.md` y `learnings/x.md#ancla`: sin eso esas lineas volvian al `[[...]]` de paso.
 PROPIO_RE = re.compile(r"^\s*(?:\d+\.|[-*])\s+\[[^\]]*\]\((?:\./)?learnings/([^)#\s]+)(?:#[^)]*)?\)")
-# Un enlace markdown `[texto](ruta)`: titulo() no lo parte (2.104.0).
+# Un enlace markdown `[texto](ruta)`: titulo() no lo parte (2.109.0).
 ENLACE_MD_RE = re.compile(r"\[[^\]]*\]\([^)]*\)")
 SOLO_ENLACE_RE = re.compile(r"^\s*\[\[[^\]]+\]\]\s*$")
 CLAVES_META = "origen|creado|id|revisar|actualizado|bloqueado|relacionado|retomar"
@@ -343,7 +343,7 @@ def destino_de(linea, tipo, mem):
         m = REGLA_RE.search(linea)
         if m:
             return f"learnings/{sin_md(m.group(1))}.md"
-    # El enlace propio de la linea manda sobre los `[[...]]` que cita de paso (2.104.0, bug medido
+    # El enlace propio de la linea manda sobre los `[[...]]` que cita de paso (2.109.0, bug medido
     # en otro proyecto: 14 de 63 lineas iban a un tema ajeno y 153 con solo enlace propio no migraban).
     m = PROPIO_RE.match(linea) if tipo == "learnings" else None
     if m:
