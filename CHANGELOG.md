@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.103.1] - 2026-12-11
+El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas las suites.
+
+### Fixed
+- `tools/run-tests.sh` ya no quita el candado de una corrida viva desde otro espacio de pids
+  (`p-d4a09292da`). Caso real, 2026-12-09: el sandbox de codex (bwrap `--unshare-pid`) comparte
+  `/tmp` con el anfitrion. Dentro, el pid de una corrida viva del anfitrion no existia: `kill -0` lo
+  dio por muerto, le quito el candado y dejo escrito su propio pid, 2, que en el anfitrion es
+  kthreadd; las corridas del anfitrion lo quitaban luego por «reusado». Dos suites a la vez y un
+  mutation-check de 7,6 h. Ahora el candado guarda tambien el espacio de pids de su dueno (`ns`).
+  Desde el espacio raiz se busca en `/proc` el proceso de ese espacio con ese pid (`NSpid`): vivo y
+  con su hora, se espera; sin el, se quita. Desde dentro de un sandbox no se ve: se espera, no se
+  quita. Un candado sin `ns` (de antes de este cambio, o de macOS y Git Bash) sigue como antes.
+- `tools/test-run-tests.sh`: seccion nueva con tres casos (dueno en el anfitrion y lector en un
+  sandbox, al reves, y dueno del sandbox muerto) y un aserto de que el dueno guarda su `ns`. Crea
+  el otro espacio con `unshare -Urpf` o con un bwrap (el del PATH o el que trae codex); sin
+  ninguno, imprime SKIP. Contra el `run-tests.sh` de 2.103.0 fallan 8 asertos.
+- `tools/mutation-check.sh`: cuatro mutaciones nuevas del espacio de pids; las de «candado muerto
+  bloquea» y «pid reusado espera» apuntan a las lineas nuevas.
+
+### Limites
+- Los turnos de la cola no guardan su espacio de pids: un sandbox puede borrar el turno vivo de
+  una corrida del anfitrion y desordenar la cola. El candado sigue dejando una corrida a la vez.
+- Si todos los procesos corren dentro de contenedores (ninguno en el espacio raiz), un candado de
+  otro espacio se espera siempre: hay que borrarlo a mano si su dueno murio.
+
 ## [2.103.0] - 2026-12-10
 El repo es publico y entradas viejas del CHANGELOG nombraban proyectos privados del usuario y su
 nombre de pila, igual que comentarios, plantillas, textos de prueba y fixtures (`p-77b0a5fc34`).

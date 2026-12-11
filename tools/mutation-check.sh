@@ -907,6 +907,12 @@ caso_tools "sin hora es reusado"    run-tests.sh m_run_tests.py test-run-tests.s
 caso_tools "hora en el TZ del lector" run-tests.sh m_run_tests.py test-run-tests.sh "un lector con otro TZ que el dueno no le roba el candado" hora-con-tz-local
 caso_tools "no guarda la hora"      run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su hora" sin-escribir-hora
 caso_tools "sin --con-candado"     run-tests.sh m_run_tests.py test-run-tests.sh "los tres mutation-check corren su cuerpo" sin-con-candado
+# p-d4a09292da: dueno y lector en espacios de pids distintos. Sin un espacio de pids creable (macOS,
+# Windows, Linux sin unshare ni bwrap) los tres primeros no caen: la seccion imprime SKIP con su aserto.
+caso_tools "ns: pid de otro espacio"  run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-ignorado
+caso_tools "ns: sandbox roba"         run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-sin-raiz-muerto
+caso_tools "ns: muerto bloquea"       run-tests.sh m_run_tests.py test-run-tests.sh "el candado de un dueno muerto de otro espacio de pids no bloquea" ns-muerto-espera
+caso_tools "ns: no lo guarda"         run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su espacio de pids" ns-sin-escribir
 # 2026-10-28: la cola de turnos por orden de llegada y los avisos de quien espera.
 caso_tools "cola: sin cola"         run-tests.sh m_run_tests.py test-run-tests.sh "quien llego despues no toma el candado libre" sin-cola
 caso_tools "cola: muerto frena"     run-tests.sh m_run_tests.py test-run-tests.sh "el turno de una corrida muerta no frena la cola" turno-muerto-vivo

@@ -36,7 +36,7 @@ M = {
     "sin-candado": [
         ("  candado_toma", "  :")],
     "muerto-bloquea": [
-        ('elif ! candado_vivo "$quien"; then', 'elif false; then')],
+        ('    elif [ "$ns_rc" = 1 ] || { [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; }; then', '    elif false; then')],
     "una-con-candado": [
         ('if [ "${1:-}" != "--una" ]; then', 'if true; then')],
     "no-suelta": [
@@ -62,7 +62,7 @@ M = {
         ('if [ "${1:-}" = "--con-candado" ]; then shift; type tmp_propio_avisos >/dev/null 2>&1 && tmp_propio_avisos; "$@"; exit $?; fi', ':')],
     # p-7c1fa85c1e: el candado guarda la hora de arranque de su dueno.
     "sin-comparar-hora": [
-        ('    elif candado_reusado "$quien"; then', '    elif false; then')],
+        ('    elif [ "$ns_rc" = 0 ] && candado_reusado "$aqui"; then', '    elif false; then')],
     "hora-siempre-distinta": [
         ('  [ -n "$ahora" ] && [ "$ahora" != "$guardada" ]', '  true')],
     "sin-hora-es-reusado": [
@@ -103,6 +103,17 @@ M = {
         ('          *" $quien "*) ;;', '          *" nadie-casa "*) ;;')],
     "sin-aviso-periodico": [
         ('      if [ $(( $(date +%s) - ultimo )) -ge "${RUN_TESTS_CANDADO_AVISO:-600}" ]; then', '      if false; then')],
+    # p-d4a09292da: dueno y lector en espacios de pids distintos (el sandbox de codex).
+    "ns-ignorado": [
+        ('  if [ -z "$suyo" ] || [ -z "$mio" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi',
+         '  echo "$1"; return 0')],
+    "ns-sin-raiz-muerto": [
+        ('  [ "$mio" = "$NS_RAIZ" ] || return 2', '  [ "$mio" = "$NS_RAIZ" ] || return 1')],
+    "ns-muerto-espera": [
+        ('    elif [ "$ns_rc" = 1 ] || { [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; }; then',
+         '    elif [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; then')],
+    "ns-sin-escribir": [
+        ('      candado_ns > "$CANDADO/ns" 2>/dev/null   # tambien antes que el pid (p-d4a09292da)', '      :')],
 }
 p, nombre = sys.argv[1], sys.argv[2]
 s = io.open(p, encoding="utf-8", newline="").read()
