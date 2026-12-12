@@ -137,7 +137,7 @@ printf '[ -n "${QUIEN:-}" ] && echo "$QUIEN" >> "%s"; echo ini >> "%s"; sleep 1;
 printf '#!/bin/sh\nexit 1\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"   # sin el CLI real: no tarda
 CAND="$T/candado"
 # Espacio de pids de esta prueba (vacio sin /proc/self/ns). Un candado que dejo una corrida de hoy lo
-# lleva (2.103.1); nsdehoy lo pone en los candados de prueba que imitan a una corrida de esta
+# lleva (2.111.0); nsdehoy lo pone en los candados de prueba que imitan a una corrida de esta
 # maquina. Sin el, desde dentro de un sandbox (donde corre el revisor externo) un candado no se
 # juzga: se espera, y los casos de pid muerto o reusado no se podrian probar ahi.
 MIO=$(readlink /proc/self/ns/pid 2>/dev/null)
@@ -373,7 +373,7 @@ if [ -n "$ENPID" ]; then
   chk "y no corre su suite con el dueno vivo" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
   chk "y no dice que lo quito" "0" "$(grep -c 'quito el candado' "$T/n1.err")"
   chk "el candado sigue siendo del dueno" "$duenons" "$(cat "$CAND/pid" 2>/dev/null)"
-  # 1b. Igual, con un candado de antes de 2.103.1 (sin ns): la suite #123, robada desde codex el
+  # 1b. Igual, con un candado de antes de 2.111.0 (sin ns): la suite #123, robada desde codex el
   # 2026-12-11 por la primera version de este arreglo.
   rm -f "$CAND/ns"; : > "$T/registro"
   enpid "$T/n1b" bash "$R/tools/run-tests.sh"; n1b=$LANZADO
@@ -411,7 +411,7 @@ if [ -n "$ENPID" ]; then
       "$(termina "$n3" 30; echo $?) $(grep -c 'RUN_TESTS_CANDADO_TOPE' "$T/n3.err")"
     chk "y corre su suite" "ini fin" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
     rm -rf "$CAND" "$CAND.cola"
-    # 4. Un dueno de antes de 2.103.1 dentro de un sandbox: candado sin ns, con su pid de dentro y su
+    # 4. Un dueno de antes de 2.111.0 dentro de un sandbox: candado sin ns, con su pid de dentro y su
     # hora. El anfitrion lo reconoce por pid de dentro y hora, no por el numero.
     mkdir "$CAND"
     enpid "$T/n4d" bash -c 'bash "$1" --hora-candado $$ > "$2/arranque"; echo $$ > "$2/pid"; exec sleep 120' \
