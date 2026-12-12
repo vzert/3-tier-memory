@@ -19,19 +19,20 @@ El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas
     candado sin `ns` cuyo pid y hora casan con un proceso anidado es de una corrida vieja dentro de
     un sandbox: se espera.
   - Desde dentro de un sandbox no se ven los demas espacios: un candado de otro espacio, o sin `ns`
-    (del anfitrion con una version vieja), se espera, salvo que su latido tenga mas de 30 s
-    (`RUN_TESTS_CANDADO_LATIDO_MAX`) y sigue sin tocarse 5 s despues (asi no se confunde con una
-    maquina que acaba de despertar): su dueno murio y se quita.
+    (del anfitrion con una version vieja), se espera y nunca se quita, tampoco con el latido parado:
+    un dueno congelado (Ctrl-Z al grupo) y uno muerto con todo su sandbox se ven igual, y robar al
+    congelado dejaria dos corridas a la vez (decision del usuario, d214). El aviso dice como quitarlo
+    a mano si su dueno ya no existe.
 - `tools/test-run-tests.sh`: seccion nueva. Lector en un sandbox: dueno vivo con `ns`, dueno vivo
-  sin `ns`, latido viejo, latido fresco, latido viejo que se vuelve a tocar (al despertar) y dueno
-  muerto con kill -9 cuyo latido quita el candado. Lector en el anfitrion (solo en el espacio raiz; si no,
+  sin `ns`, latido viejo (espera y dice como quitarlo a mano), latido fresco y dueno muerto con
+  kill -9 cuyo latido quita el candado. Lector en el anfitrion (solo en el espacio raiz; si no,
   SKIP): dueno vivo en un sandbox, ese dueno muerto, dueno viejo sin `ns` dentro de un sandbox, y
   dueno vivo en un sandbox sin `/proc` propio.
   Mas dos asertos: el dueno guarda su `ns` y su latido. Crea el otro espacio con `unshare -Urpf` o
   con un bwrap (el del PATH o el que trae codex); sin ninguno, SKIP. Los candados de prueba que
   imitan a una corrida de hoy llevan `ns`, asi la suite tambien pasa dentro de un sandbox. Contra el
-  `run-tests.sh` de 2.103.0 fallan 15 asertos.
-- `tools/mutation-check.sh`: doce mutaciones nuevas del espacio de pids y del latido; las de
+  `run-tests.sh` de 2.103.0 fallan 17 asertos.
+- `tools/mutation-check.sh`: diez mutaciones nuevas del espacio de pids y del latido; las de
   «candado muerto bloquea» y «pid reusado espera» apuntan a las lineas nuevas.
 
 ### Limites
@@ -40,9 +41,8 @@ El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas
 - Un candado sin `ns` (de una version vieja) cuyo dueno murio no lo quita un lector dentro de un
   sandbox: no tiene latido. Lo quita la siguiente corrida del anfitrion.
 - Si muere el sandbox entero de un dueno (con su latido), un lector dentro de otro sandbox espera
-  unos 35 s antes de quitar el candado; un lector del anfitrion lo quita al momento.
-- Un dueno parado con Ctrl-Z mas de 30 s (la señal para tambien a su latido) puede perder el
-  candado ante un lector dentro de un sandbox.
+  hasta que una corrida del anfitrion lo quite (al momento) o alguien lo borre a mano; el aviso
+  dice como.
 
 ## [2.103.0] - 2026-12-10
 El repo es publico y entradas viejas del CHANGELOG nombraban proyectos privados del usuario y su

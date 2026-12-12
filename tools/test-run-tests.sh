@@ -335,9 +335,8 @@ fi
 if [ -z "$ENPID" ]; then
   echo "  SKIP aqui no puedo crear otro espacio de pids: desde otro espacio de pids no se roba el candado de un dueno vivo"
   echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox no se roba el candado sin ns de un dueno vivo"
-  echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox, un latido viejo de otro espacio quita el candado"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox, un latido viejo de otro espacio no quita el candado"
   echo "  SKIP aqui no puedo crear otro espacio de pids: un dueno muerto con kill -9: su latido quita el candado"
-  echo "  SKIP aqui no puedo crear otro espacio de pids: un latido viejo que se vuelve a tocar (al despertar) se respeta"
 fi
 # Los casos 2-4 miran desde el anfitrion: solo valen en el espacio raiz (no dentro del sandbox de un
 # revisor, donde la implementacion no ve los otros espacios y espera, que es lo que debe hacer).
@@ -383,33 +382,24 @@ if [ -n "$ENPID" ]; then
   chk "desde un sandbox no se roba el candado sin ns de un dueno vivo: espera" "1" "$(termina_g "$n1b" 5; echo $?)"
   chk "y no corre su suite con ese candado sin ns" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
   kill "$duenons" 2>/dev/null; wait "$duenons" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
-  # 1c. Desde un sandbox no se ve a un dueno de otro espacio: su latido dice si vive. Viejo, se quita;
-  # fresco, se espera.
+  # 1c. Desde un sandbox no se ve a un dueno de otro espacio. Ni con su latido parado se quita: un
+  # dueno congelado (Ctrl-Z) y uno muerto se ven igual (decision del usuario, d214). Dice como
+  # quitarlo a mano. 20 s: la version anterior lo quitaba a los ~11 s (dos miradas de 5 s).
   mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo 2 > "$CAND/pid"
   touch -d "@$(( $(date +%s) - 600 ))" "$CAND/latido"; : > "$T/registro"
   enpid "$T/n1c" bash "$R/tools/run-tests.sh"; n1c=$LANZADO
-  chk "desde un sandbox, un latido viejo de otro espacio quita el candado: corre" "0" "$(termina_g "$n1c" 30; echo $?)"
-  chk "y corre su suite tras el latido viejo" "ini fin" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+  chk "desde un sandbox, un latido viejo de otro espacio no quita el candado: espera" "1" "$(termina_g "$n1c" 20; echo $?)"
+  chk "y no corre su suite con el latido viejo" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+  chk "y dice como quitarlo a mano" "1" "$(grep -c 'quitalo a mano: rm -rf' "$T/n1c.err")"
   rm -rf "$CAND" "$CAND.cola"
   mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo 2 > "$CAND/pid"
   touch "$CAND/latido"; : > "$T/registro"
   enpid "$T/n1d" bash "$R/tools/run-tests.sh"; n1d=$LANZADO
-  # 12 s: si lo diera por viejo, lo quitaria tras mirarlo otra vez 5 s despues; con 5 no se veria.
-  chk "desde un sandbox, un latido fresco de otro espacio se respeta: espera" "1" "$(termina_g "$n1d" 12; echo $?)"
+  chk "desde un sandbox, un latido fresco de otro espacio se respeta: espera" "1" "$(termina_g "$n1d" 5; echo $?)"
   rm -rf "$CAND" "$CAND.cola"
-  # 1f. Un latido viejo que su dueno vuelve a tocar enseguida (una maquina que despierta de una
-  # suspension): el lector lo mira otra vez antes de quitarlo, y espera.
-  mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo 2 > "$CAND/pid"
-  touch -d "@$(( $(date +%s) - 600 ))" "$CAND/latido"; : > "$T/registro"
-  # El tocador empieza a los 3 s y el lector confirma 10 s: lo mira viejo la primera vez (antes de
-  # los 3 s) y tocado al confirmar. Sin confirmar, lo quitaria a la primera.
-  ( sleep 3; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do touch "$CAND/latido" 2>/dev/null || exit 0; sleep 1; done ) & tocador=$!
-  ENPID_ENV="RUN_TESTS_CANDADO_LATIDO_CONFIRMA=10"; enpid "$T/n1f" bash "$R/tools/run-tests.sh"; n1f=$LANZADO; ENPID_ENV=
-  chk "un latido viejo que se vuelve a tocar (al despertar) se respeta: espera" "1" "$(termina_g "$n1f" 15; echo $?)"
-  kill "$tocador" 2>/dev/null; wait "$tocador" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
   # 1e. El dueno muere con kill -9 (su trap no corre) y su latido sigue vivo: el latido lo ve morir y
   # quita el candado, asi un lector dentro de un sandbox no espera a que envejezca (revisor externo,
-  # ronda 3 de 2.111.0). Sin esa limpieza, el lector esperaria mas de 30 s y aqui se agota a los 15.
+  # ronda 3 de 2.111.0). Sin esa limpieza, el lector esperaria siempre y aqui se agota a los 15.
   ( RUN_TESTS_CANDADO="$CAND" exec bash "$R/tools/run-tests.sh" --con-candado \
       bash -c 'echo $$ > "$0"; exec sleep 120' "$T/n1e.hijo" >/dev/null 2>&1 ) & n1edueno=$!
   i=0; while { [ ! -s "$CAND/pid" ] || [ ! -f "$CAND/latido" ] || [ ! -s "$T/n1e.hijo" ]; } && [ "$i" -lt 100 ]; do sleep 0.1; i=$(( i + 1 )); done

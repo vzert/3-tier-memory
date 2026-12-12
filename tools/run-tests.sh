@@ -91,21 +91,8 @@ NS_RAIZ="pid:[4026531836]"
 candado_anidados() {
   grep -sH '^NSpid:' /proc/[0-9]*/status | awk -v n="$1" 'NF > 2 && $NF == n {sub(/\/status:NSpid:.*/, "", $1); print $1}'
 }
-# 0 si el candado trae un latido (`latido`, que su dueno toca cada RUN_TESTS_CANDADO_LATIDO s, 2) mas
-# viejo que RUN_TESTS_CANDADO_LATIDO_MAX s (30): su dueno murio. Sin latido no se sabe: 1.
-candado_latido_viejo() {
-  local m m2
-  m=$(stat -c %Y "$CANDADO/latido" 2>/dev/null) || return 1
-  [ -n "$m" ] && [ $(( $(date +%s) - m )) -gt "${RUN_TESTS_CANDADO_LATIDO_MAX:-30}" ] || return 1
-  # Viejo tambien lo ve quien despierta con la maquina tras una suspension: el dueno vivo lo vuelve a
-  # tocar en RUN_TESTS_CANDADO_LATIDO s. Se mira otra vez tras RUN_TESTS_CANDADO_LATIDO_CONFIRMA s
-  # (5); si alguien lo toco, vive.
-  sleep "${RUN_TESTS_CANDADO_LATIDO_CONFIRMA:-5}"
-  m2=$(stat -c %Y "$CANDADO/latido" 2>/dev/null) || return 1
-  [ "$m2" = "$m" ]
-}
 # Pid del dueno <pid del candado> visto desde aqui, en stdout. rc 0: lo imprime. rc 1: murio. rc 2: no
-# se ve desde aqui y no hay latido viejo: vive (el lado seguro: esperar, nunca robar). rc 3: lo
+# se ve desde aqui: vive (el lado seguro: esperar, nunca robar). rc 3: lo
 # encontro por su espacio y su pid de dentro, asi que vive y es el; su hora no se compara: un dueno
 # en un sandbox con el /proc del anfitrion (codex lo permite) guarda la hora de otro proceso, la del
 # que en el anfitrion tiene su pid de dentro (adversario, ronda 3 de 2.111.0).
@@ -114,15 +101,16 @@ candado_latido_viejo() {
 #   murio. Un candado sin `ns` (de antes de 2.111.0) cuyo pid y hora casan con un proceso anidado es
 #   de una corrida vieja dentro de un sandbox: es ese proceso, no el que aqui tiene ese numero.
 # - Desde dentro de un sandbox no se ven los demas espacios: un candado de otro espacio, o sin `ns`
-#   (el anfitrion de una version vieja; caso real: la suite #123 robada desde codex, 2026-12-11), vive
-#   salvo que su latido diga que murio.
+#   (el anfitrion de una version vieja; caso real: la suite #123 robada desde codex, 2026-12-11), vive.
+#   Nunca se quita desde aqui, tampoco con el latido parado: un dueno congelado (Ctrl-Z al grupo) y uno
+#   muerto con todo su sandbox se ven igual, y robar al congelado deja dos corridas a la vez (revisor
+#   externo; decision del usuario, d214). Si murio, lo quita la siguiente corrida del anfitrion, o a mano.
 candado_pid_aqui() {
   local suyo mio f guardada
   suyo=$(cat "$CANDADO/ns" 2>/dev/null)
   mio=$(candado_ns)
   if [ -z "$mio" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi
   if [ "$mio" != "$NS_RAIZ" ]; then
-    candado_latido_viejo && return 1
     return 2
   fi
   if [ -n "$suyo" ]; then
@@ -139,15 +127,15 @@ candado_pid_aqui() {
   fi
   echo "$1"; return 0
 }
-# El dueno toca `latido` mientras viva y el candado siga siendo suyo; asi un lector que no lo ve (otro
-# espacio de pids) sabe si murio. En segundo plano, sin stdin ni stdout: un `$(...)` que capture la
-# salida de run-tests no se queda esperando a este proceso. candado_suelta lo para.
+# El latido acompana al dueno mientras viva y el candado siga siendo suyo, y toca `latido` (una senal
+# para quien mire a mano). En segundo plano, sin stdin ni stdout: un `$(...)` que capture la salida de
+# run-tests no se queda esperando a este proceso. candado_suelta lo para.
 LATIDO_PID=""
 # Si el dueno muere sin soltarlo (kill -9: su trap no corre), el latido lo ve en su espacio, donde un
 # lector de otro espacio no puede, y quita el candado por el camino de siempre (candado_abandonado:
-# sub-candado `quitando` y relectura del pid). Asi un sandbox no espera a que el latido envejezca
-# (revisor externo, ronda 3 de 2.111.0). Solo si muere tambien el latido (todo el sandbox), queda la
-# espera de RUN_TESTS_CANDADO_LATIDO_MAX.
+# sub-candado `quitando` y relectura del pid). Asi un sandbox que espera no espera a un muerto
+# (revisor externo, ronda 3 de 2.111.0). Si muere tambien el latido (todo el sandbox), el candado lo
+# quita la siguiente corrida del anfitrion, o a mano.
 # Muerto tambien es su pid vivo con otra hora de arranque: otro proceso lo reuso.
 candado_latido_inicia() {
   local dueno=$$ cada=${RUN_TESTS_CANDADO_LATIDO:-2} h0
@@ -325,6 +313,7 @@ candado_toma() {
       if [ "$ns_rc" = 2 ] && [ "$nsavisado" = 0 ]; then
         nsavisado=1
         echo "run-tests: el candado lo tiene el pid $quien de otro espacio de pids ($(cat "$CANDADO/ns" 2>/dev/null)), que desde aqui no se ve; espero, no lo quito." >&2
+        echo "  Si su dueno murio (con todo su sandbox), quitalo a mano: rm -rf \"$CANDADO\"" >&2
       fi
       # Solo pruebas: una espera con tope. Una copia rota que espera sin fin a la corrida que la lanzo
       # la cuelga entera, y matarla no basta: bash espera a su hijo antes de morir (medido, 2.63.1).

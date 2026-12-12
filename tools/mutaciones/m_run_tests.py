@@ -126,12 +126,9 @@ M = {
     "latido-no-limpia": [
         ('        atascado=0; candado_abandonado "$dueno" "su latido vio morir al pid $dueno"; sleep "$cada"; continue',
          '        exit 0')],
-    "latido-ignorado": [
-        ('    candado_latido_viejo && return 1', '    :')],
-    "latido-siempre-viejo": [
-        ('  [ -n "$m" ] && [ $(( $(date +%s) - m )) -gt "${RUN_TESTS_CANDADO_LATIDO_MAX:-30}" ] || return 1', '  :')],
-    "latido-sin-confirmar": [
-        ('  sleep "${RUN_TESTS_CANDADO_LATIDO_CONFIRMA:-5}"', '  :')],
+    # Decision del usuario (d214): desde un sandbox no se quita; el aviso dice como quitarlo a mano.
+    "sin-aviso-a-mano": [
+        ('        echo "  Si su dueno murio (con todo su sandbox), quitalo a mano: rm -rf \\"$CANDADO\\"" >&2', '        :')],
     "sin-latido": [
         ('  candado_latido_inicia   # mientras lo tenga, toca su latido (p-d4a09292da)', '  :')],
 }
