@@ -57,7 +57,8 @@ learning.add posterior anade su regla debajo de ella (no cambia la numeracion).
 Uso:  migrar-tier2.py MEMORY_DIR [--apply | --aviso] [--destinos TSV] [--largas CHARS] [--budget SEG]
 Sin --apply es un dry-run: lista una linea por candidato y no escribe nada.
 --aviso: una linea para el arranque de sesion (`MIGRAR-TIER2: ...`, /migrar-tier2-3t), o nada. Cuenta
-sin abrir pendientes/ (ver contar_aviso) y sale 0 siempre: un aviso no tumba el arranque.
+sin abrir pendientes/ (ver contar_aviso) y sale 0 siempre: un aviso no tumba el arranque. Con un
+--destinos mal formado lo dice por stderr, igual que el plan, y sigue saliendo 0.
 Salida: `<indice>:<linea> <estado> -> <destino> | <titulo propuesto>` y un resumen
 `candidatos=N migrables=M no_migrables=K`. Codigos: 0 ok; 1 entorno (sin compactador, lock
 ocupado, eventos sin compactar); 2 uso (o --destinos mal formado).
@@ -762,6 +763,15 @@ def main():
     a = ap.parse_args()
     mem = os.path.abspath(a.memory_dir)
     if a.aviso:
+        # Un --destinos mal formado no cambia el conteo, pero callarlo escondia el error hasta el
+        # plan (p-d55711dd7d): se dice por stderr como en el plan y se sigue con 0.
+        if a.destinos and os.path.isdir(mem):
+            try:
+                leer_destinos(a.destinos, mem)
+            except (OSError, ValueError) as e:
+                print(f"migrar-tier2: --destinos: {e}", file=sys.stderr)
+            except Exception:
+                pass
         try:
             if os.path.isdir(mem):
                 txt = linea_aviso(*contar_aviso(mem, a.largas), largas=a.largas)

@@ -244,6 +244,16 @@ E=$(python3 "$BIN/migrar-tier2.py" "$T/no-existe" --aviso 2>&1); rc=$?
 chk "aviso sin memoria: exit 0 y nada" "0 " "$rc $E"
 E=$(python3 "$BIN/migrar-tier2.py" "$M" --aviso --apply 2>&1); rc=$?
 chk "--aviso con --apply: error de uso (rc=2)" "2" "$rc"
+# --aviso con un --destinos mal formado (p-d55711dd7d): antes se ignoraba en silencio. Ahora dice
+# por stderr lo mismo que el plan, y sigue saliendo 0 (un aviso no tumba el arranque).
+printf 'una sola columna sin tab\n' > "$T/dest-malo.tsv"
+E=$(python3 "$BIN/migrar-tier2.py" "$M" --aviso --destinos "$T/dest-malo.tsv" 2>&1 >/dev/null); rc=$?
+chk "--aviso con --destinos mal formado: rc=0 y diagnostico por stderr" "0 1" "$rc $(echo "$E" | grep -c '^migrar-tier2: --destinos: .*dest-malo.tsv:1: se esperaba')"
+E=$(python3 "$BIN/migrar-tier2.py" "$M" --aviso --destinos "$T/dest-no-existe.tsv" 2>&1 >/dev/null); rc=$?
+chk "--aviso con --destinos que no existe: rc=0 y diagnostico por stderr" "0 1" "$rc $(echo "$E" | grep -c '^migrar-tier2: --destinos: ')"
+printf '# solo comentarios\n\n' > "$T/dest-vacio.tsv"
+E=$(python3 "$BIN/migrar-tier2.py" "$M" --aviso --destinos "$T/dest-vacio.tsv" 2>&1 >/dev/null); rc=$?
+chk "--aviso con --destinos bien formado: rc=0 y stderr vacio" "0 " "$rc $E"
 # Lo que el plan descarta y el aviso no debe contar (medido en copias de 3 proyectos reales: el aviso
 # seguia encendido tras migrar): mes sin tabla, sin fila y sin _creado, learning que no es fila ni lista.
 MQ="$T/mq"; mkdir -p "$MQ/pendientes" "$MQ/learnings"
