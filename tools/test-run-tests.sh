@@ -336,6 +336,8 @@ if [ -z "$ENPID" ]; then
   echo "  SKIP aqui no puedo crear otro espacio de pids: desde otro espacio de pids no se roba el candado de un dueno vivo"
   echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox no se roba el candado sin ns de un dueno vivo"
   echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox, un latido viejo de otro espacio quita el candado"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: un dueno muerto con kill -9: su latido quita el candado"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: un latido viejo que se vuelve a tocar (al despertar) se respeta"
 fi
 # Los casos 2-4 miran desde el anfitrion: solo valen en el espacio raiz (no dentro del sandbox de un
 # revisor, donde la implementacion no ve los otros espacios y espera, que es lo que debe hacer).
@@ -352,8 +354,9 @@ if [ -n "$ENPID" ]; then
   # (medido con un bwrap dentro de otro: la corrida seguia y corria su suite despues).
   enpid() {
     local o="$1"; shift
+    # ENPID_ENV: variables de mas para esa corrida (VAR=valor, sin espacios).
     RUN_TESTS_CANDADO="$CAND" RUN_TESTS_CANDADO_ESPERA=0.2 RUN_MUTATION=0 PATH="$T/bin:$PATH" \
-      setsid $ENPID "$@" >"$o.out" 2>"$o.err" &
+      env ${ENPID_ENV:-} setsid $ENPID "$@" >"$o.out" 2>"$o.err" &
     LANZADO=$!
   }
   # termina_g <pid> <segundos>: como termina, pero si no acaba mata a todo su grupo.
@@ -391,7 +394,31 @@ if [ -n "$ENPID" ]; then
   mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo 2 > "$CAND/pid"
   touch "$CAND/latido"; : > "$T/registro"
   enpid "$T/n1d" bash "$R/tools/run-tests.sh"; n1d=$LANZADO
-  chk "desde un sandbox, un latido fresco de otro espacio se respeta: espera" "1" "$(termina_g "$n1d" 5; echo $?)"
+  # 12 s: si lo diera por viejo, lo quitaria tras mirarlo otra vez 5 s despues; con 5 no se veria.
+  chk "desde un sandbox, un latido fresco de otro espacio se respeta: espera" "1" "$(termina_g "$n1d" 12; echo $?)"
+  rm -rf "$CAND" "$CAND.cola"
+  # 1f. Un latido viejo que su dueno vuelve a tocar enseguida (una maquina que despierta de una
+  # suspension): el lector lo mira otra vez antes de quitarlo, y espera.
+  mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo 2 > "$CAND/pid"
+  touch -d "@$(( $(date +%s) - 600 ))" "$CAND/latido"; : > "$T/registro"
+  # El tocador empieza a los 3 s y el lector confirma 10 s: lo mira viejo la primera vez (antes de
+  # los 3 s) y tocado al confirmar. Sin confirmar, lo quitaria a la primera.
+  ( sleep 3; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do touch "$CAND/latido" 2>/dev/null || exit 0; sleep 1; done ) & tocador=$!
+  ENPID_ENV="RUN_TESTS_CANDADO_LATIDO_CONFIRMA=10"; enpid "$T/n1f" bash "$R/tools/run-tests.sh"; n1f=$LANZADO; ENPID_ENV=
+  chk "un latido viejo que se vuelve a tocar (al despertar) se respeta: espera" "1" "$(termina_g "$n1f" 15; echo $?)"
+  kill "$tocador" 2>/dev/null; wait "$tocador" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
+  # 1e. El dueno muere con kill -9 (su trap no corre) y su latido sigue vivo: el latido lo ve morir y
+  # quita el candado, asi un lector dentro de un sandbox no espera a que envejezca (revisor externo,
+  # ronda 3 de 2.111.0). Sin esa limpieza, el lector esperaria mas de 30 s y aqui se agota a los 15.
+  ( RUN_TESTS_CANDADO="$CAND" exec bash "$R/tools/run-tests.sh" --con-candado \
+      bash -c 'echo $$ > "$0"; exec sleep 120' "$T/n1e.hijo" >/dev/null 2>&1 ) & n1edueno=$!
+  i=0; while { [ ! -s "$CAND/pid" ] || [ ! -f "$CAND/latido" ] || [ ! -s "$T/n1e.hijo" ]; } && [ "$i" -lt 100 ]; do sleep 0.1; i=$(( i + 1 )); done
+  kill -9 "$n1edueno" 2>/dev/null; wait "$n1edueno" 2>/dev/null
+  kill "$(cat "$T/n1e.hijo" 2>/dev/null)" 2>/dev/null
+  : > "$T/registro"
+  enpid "$T/n1e" bash "$R/tools/run-tests.sh"; n1e=$LANZADO
+  chk "un dueno muerto con kill -9: su latido quita el candado y el sandbox corre sin esperar a que envejezca" "0" "$(termina_g "$n1e" 15; echo $?)"
+  chk "y corre su suite tras la muerte del dueno" "ini fin" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
   rm -rf "$CAND" "$CAND.cola"
   if [ "$MIO" = "pid:[4026531836]" ]; then
     # 2. Al reves: el dueno vive dentro de un sandbox (su pid alli es pequeno); el anfitrion no lo

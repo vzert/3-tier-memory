@@ -122,10 +122,16 @@ M = {
     "ns-compara-hora": [
         ('      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 3; }',
          '      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 0; }')],
+    # Revisor externo, ronda 3 de 2.111.0: el latido quita el candado de su dueno muerto.
+    "latido-no-limpia": [
+        ('        atascado=0; candado_abandonado "$dueno" "su latido vio morir al pid $dueno"; sleep "$cada"; continue',
+         '        exit 0')],
     "latido-ignorado": [
         ('    candado_latido_viejo && return 1', '    :')],
     "latido-siempre-viejo": [
-        ('  [ -n "$m" ] && [ $(( $(date +%s) - m )) -gt "${RUN_TESTS_CANDADO_LATIDO_MAX:-120}" ]', '  true')],
+        ('  [ -n "$m" ] && [ $(( $(date +%s) - m )) -gt "${RUN_TESTS_CANDADO_LATIDO_MAX:-30}" ] || return 1', '  :')],
+    "latido-sin-confirmar": [
+        ('  sleep "${RUN_TESTS_CANDADO_LATIDO_CONFIRMA:-5}"', '  :')],
     "sin-latido": [
         ('  candado_latido_inicia   # mientras lo tenga, toca su latido (p-d4a09292da)', '  :')],
 }

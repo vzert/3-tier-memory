@@ -91,12 +91,18 @@ NS_RAIZ="pid:[4026531836]"
 candado_anidados() {
   grep -sH '^NSpid:' /proc/[0-9]*/status | awk -v n="$1" 'NF > 2 && $NF == n {sub(/\/status:NSpid:.*/, "", $1); print $1}'
 }
-# 0 si el candado trae un latido (`latido`, que su dueno toca cada RUN_TESTS_CANDADO_LATIDO s) mas
-# viejo que RUN_TESTS_CANDADO_LATIDO_MAX s (120): su dueno murio. Sin latido no se sabe: 1.
+# 0 si el candado trae un latido (`latido`, que su dueno toca cada RUN_TESTS_CANDADO_LATIDO s, 2) mas
+# viejo que RUN_TESTS_CANDADO_LATIDO_MAX s (30): su dueno murio. Sin latido no se sabe: 1.
 candado_latido_viejo() {
-  local m
+  local m m2
   m=$(stat -c %Y "$CANDADO/latido" 2>/dev/null) || return 1
-  [ -n "$m" ] && [ $(( $(date +%s) - m )) -gt "${RUN_TESTS_CANDADO_LATIDO_MAX:-120}" ]
+  [ -n "$m" ] && [ $(( $(date +%s) - m )) -gt "${RUN_TESTS_CANDADO_LATIDO_MAX:-30}" ] || return 1
+  # Viejo tambien lo ve quien despierta con la maquina tras una suspension: el dueno vivo lo vuelve a
+  # tocar en RUN_TESTS_CANDADO_LATIDO s. Se mira otra vez tras RUN_TESTS_CANDADO_LATIDO_CONFIRMA s
+  # (5); si alguien lo toco, vive.
+  sleep "${RUN_TESTS_CANDADO_LATIDO_CONFIRMA:-5}"
+  m2=$(stat -c %Y "$CANDADO/latido" 2>/dev/null) || return 1
+  [ "$m2" = "$m" ]
 }
 # Pid del dueno <pid del candado> visto desde aqui, en stdout. rc 0: lo imprime. rc 1: murio. rc 2: no
 # se ve desde aqui y no hay latido viejo: vive (el lado seguro: esperar, nunca robar). rc 3: lo
@@ -137,9 +143,19 @@ candado_pid_aqui() {
 # espacio de pids) sabe si murio. En segundo plano, sin stdin ni stdout: un `$(...)` que capture la
 # salida de run-tests no se queda esperando a este proceso. candado_suelta lo para.
 LATIDO_PID=""
+# Si el dueno muere sin soltarlo (kill -9: su trap no corre), el latido lo ve en su espacio, donde un
+# lector de otro espacio no puede, y quita el candado por el camino de siempre (candado_abandonado:
+# sub-candado `quitando` y relectura del pid). Asi un sandbox no espera a que el latido envejezca
+# (revisor externo, ronda 3 de 2.111.0). Solo si muere tambien el latido (todo el sandbox), queda la
+# espera de RUN_TESTS_CANDADO_LATIDO_MAX.
+# Muerto tambien es su pid vivo con otra hora de arranque: otro proceso lo reuso.
 candado_latido_inicia() {
-  local dueno=$$ cada=${RUN_TESTS_CANDADO_LATIDO:-20}
-  ( while kill -0 "$dueno" 2>/dev/null && [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$dueno" ]; do
+  local dueno=$$ cada=${RUN_TESTS_CANDADO_LATIDO:-2} h0
+  h0=$(candado_hora "$dueno")
+  ( while [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$dueno" ]; do
+      if ! kill -0 "$dueno" 2>/dev/null || [ "$(candado_hora "$dueno")" != "$h0" ]; then
+        atascado=0; candado_abandonado "$dueno" "su latido vio morir al pid $dueno"; sleep "$cada"; continue
+      fi
       touch "$CANDADO/latido" 2>/dev/null; sleep "$cada"
     done ) </dev/null >/dev/null 2>&1 &
   LATIDO_PID=$!

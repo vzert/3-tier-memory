@@ -917,6 +917,8 @@ caso_tools "ns: dueno viejo anidado"  run-tests.sh m_run_tests.py test-run-tests
 caso_tools "ns: muerto bloquea"       run-tests.sh m_run_tests.py test-run-tests.sh "el candado de un dueno muerto de otro espacio de pids no bloquea" ns-muerto-espera
 caso_tools "ns: no lo guarda"         run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su espacio de pids" ns-sin-escribir
 caso_tools "ns: sin /proc propio"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno vivo en un sandbox con el /proc del anfitrion se respeta" ns-compara-hora
+caso_tools "ns: latido no limpia"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno muerto con kill -9: su latido quita el candado" latido-no-limpia
+caso_tools "ns: latido sin confirmar"  run-tests.sh m_run_tests.py test-run-tests.sh "un latido viejo que se vuelve a tocar" latido-sin-confirmar
 caso_tools "ns: latido ignorado"      run-tests.sh m_run_tests.py test-run-tests.sh "un latido viejo de otro espacio quita el candado" latido-ignorado
 caso_tools "ns: latido siempre viejo" run-tests.sh m_run_tests.py test-run-tests.sh "un latido fresco de otro espacio se respeta" latido-siempre-viejo
 caso_tools "ns: sin latido"           run-tests.sh m_run_tests.py test-run-tests.sh "y su latido" sin-latido
