@@ -251,6 +251,8 @@ E=$(python3 "$BIN/migrar-tier2.py" "$M" --aviso --destinos "$T/dest-malo.tsv" 2>
 chk "--aviso con --destinos mal formado: rc=0 y diagnostico por stderr" "0 1" "$rc $(echo "$E" | grep -c '^migrar-tier2: --destinos: .*dest-malo.tsv:1: se esperaba')"
 E=$(python3 "$BIN/migrar-tier2.py" "$M" --aviso --destinos "$T/dest-no-existe.tsv" 2>&1 >/dev/null); rc=$?
 chk "--aviso con --destinos que no existe: rc=0 y diagnostico por stderr" "0 1" "$rc $(echo "$E" | grep -c '^migrar-tier2: --destinos: ')"
+E=$(python3 "$BIN/migrar-tier2.py" "$T/no-existe" --aviso --destinos "$T/dest-malo.tsv" 2>&1 >/dev/null); rc=$?
+chk "--aviso sin memoria y --destinos mal formado: rc=0 y diagnostico por stderr" "0 1" "$rc $(echo "$E" | grep -c '^migrar-tier2: --destinos: .*dest-malo.tsv:1: se esperaba')"
 printf '# solo comentarios\n\n' > "$T/dest-vacio.tsv"
 E=$(python3 "$BIN/migrar-tier2.py" "$M" --aviso --destinos "$T/dest-vacio.tsv" 2>&1 >/dev/null); rc=$?
 chk "--aviso con --destinos bien formado: rc=0 y stderr vacio" "0 " "$rc $E"

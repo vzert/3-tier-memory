@@ -765,7 +765,7 @@ def main():
     if a.aviso:
         # Un --destinos mal formado no cambia el conteo, pero callarlo escondia el error hasta el
         # plan (p-d55711dd7d): se dice por stderr como en el plan y se sigue con 0.
-        if a.destinos and os.path.isdir(mem):
+        if a.destinos:
             try:
                 leer_destinos(a.destinos, mem)
             except (OSError, ValueError) as e:
