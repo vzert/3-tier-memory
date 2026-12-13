@@ -840,15 +840,38 @@ URL_BANDEJA = re.compile(r"/m/\d{4}-\d\d-\d\d-[A-Za-z0-9_-]+-[0-9a-f]{8}\b")
 PROYECTO_RETOMAMOS = re.compile(r"Proyecto:[^\n]*\n\s*Retomamos:")
 # Al principio de linea, o tras el numero de linea que pone la herramienta Read (`     3→`).
 TEMA_BANDEJA = re.compile(r"^(?:[ \t]*\d+\u2192)?bandeja_tema:[ \t]*(\S.*?)[ \t]*$", re.M)
+# El tema en la misma linea que el id, en un listado: `<id> | bandeja_tema: X | ...`.
+TEMA_EN_LINEA = re.compile(r"bandeja_tema:[ \t]*([^|\s]+)")
+# Lo que puede ir entre la mencion del id y su tema: lineas de frontmatter (`---`, `bandeja_*:`,
+# con el numero de linea de Read delante) y vacias. Prosa o un separador `===` en medio dicen que el
+# tema es de otro archivo.
+LINEA_DE_CABECERA = re.compile(r"^(?:[ \t]*\d+\u2192)?[ \t]*(?:---+|bandeja_\w+:[^\n]*)?[ \t]*$")
+# Lo que puede seguir al id en una mencion que es cabecera de su archivo: `.md`, `:`, `=`, `-`.
+RESTO_DE_CABECERA = re.compile(r"^(?:\.md)?[ \t:=\-]*$")
+# Un archivo de bandeja nombrado en un tool_use: `<id>.md`.
+ID_MD = re.compile(r"\b(\d{4}-\d\d-\d\d-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0-9a-f]{8})\.md\b")
 LARGO_OBJETIVO = 200
 
 
-def _tema_tras_id(txt, ident):
-    """El primer `bandeja_tema` que sigue a una mencion de `ident` en `txt`, sin otro id de
-    bandeja en medio (si lo hay, el tema es de ese otro mensaje)."""
+def _tema_tras_id(txt, ident, con_frontmatter=True):
+    """El `bandeja_tema` que sigue a una mencion de `ident` en `txt`: en su misma linea
+    (`<id> | bandeja_tema: X`, un listado) o, con `con_frontmatter`, al principio de una linea
+    posterior cuando la mencion es una cabecera (`<ruta>/<id>.md`, `=== <id>`: tras el id solo
+    `.md`, `:`, `=`, `-` o espacios) y entre las dos solo hay `LINEA_DE_CABECERA`. Una mencion
+    en prosa, una linea de prosa o un separador (`=====`, `=== <otro id>`) en medio dicen que el
+    tema es de otro mensaje (medido contra el tema real de 1359 ids: 6 errores asi)."""
     for mi in re.finditer(re.escape(ident), txt):
+        fin = txt.find("\n", mi.end())
+        resto = txt[mi.end():] if fin == -1 else txt[mi.end():fin]
+        m = TEMA_EN_LINEA.search(resto)
+        if m:
+            if all(o.group(1) == ident for o in ID_BANDEJA.finditer(resto, 0, m.start())):
+                return m.group(1)
+            continue
+        if not con_frontmatter or not RESTO_DE_CABECERA.match(resto):
+            continue
         m = TEMA_BANDEJA.search(txt, mi.end())
-        if m and all(o.group(1) == ident for o in ID_BANDEJA.finditer(txt, mi.end(), m.start())):
+        if m and all(LINEA_DE_CABECERA.match(x) for x in txt[mi.end():m.start()].split("\n")[1:]):
             return m.group(1)
     return None
 
@@ -856,14 +879,17 @@ def _tema_tras_id(txt, ident):
 def _tema_bandeja(lineas, ident):
     """El `bandeja_tema` del mensaje `ident`, si la sesion leyo su archivo. Mejor esfuerzo: None si
     no lo leyo o no se sabe cual de los temas leidos es el suyo. En un tool_result vale:
-      - el tema que sigue al id en el propio texto (`<id>.md` + frontmatter, o `=== <id>`), o
-      - si el tool_use que lo pidio nombra el id (un `cat <id>.md` por SSH, un Read) y el
-        resultado trae un solo tema distinto, ese tema, este donde este el id (p-bc86e28041:
-        7 de 18 sesiones reales lo traian asi y salian sin tema)."""
+      - el tema que sigue al id en el propio texto (`_tema_tras_id`); el de un frontmatter, solo
+        si el tool_use no nombra archivos `<id>.md` de bandeja o nombra el de `ident` (si nombra
+        otros, el frontmatter es de ellos), o
+      - si el tool_use que lo pidio nombra N archivos `<id>.md` (un `cat` por SSH, un Read) y el
+        resultado trae exactamente N temas, todos al principio de linea, el que ocupa el lugar de
+        `ident` entre esos archivos (p-bc86e28041: 7 de 18 sesiones reales lo traian asi y
+        salian sin tema). Si no cuadran (un archivo sin tema, un listado) no adivina."""
     import json
-    usos = set()
+    usos = {}
     for linea in lineas:
-        if ident not in linea and "bandeja_tema" not in linea:
+        if ident not in linea and "bandeja_" not in linea:
             continue
         try:
             d = json.loads(linea)
@@ -875,8 +901,9 @@ def _tema_bandeja(lineas, ident):
             if not isinstance(b, dict):
                 continue
             if b.get("type") == "tool_use":
-                if b.get("id") and ident in json.dumps(b.get("input"), ensure_ascii=False):
-                    usos.add(b["id"])
+                if b.get("id"):
+                    usos[b["id"]] = list(dict.fromkeys(
+                        ID_MD.findall(json.dumps(b.get("input"), ensure_ascii=False))))
                 continue
             if b.get("type") != "tool_result":
                 continue
@@ -885,13 +912,14 @@ def _tema_bandeja(lineas, ident):
                 txt = "\n".join(x.get("text", "") for x in txt if isinstance(x, dict))
             if not isinstance(txt, str) or "bandeja_tema" not in txt:
                 continue
-            tema = _tema_tras_id(txt, ident)
+            nombrados = usos.get(b.get("tool_use_id")) or []
+            tema = _tema_tras_id(txt, ident, con_frontmatter=not nombrados or ident in nombrados)
             if tema:
                 return tema
-            if b.get("tool_use_id") in usos:
-                temas = {m.group(1) for m in TEMA_BANDEJA.finditer(txt)}
-                if len(temas) == 1:
-                    return temas.pop()
+            if ident in nombrados:
+                temas = [m.group(1) for m in TEMA_BANDEJA.finditer(txt)]
+                if len(temas) == len(nombrados) == txt.count("bandeja_tema:"):
+                    return temas[nombrados.index(ident)]
     return None
 
 

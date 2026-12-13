@@ -183,8 +183,27 @@ casos = {
   # lectura con la herramienta Read: cada linea lleva su numero delante
   "read":      [orden, {"use": ["u1", {"file_path": "/srv/memory/comms/" + i + ".md"}]},
                 {"res": ["u1", "     1→---\n     2→bandeja_para: ana\n     3→bandeja_tema: tema-read\n     4→---\n"]}],
-  # dos mensajes con temas distintos y la respuesta no dice cual es cual: sin tema, no adivina
-  "ambiguo":   [orden, {"use": ["u1", cat(i, o)]}, {"res": ["u1", fm("tema-a") + "===\n" + fm("tema-b")]}],
+  # dos archivos con temas distintos: el tema que ocupa el lugar del id entre los archivos leidos
+  "orden":     [orden, {"use": ["u1", cat(o, i)]}, {"res": ["u1", fm("tema-otro") + "===\n" + fm("tema-mio")]}],
+  # el archivo del id no trae tema y el otro si: los temas no cuadran con los archivos, no adivina
+  "falta":     [orden, {"use": ["u1", cat(o, i)]}, {"res": ["u1", fm("tema-otro") + "===\n---\nbandeja_para: ana\n---\n"]}],
+  # un listado `<id> | bandeja_tema: X | n` (medido en una sesion real): el de la linea del id
+  "listado":   [orden, {"use": ["u1", {"command": "for f in " + o + " " + i + "; do echo \"$f | $(grep -m1 ^bandeja_tema: $f.md)\"; done"}]},
+                {"res": ["u1", o + " | bandeja_tema: tema-otro | 5566\n" + i + " | bandeja_tema: tema-mio | 2238\n"]}],
+  # el listado precedido por el frontmatter de OTRO archivo (sonda del revisor): manda la linea del id
+  "sonda":     [orden, {"use": ["u1", {"command": "for f in " + o + " " + i + "; do echo; done; grep -m5 ^bandeja_tema: " + o + ".md"}]},
+                {"res": ["u1", "bandeja_tema: tema-otro\n" + o + " | bandeja_tema: tema-otro\n" + i + " | sin tema\n"]}],
+  # el id citado en prosa y debajo el frontmatter de OTRO mensaje (medido: 3 errores reales)
+  "prosa":     [orden, {"res": ["u9", "/srv/memory/comms/" + i + ".md\nEs solo una consulta.\n" + fm("tema-del-otro")]}],
+  # el id citado en una frase de una lista, justo antes del frontmatter de otro archivo
+  "mencion":   [orden, {"res": ["u9", "- comms/" + i + " — el OK del responsable — solo aviso\n" + fm("tema-del-otro")]}],
+  # el tool_use nombra OTRO archivo; el id sale de otra orden de la misma llamada (un grep local)
+  "nombra":    [orden, {"use": ["u1", {"command": "grep -o comms/x _pendientes.md; ssh h 'grep -m4 ^bandeja_ /srv/memory/comms/" + o + ".md'"}]},
+                {"res": ["u1", "comms/" + i + "\n" + fm("tema-del-otro")]}],
+  # frontmatter aplanado en la linea del id: el tema es una palabra, no el resto de la linea
+  "aplanado":  [orden, {"res": ["u9", i + ".md: bandeja_tema: tema-plano bandeja_agente: demo\n"]}],
+  # un tema al principio de linea y otro dentro de una linea: no cuadran con el archivo leido
+  "mezcla":    [orden, {"use": ["u1", cat(i)]}, {"res": ["u1", "bandeja_tema: tema-otro\n" + o + " | bandeja_tema: tema-otro\n"]}],
   # un tool_result de OTRA herramienta (que no nombro el id, aunque mencione bandeja_tema) no presta
   # su tema
   "ajeno":     [orden, {"use": ["u1", cat(i)]}, {"res": ["u1", "sin frontmatter\n"]},
@@ -192,6 +211,10 @@ casos = {
                 {"res": ["u2", fm("tema-ajeno")]}],
   # entre el id y el tema hay otro id de bandeja: el tema es del otro, no de este
   "entre":     [orden, {"res": ["u9", "/srv/memory/comms/" + i + ".md\n/srv/memory/comms/" + o + ".md\n" + fm("tema-del-otro")]}],
+  # un separador `=== <otro id>` entre el id y el tema: el tema es del otro
+  "separador": [orden, {"res": ["u9", "=== " + i + "\n=== " + o + "\n" + fm("tema-del-otro")]}],
+  # su propio frontmatter cita otro id en bandeja_responde_a ANTES del tema: sigue siendo suyo
+  "responde":  [orden, {"res": ["u9", "=== " + i + "\n---\nbandeja_responde_a: " + o + ".md\nbandeja_tema: tema-mio\n---\n"]}],
 }
 print(json.dumps(casos[caso]))
 PY
@@ -202,9 +225,19 @@ bt uso;     chk "id en el tool_use, tema en su tool_result" "bandeja: tema-uso (
 bt antes;   chk "tema antes del <id>.md en la misma respuesta" "bandeja: tema-antes ($ID)" "$(obj)"
 bt seccion; chk "nombre armado con variable: el tema que sigue a === <id>" "bandeja: tema-mio ($ID)" "$(obj)"
 bt read;    chk "lectura con Read (lineas numeradas)" "bandeja: tema-read ($ID)" "$(obj)"
-bt ambiguo; chk "dos temas distintos sin saber cual es: sin tema" "bandeja: $ID" "$(obj)"
+bt orden;   chk "dos archivos: el tema del lugar del id" "bandeja: tema-mio ($ID)" "$(obj)"
+bt falta;   chk "el archivo del id sin tema: no presta el del otro" "bandeja: $ID" "$(obj)"
+bt listado; chk "listado id | bandeja_tema: el de la linea del id" "bandeja: tema-mio ($ID)" "$(obj)"
+bt sonda;   chk "listado tras el frontmatter de otro archivo: sin tema" "bandeja: $ID" "$(obj)"
+bt prosa;   chk "prosa entre la cabecera del id y el frontmatter: sin tema" "bandeja: $ID" "$(obj)"
+bt mencion; chk "id citado en una frase y luego el archivo de otro: sin tema" "bandeja: $ID" "$(obj)"
+bt nombra;  chk "el tool_use leyo otro archivo: su frontmatter no es del id" "bandeja: $ID" "$(obj)"
+bt aplanado; chk "frontmatter aplanado: el tema es una palabra" "bandeja: tema-plano ($ID)" "$(obj)"
+bt mezcla;  chk "temas dentro de una linea que no cuadran: sin tema" "bandeja: $ID" "$(obj)"
 bt ajeno;   chk "el tema de otra herramienta no se presta" "bandeja: $ID" "$(obj)"
 bt entre;   chk "otro id entre el id y el tema: sin tema" "bandeja: $ID" "$(obj)"
+bt separador; chk "separador === <otro id> en medio: sin tema" "bandeja: $ID" "$(obj)"
+bt responde; chk "bandeja_responde_a de otro id en su frontmatter: su tema" "bandeja: tema-mio ($ID)" "$(obj)"
 ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "Proyecto: demo — /ruta/demo\nRetomamos: demo.\n\nProximo paso: algo (p-a000000002)."}]))')"
 stamp >/dev/null
 chk "un Retomamos: con la linea Proyecto: delante no lleva hilo_objetivo" "0" "$(nobj)"
