@@ -2,8 +2,8 @@
 
 ## [2.116.0] - 2026-12-13
 `hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
-plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 7
-de 18 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
+plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 8
+de 19 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
 sesion habia leido el mensaje: el id iba en el tool_use (un `cat` por SSH), salia despues del
 frontmatter, sin `.md` (`=== <id>`) o en un listado `<id> | bandeja_tema: X`. Ademas tomaba el
 primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.

@@ -884,7 +884,7 @@ def _tema_bandeja(lineas, ident):
         otros, el frontmatter es de ellos y el id salio de otra orden), o
       - si el tool_use que lo pidio nombra N archivos `<id>.md` (un `cat` por SSH, un Read) y el
         resultado trae exactamente N temas, todos al principio de linea, el que ocupa el lugar de
-        `ident` entre esos archivos (p-bc86e28041: 7 de 18 sesiones reales lo traian asi y
+        `ident` entre esos archivos (p-bc86e28041: 8 de 19 sesiones reales lo traian asi y
         salian sin tema). Si no cuadran (un archivo sin tema, un listado) no adivina."""
     import json
     usos = {}
