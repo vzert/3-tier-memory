@@ -19,7 +19,16 @@ Idempotente: con el texto nuevo ya puesto no escribe. Escribe con ficheros tempo
 deja una copia `MEMORY.md.pre-2.64.2` la primera vez. Fail-open: ante cualquier error sale 0 sin
 tocar nada (el hook de arranque no puede romperse por esto).
 
-Imprime `ACTUALIZADO` si reescribio, nada en cualquier otro caso. Con --dry-run solo imprime
+2.118.0 anade una segunda sustitucion, independiente de la primera: la linea exacta de la plantilla
+vieja bajo `## Checkpoint`
+  Use /checkpoint-3t to save progress. It will update session log, extract pendientes, update indexes, and git commit.
+pasa a decir cuando NO ofrecer /checkpoint-3t (origen: en otra instalacion muchas respuestas
+terminaban ofreciendo "¿Corro /checkpoint-3t?" a mitad de la sesion; decision d224).
+Misma regla: solo la linea exacta, una vez; una editada a mano no se toca. Su copia es
+`MEMORY.md.pre-2.118.0`.
+
+Imprime `ACTUALIZADO` si reescribio, y debajo una linea `SUST <etiqueta> <copia>` por sustitucion
+aplicada (`tier2` o `checkpoint`), nada en cualquier otro caso. Con --dry-run solo imprime
 `ACTUALIZARIA`.
 
 Uso:  update-puente.py RUTA/MEMORY.md [--dry-run]
@@ -43,6 +52,16 @@ NUEVO = (
     "— consult before making changes\n"
 )
 COPIA = "MEMORY.md.pre-2.64.2"
+VIEJO_CK = ("Use /checkpoint-3t to save progress. It will update session log, extract pendientes, "
+            "update indexes, and git commit.\n")
+NUEVO_CK = ("Use /checkpoint-3t to save progress when the user asks for it or is leaving. Do not offer it "
+            "at the end of every task, nor while work remains without a checked blocker (waiting on another "
+            "person or team, waiting for time to pass, a production approval not given, a permission already "
+            "denied). It updates the session log, extracts pendientes, updates indexes, and commits.\n")
+COPIA_CK = "MEMORY.md.pre-2.118.0"
+# (viejo, nuevo, copia, etiqueta): cada una se aplica sola, si su texto exacto esta una vez. La
+# etiqueta sale en stdout para que session-start.sh diga que cambio y que copia dejo.
+SUSTITUCIONES = ((VIEJO, NUEVO, COPIA, "tier2"), (VIEJO_CK, NUEVO_CK, COPIA_CK, "checkpoint"))
 
 
 def main():
@@ -56,20 +75,26 @@ def main():
         # newline="" conserva los fin de linea tal cual: un puente con CRLF no casa y no se toca.
         with open(path, encoding="utf-8", newline="") as fh:
             texto = fh.read()
-        if texto.count(VIEJO) != 1:
+        aplicables = [(v, n, c, e) for v, n, c, e in SUSTITUCIONES if texto.count(v) == 1]
+        if not aplicables:
             return 0
         if dry:
             print("ACTUALIZARIA")
             return 0
-        copia = os.path.join(os.path.dirname(path), COPIA)
-        if not os.path.exists(copia):
-            with open(copia, "w", encoding="utf-8", newline="") as fh:
-                fh.write(texto)
+        nuevo = texto
+        for v, n, c, e in aplicables:
+            copia = os.path.join(os.path.dirname(path), c)
+            if not os.path.exists(copia):
+                with open(copia, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(texto)
+            nuevo = nuevo.replace(v, n)
         tmp = path + ".tmp-%d" % os.getpid()
         with open(tmp, "w", encoding="utf-8", newline="") as fh:
-            fh.write(texto.replace(VIEJO, NUEVO))
+            fh.write(nuevo)
         os.replace(tmp, path)
         print("ACTUALIZADO")
+        for v, n, c, e in aplicables:
+            print("SUST %s %s" % (e, c))
     except Exception as exc:  # fail-open: el arranque no se rompe por el puente
         print("update-puente: %s" % exc, file=sys.stderr)
     return 0

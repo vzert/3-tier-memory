@@ -26,8 +26,13 @@ M = {
     "tamano-sin-largas": [("(n > grande or k)", "(n > grande)")],
     "tamano-sin-bytes": [("(n > grande or k)", "(k)")],
     # update-puente.py
-    "puente-casa-todo": [("        if texto.count(VIEJO) != 1:", "        if False:")],
-    "puente-sin-copia": [("        if not os.path.exists(copia):", "        if False:")],
+    "puente-casa-todo": [("        aplicables = [(v, n, c, e) for v, n, c, e in SUSTITUCIONES if texto.count(v) == 1]",
+                          "        aplicables = [(v, n, c, e) for v, n, c, e in SUSTITUCIONES]")],
+    "puente-sin-copia": [("            if not os.path.exists(copia):", "            if False:")],
+    # 2.118.0: la segunda sustitucion (la linea de ## Checkpoint).
+    "puente-aviso-siempre-tier2": [("    if printf '%s\\n' \"$_PUENTE_OUT\" | grep -q '^SUST tier2 '; then", "    if true; then")],
+    "puente-sin-checkpoint": [('SUSTITUCIONES = ((VIEJO, NUEVO, COPIA, "tier2"), (VIEJO_CK, NUEVO_CK, COPIA_CK, "checkpoint"))',
+                               'SUSTITUCIONES = ((VIEJO, NUEVO, COPIA, "tier2"),)')],
     "puente-dry-escribe": [("        if dry:", "        if False:")],
 }
 

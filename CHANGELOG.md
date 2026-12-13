@@ -1,5 +1,44 @@
 # Changelog
 
+## [2.118.0] - 2026-12-13
+`/checkpoint-3t` ya no empuja a dejar para despues trabajo que cabe en la sesion, y los textos del
+plugin ya no ofrecen `/checkpoint-3t` como cierre de cada tarea. Origen: en otra instalacion el
+agente recomendaba guardar casi siempre y hacer ahora casi nunca, y muchas respuestas terminaban
+ofreciendo «¿Corro /checkpoint-3t?» a mitad de la sesion (decisiones d219, d222, d224).
+
+### Changed
+- Step 3b: la condicion 2 de `Hacerlo ahora` es «ninguno de los bloqueos validos, comprobado», con
+  la lista en la plantilla (espera a otra persona o equipo; espera de tiempo; aprobacion de
+  produccion no dada; permiso o clasificador ya negado en la sesion). La condicion 3 pasa de «Es
+  chico: minutos» a «Cabe en esta sesion»; si es grande, la pregunta dice cuanto y ofrece `Hacerlo
+  ahora` igual. `Hacerlo ahora` es la recomendacion por defecto; `Guardar` solo con razon
+  comprobada. Construir (escribir, probar, PR) se separa de aplicar a produccion. Una decision que
+  el usuario puede tomar en el mismo modal se ofrece ahora. `Ninguno` es correcto si la sesion
+  termino todo lo accionable.
+- La linea `decision: guardado` de `## Candidatos a pendiente` lleva `_razon: <…>_`, tambien cuando
+  `Hacerlo ahora` no se pudo terminar (`_razon: no se pudo hacer ahora: <motivo>_`).
+- `migrate.md` ya no termina ofreciendo `/checkpoint-3t`.
+- Los `corrige` de `snippet.ninguno_defecto` y `snippet.ninguno_plan_activo` dicen primero «si cabe
+  en esta sesion sin bloqueo, hazlo ahora».
+- `context-nudge.sh`, `pre-compact.sh` y el protocolo de `session-start.sh` dicen que el contexto se
+  resume solo y que `/checkpoint-3t` se usa cuando el usuario lo pide o se va, no al terminar cada
+  tarea ni con trabajo sin bloqueo comprobado. `pre-compact.sh` ya no invita a correrlo antes de
+  compactar.
+- El puente (`setup-memory.md`, `migrate.md`) lleva la regla del bloqueo, y su linea de
+  `## Checkpoint` dice cuando no ofrecer `/checkpoint-3t`. `update-puente.py` pone al dia esa linea
+  en los puentes ya instalados si esta exacta (copia `MEMORY.md.pre-2.118.0`); una editada a mano
+  no se toca. `update-puente.py` imprime debajo de `ACTUALIZADO` una linea `SUST <etiqueta> <copia>`
+  por sustitucion aplicada, y `session-start.sh` avisa solo de lo que cambio y nombra la copia que
+  de verdad dejo.
+
+### Added
+- `checkpoint-audit.py`: aviso `pendientes.guardado_sin_razon` (POR-DISENO, no bloquea) para un
+  pendiente nacido en la sesion cuya linea `guardado` no trae `_razon:`; fichas desde 2026-12-13.
+
+### Tests
+- `test-guardado-razon.sh` (nuevo) y `test-update-puente.sh` seccion 5; mutaciones nuevas en
+  `m_capas_cierre.py` y `m_tier2_limites.py` (y las del puente siguen la linea movida).
+
 ## [2.105.0] - 2026-12-10
 `test-tomado-por.sh` en verde en macOS y en Windows. Tras 2.88.0, el job de macOS de platforms en main fallaba
 con «rc=0 sin linea de resumen»: los 42 asertos pasaban, pero el bash 3.2 de macOS imprimia

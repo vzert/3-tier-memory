@@ -248,6 +248,10 @@ echo "Capas y emojis del cierre (2.44.0): cada pieza, apagada, tumba su aserto"
 caso "➕ ya no sale (2.70.0)" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "un vencido: nada" capa3-vuelve
 caso "🔔 solo _revisar = hoy" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "el que vence hoy" hoy-incluye-vencidos
 caso "🔔 uno cada vez" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "uno solo" hoy-sin-tope
+caso "razon de guardar: aviso" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "POR-DISEÑO pendientes.guardado_sin_razon" guardado-razon-apagado
+caso "razon de guardar: solo nacidos" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "solo el ajeno sin razon" guardado-razon-ajenos
+caso "razon de guardar: tras la decision" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "en el texto del candidato, antes de la decision" guardado-razon-toda-la-linea
+caso "razon de guardar: placeholder" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "_razon: <…>_ -> aviso" guardado-razon-placeholder
 caso "cabecera 🔁 del snippet" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "empieza con la cabecera" sin-cabecera-retomar
 caso "🗓️ sin fence" print-recordatorios.py m_capas_cierre.py test-print-recordatorios.sh "sin fences" calendario-con-fence
 caso "el hook exige el emoji" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "reclama el snippet sin emoji" emoji-no-exigido
@@ -686,6 +690,8 @@ caso "tamano sin bytes"            print-tier2-tamano.py m_tier2_limites.py test
 caso "puente casa todo"            update-puente.py m_tier2_limites.py test-update-puente.sh "sin salida" puente-casa-todo
 caso "puente sin copia"            update-puente.py m_tier2_limites.py test-update-puente.sh "deja copia identica" puente-sin-copia
 caso "puente dry-run escribe"      update-puente.py m_tier2_limites.py test-update-puente.sh "dry-run: no escribe" puente-dry-escribe
+caso "puente aviso nombra lo que cambio" session-start.sh m_tier2_limites.py test-update-puente.sh "solo Checkpoint: no dice Tier 2" puente-aviso-siempre-tier2
+caso "puente linea de Checkpoint"  update-puente.py m_tier2_limites.py test-update-puente.sh "solo la linea de Checkpoint: ACTUALIZADO" puente-sin-checkpoint
 # migrar-tier2.py (2.66.0, p-206fd62e68 propuesta f): el texto largo ya escrito pasa a Tier 3 sin perderse.
 caso "migrar dry-run escribe"      migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "dry-run: no escribe nada" dry-escribe
 caso "migrar con pending"          migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "se niega \(rc=1\)" sin-negativa-pending

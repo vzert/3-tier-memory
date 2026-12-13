@@ -634,8 +634,9 @@ como pendiente." Cada pregunta:
   `AskUserQuestion` (`CI 2.53.0`, `Re-ckpt`), nunca
   `Candidato N`. Distinto en cada pregunta del turno: la linea de la ficha lo cita (punto 3).
 - **Texto**, cuatro partes cortas para alguien que no vio la sesion: que es; de donde salio (que paso
-  en la sesion); que pasa si no se hace; y tu recomendacion con su razon ("Te recomiendo guardarlo:
-  …" / "Te recomiendo hacerlo ahora: …" / "Te recomiendo no guardarlo: …").
+  en la sesion); que pasa si no se hace; y tu recomendacion con su razon ("Te recomiendo hacerlo
+  ahora: …" / "Te recomiendo guardarlo: <el bloqueo y como lo comprobaste>" / "Te recomiendo no
+  guardarlo: …").
 - **Opciones**, la recomendada primero con "(Recommended)":
   - `Hacerlo ahora` — solo si el candidato pasa la prueba de abajo; en la ficha es `decision: hecho`
   - `Guardar (prioridad <la que propones>)`
@@ -649,13 +650,43 @@ proyecto (2026-10-09): tres preguntas asi, las tres con `No guardar` recomendado
 tu cuando quieras". Ofrece `Hacerlo ahora` cuando se cumplen las tres:
 1. Lo puedes hacer tu, en esta sesion, con tus herramientas. Si el clasificador o un permiso ya te
    lo nego en la sesion, no pasa.
-2. No espera a nadie: ni a otra persona, ni a otra instalacion, ni a que pase tiempo.
-3. Es chico: minutos, no otra tarea con su propio plan.
+2. No tiene ninguno de los **bloqueos validos** (abajo), comprobado.
+3. Cabe en esta sesion: lo puedes construir y probar aqui. Si es grande (mas que unos minutos), sigue
+   pasando: la pregunta dice cuanto es ("unos 40 min: el arnes y 3 archivos") y ofrece `Hacerlo
+   ahora` igual. Un trabajo grande tambien se hace aqui: el contexto se resume solo, y "la sesion va
+   cargada" no es un bloqueo.
 
-Si pasa las tres, **recomiendala por encima de `No guardar`**, y nunca recomiendes "lo puedes correr
-tu" para algo que puedes correr tu. Si la accion es dificil de deshacer (borrar una rama remota,
-publicar algo), el texto de la pregunta dice exactamente que vas a correr y que no tiene vuelta
-atras: la respuesta del usuario es su autorizacion, y solo para eso.
+**Bloqueos validos (2.118.0).** Solo estos cuatro justifican dejar algo para despues; la lista es esta
+y no se amplia en otro sitio:
+- espera a otra persona o equipo;
+- espera a que pase tiempo (una prueba de N dias, una ventana acordada);
+- necesita una aprobacion de produccion que el usuario todavia no dio;
+- un permiso o el clasificador ya lo nego en esta sesion.
+Comprueba el bloqueo antes de citarlo: busca el script, el acceso o el camino. Un bloqueo supuesto no
+cuenta. **Separa construir de aplicar**: escribir, probar y abrir el PR no esperan a nadie; solo el
+paso a produccion espera la ventana o la aprobacion. Si lo que queda es ese paso, el candidato es
+el paso a produccion, no todo el trabajo.
+
+**Que recomiendas.** Si pasa las tres, recomienda `Hacerlo ahora`: es la recomendacion por defecto, por
+encima de `Guardar` y de `No guardar`. Para recomendar `Guardar`, el texto de la pregunta nombra la
+razon concreta y como la comprobaste: uno de los bloqueos validos, o la condicion 1 que no se cumple.
+Sin razon comprobada no recomiendes `Guardar`. Nunca recomiendes "lo puedes correr tu" para algo que
+puedes correr tu. Si la accion es dificil de deshacer (borrar una rama remota, publicar algo), el
+texto de la pregunta dice exactamente que vas a correr y que no tiene vuelta atras: la respuesta del
+usuario es su autorizacion, y solo para eso. Sin pantalla esto no cambia: sin respuesta no se hace
+nada (la linea queda `sin confirmar`, abajo).
+
+**La razon queda escrita.** Una linea `decision: guardado` lleva `_razon: <…>_` con una de estas: el
+bloqueo valido y como lo comprobaste; la condicion 1 que no se cumple; `el usuario eligio guardar`
+cuando recomendaste `Hacerlo ahora` y el usuario eligio `Guardar`; o `el usuario la decide despues`
+para una decision suya que prefirio no tomar en este modal (abajo); o `no se pudo hacer ahora: <motivo>`
+cuando `Hacerlo ahora` no se pudo terminar (abajo). `checkpoint-audit.py` avisa
+(`pendientes.guardado_sin_razon`, no bloquea) si un pendiente nacido en la sesion no la trae.
+
+**Antes de proponer `/checkpoint-3t` o "¿cerramos?"** a media sesion, lista lo que queda con su
+bloqueo valido; lo que no tenga bloqueo, hazlo antes. Si llegaste aqui sin esa lista, los candidatos
+de este paso la hacen: cada uno sale con su razon. Un `Ninguno` en el snippet es correcto cuando la
+sesion termino todo lo accionable: no inventes un pendiente para tener un `Proximo paso`.
 
 **Lo haces dentro de Step 3b**, antes de Step 3c, no despues del checkpoint. Medido el 2026-10-09
 sobre los 495 `/checkpoint-3t` de los ultimos 30 dias en la maquina del autor del plugin
@@ -665,8 +696,9 @@ otros 91 (18%) su primer mensaje fue sobre el checkpoint mismo ("¿falto algo?")
 llega cuando la ficha (Step 2), el commit (Step 6) y el audit (Step 7a) ya corrieron: solo queda
 registrado si alguien vuelve a editar la ficha. Hecho dentro de Step 3b, la ficha ya trae la
 evidencia cuando Step 6 la commitea y `checkpoint-audit.py` lo revisa en la misma corrida. Limite: el
-audit mide que la linea `hecho` traiga evidencia y cite una pregunta que llego al usuario; no mide si el candidato
-cumplia las tres condiciones de arriba, ni que la pregunta nombrara el comando sin vuelta atras.
+audit mide que la linea `hecho` traiga evidencia y cite una pregunta que llego al usuario, y avisa si
+una linea `guardado` no trae `_razon:`; no mide si el candidato cumplia las tres condiciones de
+arriba, si la razon es cierta, ni que la pregunta nombrara el comando sin vuelta atras.
 Eso queda en tu pregunta y en la eleccion del usuario.
 
 Al hacerlo: corre la accion y comprueba el resultado (la salida del comando, el archivo que quedo,
@@ -676,7 +708,7 @@ cambiaste archivos, anadelos a `## Cambios realizados`. **Si no lo puedes termin
 clasificador lo niega, falla, resulta mas grande de lo que parecia), no lo dejes a medias ni lo
 descartes: el usuario lo queria hecho, asi que emitelo como pendiente (punto 4), con la prioridad
 que le habrias propuesto en `Guardar`, y la linea queda
-``decision: guardado `p-…` (no se pudo hacer ahora: <motivo>)``. Dilo en el reporte.
+``decision: guardado `p-…` _razon: no se pudo hacer ahora: <motivo>_``. Dilo en el reporte.
 
 En la ficha los nombres no cambian (`## Candidatos a pendiente`, `descartado`): los lee
 `checkpoint-audit.py`. Lo de arriba es solo lo que el usuario lee.
@@ -688,7 +720,10 @@ Algo que tu puedes correr no tiene al usuario como unico actor: eso es `Hacerlo 
 decision que el usuario toma con el agente en la sesion siguiente (opciones ya escritas, una
 pregunta por decision) tampoco es esa espera: recomienda `Guardar`, sin `--bloqueado-por`, para que
 Step 8 la ponga en `Proximo paso` (2.62.11; descartarla deja el snippet en `Ninguno`, que es el
-mismo defecto por otra puerta). Si el usuario contesta con "Other", sigue su texto (puede
+mismo defecto por otra puerta). Antes de eso, si la decision se puede tomar ya (el usuario esta
+contestando este modal y las opciones estan escritas), ofrecela en la pregunta: decidirla ahora es lo
+que cabe en esta sesion (2.118.0). Solo si el usuario prefiere decidirla despues queda `Guardar`, con
+`_razon: el usuario la decide despues_`. Si el usuario contesta con "Other", sigue su texto (puede
 reescribir el pendiente). **Si cierra el modal sin responder, o lo rechaza, el candidato se
 descarta.**
 
@@ -719,7 +754,7 @@ Step 2), una linea por candidato:
 
 ```markdown
 ## Candidatos a pendiente
-- <texto del candidato> — pregunta: <encabezado> — recomendacion: guardar|descartar — decision: guardado `p-xxxxxxxxxx`
+- <texto del candidato> — pregunta: <encabezado> — recomendacion: hacer ahora|guardar|descartar — decision: guardado `p-xxxxxxxxxx` _razon: <bloqueo valido y como lo comprobaste | condicion 1 que falla | el usuario eligio guardar>_
 - <texto del candidato> — pregunta: <encabezado> — recomendacion: hacer ahora — decision: hecho _verificado: <evidencia>_
 - <texto del candidato> — pregunta: <encabezado> — recomendacion: descartar — decision: descartado
 - <texto del candidato> — decision: sin confirmar (sin pantalla)

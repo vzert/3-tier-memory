@@ -37,7 +37,8 @@ echo "== 1. puente viejo exacto =="
 B="$T/b1.md"; puente "$B" "$VIEJO_1" "$VIEJO_2"
 cp "$B" "$T/b1.orig"
 O=$(python3 "$BIN/update-puente.py" "$B")
-chk "imprime ACTUALIZADO" "ACTUALIZADO" "$O"
+chk "imprime ACTUALIZADO" "ACTUALIZADO" "$(printf '%s\n' "$O" | head -1)"
+chk "y dice que sustitucion aplico (2.118.0)" "SUST tier2 MEMORY.md.pre-2.64.2" "$(printf '%s\n' "$O" | sed -n 2p)"
 chk "ya no manda hacer Read de _pendientes.md" "0" "$(grep -c '^1\. Read `memory/_pendientes.md`' "$B")"
 chk "ya no manda hacer Read de _learnings.md" "0" "$(grep -c '^2\. Read `memory/_learnings.md`' "$B")"
 chk "manda /status-3t" "1" "$(grep -c '^1\. Run `/status-3t`.*Do NOT read' "$B")"
@@ -96,6 +97,49 @@ puente "$AUTO/MEMORY.md" "$VIEJO_1" '2. Read `memory/_learnings.md` — mi linea
 arranque > "$T/o3"
 chk "editado a mano: sin aviso" "0" "$(grep -c 'PUENTE ACTUALIZADO' "$T/o3")"
 chk "editado a mano: mismo contenido" "$H" "$(hash "$AUTO/MEMORY.md")"
+# 2.118.0: un puente que ya tiene /status-3t y solo la linea vieja de ## Checkpoint. El aviso nombra esa
+# sustitucion y su copia, no la de 2.64.2 (adversario de 2.118.0: decia «Tier 2» y una copia que no existia).
+{ printf '# Demo — Memory Bridge\n\n## At session start\n1. Run `/status-3t` — x\n\n## Checkpoint\n'
+  printf '%s\n' 'Use /checkpoint-3t to save progress. It will update session log, extract pendientes, update indexes, and git commit.'; } > "$AUTO/MEMORY.md"
+rm -f "$AUTO/MEMORY.md.pre-2.64.2" "$AUTO/MEMORY.md.pre-2.118.0"
+arranque > "$T/o4"
+chk "solo Checkpoint: el aviso dice la linea de Checkpoint" "1" "$(grep -c 'su linea de ## Checkpoint dice ahora cuando NO ofrecer' "$T/o4")"
+chk "solo Checkpoint: no dice Tier 2" "0" "$(grep -c 'ya no manda leer los indices Tier 2' "$T/o4")"
+chk "solo Checkpoint: la copia que nombra existe" "si" "$([ -e "$AUTO/MEMORY.md.pre-2.118.0" ] && echo si || echo no)"
+chk "solo Checkpoint: sin copia pre-2.64.2" "no" "$([ -e "$AUTO/MEMORY.md.pre-2.64.2" ] && echo si || echo no)"
+
+echo "== 5. 2.118.0: la linea vieja de ## Checkpoint dice cuando NO ofrecer /checkpoint-3t =="
+CK_OLD='Use /checkpoint-3t to save progress. It will update session log, extract pendientes, update indexes, and git commit.'
+puente_ck() { # $1 = ruta, $2 = linea bajo "## Checkpoint", $3.. = lineas bajo "At session start"
+  local p="$1" ck="$2"; shift 2
+  { printf '# Demo — Memory Bridge\n\n## At session start\n'; printf '%s\n' "$@"
+    printf '\n## Checkpoint\n%s\n\n## Index\n- x\n' "$ck"; } > "$p"
+}
+D4="$T/d4"; mkdir -p "$D4"; B="$D4/MEMORY.md"; puente_ck "$B" "$CK_OLD" "1. Run /status-3t"
+cp "$B" "$T/b5.orig"
+O5=$(python3 "$BIN/update-puente.py" "$B")
+chk "solo la linea de Checkpoint: ACTUALIZADO" "ACTUALIZADO" "$(printf '%s\n' "$O5" | head -1)"
+chk "  y nombra solo esa sustitucion y su copia" "SUST checkpoint MEMORY.md.pre-2.118.0" "$(printf '%s\n' "$O5" | sed 1d)"
+chk "el texto nuevo dice no ofrecerlo al terminar cada tarea" "1" "$(grep -c 'Do not offer it at the end of every task' "$B")"
+chk "la linea vieja ya no esta" "0" "$(grep -cF "$CK_OLD" "$B")"
+chk "copia pre-2.118.0 con el original" "$(hash "$T/b5.orig")" "$(hash "$D4/MEMORY.md.pre-2.118.0" 2>/dev/null)"
+chk "sin copia pre-2.64.2 (esa sustitucion no aplico)" "no" "$([ -e "$D4/MEMORY.md.pre-2.64.2" ] && echo si || echo no)"
+chk "el resto del puente igual" "$(grep -vF "$CK_OLD" "$T/b5.orig" | hash_)" "$(grep -v 'Do not offer it at the end of every task' "$B" | hash_)"
+chk "segunda corrida: no escribe" "" "$(python3 "$BIN/update-puente.py" "$B")"
+D5="$T/d5"; mkdir -p "$D5"; B="$D5/MEMORY.md"; puente_ck "$B" "$CK_OLD" "$VIEJO_1" "$VIEJO_2"
+O6=$(python3 "$BIN/update-puente.py" "$B")
+chk "las dos sustituciones juntas: ACTUALIZADO" "ACTUALIZADO" "$(printf '%s\n' "$O6" | head -1)"
+chk "  nombra las dos" "2" "$(printf '%s\n' "$O6" | grep -c '^SUST ')"
+chk "  las dos aplicadas" "1 1" "$(grep -c 'Run `/status-3t`' "$B") $(grep -c 'Do not offer it at the end of every task' "$B")"
+chk "  las dos copias" "si si" "$([ -e "$D5/MEMORY.md.pre-2.64.2" ] && echo si || echo no) $([ -e "$D5/MEMORY.md.pre-2.118.0" ] && echo si || echo no)"
+D6="$T/d6"; mkdir -p "$D6"; B="$D6/MEMORY.md"; puente_ck "$B" "Use /checkpoint-3t to save progress (mi version)." "1. Run /status-3t"
+H=$(hash "$B")
+chk "linea de Checkpoint editada a mano: no se toca" "" "$(python3 "$BIN/update-puente.py" "$B")"
+chk "  mismo contenido" "$H" "$(hash "$B")"
+chk "  sin copia" "no" "$([ -e "$D6/MEMORY.md.pre-2.118.0" ] && echo si || echo no)"
+chk "la plantilla de setup-memory lleva el texto nuevo" "1" "$(grep -c 'Do not offer it at the end of every task' "$PLUGIN_ROOT/commands/setup-memory.md")"
+chk "y la de migrate" "1" "$(grep -c 'Do not offer it at the end of every task' "$PLUGIN_ROOT/commands/migrate.md")"
+chk "el texto nuevo de update-puente es el de la plantilla" "1" "$(python3 -c 'import importlib.util,sys; s=importlib.util.spec_from_file_location("u",sys.argv[1]); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); print(int(m.NUEVO_CK.strip() in open(sys.argv[2],encoding="utf-8").read()))' "$BIN/update-puente.py" "$PLUGIN_ROOT/commands/setup-memory.md")"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

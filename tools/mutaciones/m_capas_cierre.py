@@ -34,6 +34,11 @@ M = {
     # checkpoint-audit.py
     "reco-sin-dueno-pasa": [
         ('pendientes_reco.append((r, "sin pendiente que la lleve", l.strip()))', "pass")],
+    # checkpoint-audit.py, 2.118.0: la razon de guardar un pendiente nuevo.
+    "guardado-razon-apagado": [("            if sin_razon:", "            if False:")],
+    "guardado-razon-ajenos": [("                if not set(ID_PENDIENTE.findall(s_l)) & set(nacidos):", "                if False:")],
+    "guardado-razon-toda-la-linea": [("                cola = s_l[m_d.end():]", "                cola = s_l")],
+    "guardado-razon-placeholder": [('                if not [r for r in razones if r and not re.fullmatch(r"<[^>]*>", r)]:', '                if not [r for r in razones if r]:')],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""
