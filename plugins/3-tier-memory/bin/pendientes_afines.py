@@ -848,8 +848,8 @@ TEMA_EN_LINEA = re.compile(r"bandeja_tema:[ \t]*([^|\s]+)")
 LINEA_DE_CABECERA = re.compile(r"^(?:[ \t]*\d+\u2192)?[ \t]*(?:---+|bandeja_\w+:[^\n]*)?[ \t]*$")
 # Lo que puede seguir al id en una mencion que es cabecera de su archivo: `.md`, `:`, `=`, `-`.
 RESTO_DE_CABECERA = re.compile(r"^(?:\.md)?[ \t:=\-]*$")
-# Un archivo de bandeja nombrado en un tool_use: `<id>.md`.
-ID_MD = re.compile(r"\b(\d{4}-\d\d-\d\d-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0-9a-f]{8})\.md\b")
+# Un archivo de bandeja nombrado en un tool_use: `<id>.md`, o `<id>*.md` (un `ls` con comodin).
+ID_MD = re.compile(r"\b(\d{4}-\d\d-\d\d-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0-9a-f]{8})\*?\.md\b")
 LARGO_OBJETIVO = 200
 
 
@@ -880,8 +880,8 @@ def _tema_bandeja(lineas, ident):
     """El `bandeja_tema` del mensaje `ident`, si la sesion leyo su archivo. Mejor esfuerzo: None si
     no lo leyo o no se sabe cual de los temas leidos es el suyo. En un tool_result vale:
       - el tema que sigue al id en el propio texto (`_tema_tras_id`); el de un frontmatter, solo
-        si el tool_use no nombra archivos `<id>.md` de bandeja o nombra el de `ident` (si nombra
-        otros, el frontmatter es de ellos), o
+        si el tool_use no nombra archivos `<id>.md` de bandeja o menciona `ident` (si solo nombra
+        otros, el frontmatter es de ellos y el id salio de otra orden), o
       - si el tool_use que lo pidio nombra N archivos `<id>.md` (un `cat` por SSH, un Read) y el
         resultado trae exactamente N temas, todos al principio de linea, el que ocupa el lugar de
         `ident` entre esos archivos (p-bc86e28041: 7 de 18 sesiones reales lo traian asi y
@@ -902,8 +902,8 @@ def _tema_bandeja(lineas, ident):
                 continue
             if b.get("type") == "tool_use":
                 if b.get("id"):
-                    usos[b["id"]] = list(dict.fromkeys(
-                        ID_MD.findall(json.dumps(b.get("input"), ensure_ascii=False))))
+                    entrada = json.dumps(b.get("input"), ensure_ascii=False)
+                    usos[b["id"]] = (list(dict.fromkeys(ID_MD.findall(entrada))), ident in entrada)
                 continue
             if b.get("type") != "tool_result":
                 continue
@@ -912,8 +912,8 @@ def _tema_bandeja(lineas, ident):
                 txt = "\n".join(x.get("text", "") for x in txt if isinstance(x, dict))
             if not isinstance(txt, str) or "bandeja_tema" not in txt:
                 continue
-            nombrados = usos.get(b.get("tool_use_id")) or []
-            tema = _tema_tras_id(txt, ident, con_frontmatter=not nombrados or ident in nombrados)
+            nombrados, lo_nombra = usos.get(b.get("tool_use_id")) or ([], False)
+            tema = _tema_tras_id(txt, ident, con_frontmatter=not nombrados or lo_nombra)
             if tema:
                 return tema
             if ident in nombrados:

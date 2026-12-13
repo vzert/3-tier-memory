@@ -313,6 +313,8 @@ caso "objetivo: archivo sin tema no presta" pendientes_afines.py m_hilo.py $TO "
 caso "objetivo: temas en linea no cuadran" pendientes_afines.py m_hilo.py $TO "temas dentro de una linea que no cuadran" objetivo-bandeja-sin-cuenta
 caso "objetivo: tema sin prosa en medio" pendientes_afines.py m_hilo.py $TO "prosa entre la cabecera del id" objetivo-bandeja-con-prosa
 caso "objetivo: mencion en prosa no es cabecera" pendientes_afines.py m_hilo.py $TO "id citado en una frase" objetivo-bandeja-mencion-prosa
+caso "objetivo: el id en el tool_use deja su frontmatter" pendientes_afines.py m_hilo.py $TO "nombre armado con variable" objetivo-bandeja-lo-nombra
+caso "objetivo: archivo con comodin" pendientes_afines.py m_hilo.py $TO "archivo nombrado con comodin" objetivo-bandeja-comodin
 caso "objetivo: tool_use que nombra otro archivo" pendientes_afines.py m_hilo.py $TO "el tool_use leyo otro archivo" objetivo-bandeja-nombrados
 caso "objetivo: tema en linea es una palabra" pendientes_afines.py m_hilo.py $TO "frontmatter aplanado" objetivo-bandeja-resto-linea
 caso "objetivo: listado id | tema" pendientes_afines.py m_hilo.py $TO "listado id . bandeja_tema" objetivo-bandeja-sin-linea

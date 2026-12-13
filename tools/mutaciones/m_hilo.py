@@ -105,7 +105,9 @@ M = {
     # (test-hilo-objetivo.sh, 7b). Cada pieza apagada tumba su caso.
     "objetivo-bandeja-sin-uso": [("            if ident in nombrados:", "            if False:")],
     "objetivo-bandeja-uso-ajeno": [("            if ident in nombrados:", "            if nombrados:")],
-    "objetivo-bandeja-nombrados": [("con_frontmatter=not nombrados or ident in nombrados)", "con_frontmatter=True)")],
+    "objetivo-bandeja-nombrados": [("con_frontmatter=not nombrados or lo_nombra)", "con_frontmatter=True)")],
+    "objetivo-bandeja-lo-nombra": [("con_frontmatter=not nombrados or lo_nombra)", "con_frontmatter=not nombrados)")],
+    "objetivo-bandeja-comodin": [('[0-9a-f]{8})\\*?\\.md\\b")', '[0-9a-f]{8})\\.md\\b")')],
     "objetivo-bandeja-mencion-prosa": [("        if not con_frontmatter or not RESTO_DE_CABECERA.match(resto):",
                                         "        if not con_frontmatter:")],
     "objetivo-bandeja-orden": [("                    return temas[nombrados.index(ident)]", "                    return temas[0]")],

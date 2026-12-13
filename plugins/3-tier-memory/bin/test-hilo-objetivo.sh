@@ -178,8 +178,11 @@ casos = {
   # la respuesta cita `<id>.md` DESPUES de su frontmatter (el tema va antes del id)
   "antes":     [orden, {"use": ["u1", cat(i)]}, {"res": ["u1", fm("tema-antes") + "ver /srv/memory/comms/" + i + ".md\n"]}],
   # el tool_use arma el nombre con una variable ($f.md): el id sale en la respuesta, en `=== <id>`
-  "seccion":   [orden, {"use": ["u1", {"command": "for f in " + o + " " + i + "; do echo \"=== $f\"; cat $D/$f.md; done"}]},
+  "seccion":   [orden, {"use": ["u1", {"command": "for f in " + o + " " + i + "; do echo \"=== $f\"; cat $D/$f.md; done; grep -m3 ^bandeja_para: $D/" + o + ".md"}]},
                 {"res": ["u1", "=== " + o + "\n" + fm("tema-otro") + "=== " + i + "\n" + fm("tema-mio")]}],
+  # el tool_use nombra el archivo con comodin (`<id>*.md`) y una linea suelta separa ruta y frontmatter
+  "comodin":   [orden, {"use": ["u1", {"command": "ssh h 'f=$(ls /srv/memory/comms/" + i + "*.md); echo RUTA $f; stat -c %U $f; cat $f'"}]},
+                {"res": ["u1", "RUTA /srv/memory/comms/" + i + ".md\nana\n" + fm("tema-comodin")]}],
   # lectura con la herramienta Read: cada linea lleva su numero delante
   "read":      [orden, {"use": ["u1", {"file_path": "/srv/memory/comms/" + i + ".md"}]},
                 {"res": ["u1", "     1→---\n     2→bandeja_para: ana\n     3→bandeja_tema: tema-read\n     4→---\n"]}],
@@ -224,6 +227,7 @@ PY
 bt uso;     chk "id en el tool_use, tema en su tool_result" "bandeja: tema-uso ($ID)" "$(obj)"
 bt antes;   chk "tema antes del <id>.md en la misma respuesta" "bandeja: tema-antes ($ID)" "$(obj)"
 bt seccion; chk "nombre armado con variable: el tema que sigue a === <id>" "bandeja: tema-mio ($ID)" "$(obj)"
+bt comodin; chk "archivo nombrado con comodin <id>*.md" "bandeja: tema-comodin ($ID)" "$(obj)"
 bt read;    chk "lectura con Read (lineas numeradas)" "bandeja: tema-read ($ID)" "$(obj)"
 bt orden;   chk "dos archivos: el tema del lugar del id" "bandeja: tema-mio ($ID)" "$(obj)"
 bt falta;   chk "el archivo del id sin tema: no presta el del otro" "bandeja: $ID" "$(obj)"
