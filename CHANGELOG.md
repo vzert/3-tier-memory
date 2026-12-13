@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.116.0] - 2026-12-13
+`hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
+plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 7
+de 18 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
+sesion habia leido el mensaje: el id iba en el tool_use (un `cat` por SSH), salia despues del
+frontmatter, sin `.md` (`=== <id>`) o en un listado `<id> | bandeja_tema: X`. Ademas tomaba el
+primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.
+
+### Fixed
+- `_tema_bandeja` vale, en este orden: el tema en la misma linea del id (una palabra); el de un
+  frontmatter, si la mencion es cabecera (`<ruta>/<id>.md`, `=== <id>`), entre las dos solo hay
+  lineas `---`, `bandeja_*:` o vacias, y el tool_use no nombra solo otros `<id>.md`; o, si el
+  tool_use nombra N archivos `<id>.md` (o `<id>*.md`) y la respuesta trae N temas al principio de
+  linea, el del lugar del id. Lee tambien las lineas numeradas de Read. Si nada cuadra, no adivina.
+- Medido contra el `bandeja_tema` real de 1364 ids en 115 transcripciones de ese proyecto: 257
+  temas bien y 0 mal (2.103.0: 107 bien y 39 mal). De las primeras ordenes de bandeja, 19 de 19
+  con su tema (antes 11). 28 temas que el codigo viejo acertaba sin evidencia quedan sin tema.
+
+### Added
+- `test-hilo-objetivo.sh` seccion 7b (18 casos; 10 caen sobre 2.103.0) y 15 mutaciones
+  `objetivo-bandeja-*` en `tools/mutaciones/m_hilo.py`.
+
 ## [2.104.0] - 2026-12-10
 El cierre avisa si el `Proximo paso` que elige ya lo trabaja otra ventana viva (`p-f6e7be7f35`,
 sobre el «tomado por» de 2.88.0). Antes el snippet podia mandar a la sesion siguiente a un pendiente
