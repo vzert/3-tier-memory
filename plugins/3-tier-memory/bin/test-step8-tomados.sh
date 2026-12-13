@@ -20,7 +20,12 @@ chk() { if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok  $1"; else fail=$(
 export HOME="$T/home"
 mkdir -p "$HOME/.claude/sessions"
 P="$T/proj"; M="$P/memory"
-ENC=$(printf '%s' "$P" | sed 's/[^A-Za-z0-9]/-/g')
+# En Windows Python ve las rutas en forma nativa (C:\...): Git Bash las convierte al pasarlas como
+# argumento o en HOME. El proyecto se codifica asi, como el que ve el hook (cwd nativo), y las rutas
+# esperadas de la seccion 8 se comparan en esa forma (cygpath -w). 2.117.0.
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1 ;; *) WIN=0 ;; esac
+nativa() { if [ "$WIN" = 1 ]; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+ENC=$(nativa "$P" | sed 's/[^A-Za-z0-9]/-/g')
 MARCAS="$HOME/.claude/projects/$ENC/.tomados.json"
 HOY=2026-12-07
 YO=aaaaaaaa-0000-0000-0000-000000000001
@@ -116,9 +121,9 @@ ficha "" "seguir con el aviso ($A)."
 chk "7: sin aviso" 0 "$(avisos "$(marcar 2>&1)")"
 
 echo "8. modelo A: la memoria vive en ~/.claude/projects/<proy>/memory"
-chk "ruta modelo A" "$HOME/.claude/projects/-x-y/.tomados.json" \
+chk "ruta modelo A" "$(nativa "$HOME/.claude/projects/-x-y/.tomados.json")" \
   "$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import tomados; print(tomados.ruta_marcas(sys.argv[2]))' "$BIN" "$HOME/.claude/projects/-x-y/memory" | tr -d '\r')"
-chk "ruta modelo B (la del hook)" "$MARCAS" \
+chk "ruta modelo B (la del hook)" "$(nativa "$MARCAS")" \
   "$(python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import tomados; print(tomados.ruta_marcas(sys.argv[2]))' "$BIN" "$M" | tr -d '\r')"
 
 echo "RESULTADO: $pass ok, $fail fallas"
