@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.116.0] - 2026-12-13
+## [2.119.0] - 2026-12-13
 `hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
 plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 8
 de 19 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
@@ -21,6 +21,23 @@ primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.
 ### Added
 - `test-hilo-objetivo.sh` seccion 7b (18 casos; 10 caen sobre 2.103.0) y 15 mutaciones
   `objetivo-bandeja-*` en `tools/mutaciones/m_hilo.py`.
+
+## [2.105.0] - 2026-12-10
+`test-tomado-por.sh` en verde en macOS y en Windows. Tras 2.88.0, el job de macOS de platforms en main fallaba
+con «rc=0 sin linea de resumen»: los 42 asertos pasaban, pero el bash 3.2 de macOS imprimia
+«Terminated: 15 sleep 600» al matar, en el trap de salida, el `sleep` que hace de pid vivo, y esa
+linea salia DESPUES de `RESULTADO`.
+
+### Fixed
+- El `sleep` que hace de pid vivo se lanza fuera de la tabla de trabajos de la shell
+  (`VIVO=$(sh -c 'sleep 600 >/dev/null 2>&1 & echo $!')`): el trap lo sigue matando y bash ya no
+  avisa de su fin. Las demas pruebas de bin/ y tools/ que lanzan un `sleep` de fondo lo matan con
+  `kill` y `wait … 2>/dev/null`, que calla ese aviso; esta era la unica que lo mataba en el trap sin `wait`.
+- En Windows fallaban los 3 asertos «cierre (prompt)»: el helper `prompt()` pasaba el texto como
+  argumento a python3 y Git Bash convierte un argumento que empieza por `/` en una ruta de Windows,
+  asi que `/checkpoint-3t` no llegaba como tal. Ahora va por stdin, que no se convierte (un prompt
+  real llega asi, por el stdin del hook). Simulando esa conversion en Linux, la prueba vieja da esas 3
+  fallas y la nueva 42/42.
 
 ## [2.104.0] - 2026-12-10
 El cierre avisa si el `Proximo paso` que elige ya lo trabaja otra ventana viva (`p-f6e7be7f35`,
