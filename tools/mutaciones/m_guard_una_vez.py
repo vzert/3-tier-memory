@@ -13,7 +13,7 @@ M = {
         ('return r.get("type") == "system" and r.get("subtype") == "stop_hook_summary" and not r.get("hookErrors")',
          'return r.get("type") == "system" and r.get("subtype") == "stop_hook_summary"')],
     "sin-aviso": [
-        ("        aviso_trabajo_posterior()", "        pass")],
+        ("        hablo = bool(aviso_trabajo_posterior())", "        pass")],
     "aviso-repite": [
         ("if cierre is None or any(_avisado(r) for r in recs[ck + 1:]):", "if cierre is None:")],
     "marca-en-skill": [
