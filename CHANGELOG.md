@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.117.0] - 2026-12-13
+`test-step8-tomados.sh` en verde en Windows. Tras 2.104.0 (el aviso del Step 8), platforms en main
+(run 49135746772) daba 4 fallas de 15 en Windows: la prueba aislaba el home con `HOME`, pero
+`tomados.ruta_marcas` usaba `os.path.expanduser("~")`, que en Windows ignora `HOME` y toma
+`USERPROFILE`; y la prueba calculaba la ruta esperada en forma de Git Bash (`/tmp/...`) mientras
+Python la ve nativa (`C:\...`).
+
+### Fixed
+- `tomados.ruta_marcas` y la carpeta de sesiones de `marcar-retomar.py` leen `HOME` si esta puesto,
+  como el hook `tomado-por.sh` (`$HOME/.claude/projects`), y normalizan la ruta con `abspath`.
+- `test-step8-tomados.sh` codifica el proyecto y compara las rutas de la seccion 8 en forma nativa
+  en Windows (`cygpath -w`), la misma que ve el hook con el cwd nativo de Claude Code.
+
 ## [2.105.0] - 2026-12-10
 `test-tomado-por.sh` en verde en macOS y en Windows. Tras 2.88.0, el job de macOS de platforms en main fallaba
 con «rc=0 sin linea de resumen»: los 42 asertos pasaban, pero el bash 3.2 de macOS imprimia
