@@ -17,6 +17,22 @@ linea salia DESPUES de `RESULTADO`.
   real llega asi, por el stdin del hook). Simulando esa conversion en Linux, la prueba vieja da esas 3
   fallas y la nueva 42/42.
 
+## [2.104.0] - 2026-12-10
+El cierre avisa si el `Proximo paso` que elige ya lo trabaja otra ventana viva (`p-f6e7be7f35`,
+sobre el «tomado por» de 2.88.0). Antes el snippet podia mandar a la sesion siguiente a un pendiente
+que otra ventana tenia marcado en `.tomados.json`, y nadie lo veia hasta que la otra llegaba.
+
+### Added
+- `tomados.consulta` y `tomados.ruta_marcas`: leen las marcas sin tomar el candado ni escribir, y
+  devuelven `⚠ tomado por: p-…, el Proximo paso, lo trabaja la ventana viva «<nombre>» desde las
+  <hora>` por cada id del paso que tenga marcado otra sesion viva. No cuentan la marca propia (por
+  el `session_id` de la ficha; sin el no consultan), la de una sesion muerta ni la de una que ya
+  cerro con session.add. Falla abierto.
+- `marcar-retomar.py` (Step 8a2) llama a la consulta con los ids del paso. Solo avisa: la marca
+  `_retomar` y el codigo de salida no cambian.
+- `test-step8-tomados.sh` (15 asertos; 4 caen sobre 2.88.0) y 7 mutaciones en
+  `tools/mutaciones/m_step8_tomados.py`.
+
 ## [2.103.0] - 2026-12-10
 El repo es publico y entradas viejas del CHANGELOG nombraban proyectos privados del usuario y su
 nombre de pila, igual que comentarios, plantillas, textos de prueba y fixtures (`p-77b0a5fc34`).

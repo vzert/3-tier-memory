@@ -273,6 +273,52 @@ def aviso_tomado(i, otra):
             % (otra["nombre"], i, _hora(otra["desde"]), i))
 
 
+def ruta_marcas(memory_dir, home=None):
+    """La `.tomados.json` del proyecto de MEMORY_DIR, la misma que escribe el hook `tomado-por.sh`:
+    `~/.claude/projects/<proyecto codificado>/.tomados.json`. En el modelo A la memoria ya vive en
+    esa carpeta (su padre es la carpeta del proyecto en ~/.claude/projects); en el modelo B el
+    proyecto es el padre de memory/ y se codifica como lo hace el hook (`sed 's/[^A-Za-z0-9]/-/g'`)."""
+    home = home or os.path.expanduser("~")
+    proyectos = os.path.join(home, ".claude", "projects")
+    padre = os.path.dirname(os.path.abspath(memory_dir))
+    if os.path.dirname(padre) == proyectos:
+        return os.path.join(padre, ".tomados.json")
+    return os.path.join(proyectos, re.sub(r"[^A-Za-z0-9]", "-", padre), ".tomados.json")
+
+
+def aviso_paso(i, otra):
+    return ("⚠ tomado por: %s, el Proximo paso, lo trabaja la ventana viva «%s» desde las %s "
+            "(último: %s). Pregúntale por SendMessage si lo lleva; si lo lleva, rehaz el paso o usa "
+            "`Lo lleva otra sesión — …`."
+            % (i, otra.get("nombre") or str(otra.get("sesion"))[:8], _hora(otra.get("desde") or 0),
+               _hora(otra.get("ultimo") or 0)))
+
+
+def consulta(ids, sid, ruta, dir_sesiones, ahora=None):
+    """Step 8a2 (p-f6e7be7f35): avisos para los `ids` del `Proximo paso` que OTRA sesion viva tiene
+    marcados. Solo lee: no toma el candado ni escribe (el archivo se reemplaza entero con
+    os.replace, asi que se lee completo o el anterior). Sin `sid` no consulta: sin saber cual es la
+    propia, la marca de la sesion que cierra saldria como si fuera de otra. Falla abierto: un error
+    devuelve []. Solo avisa; la eleccion del paso no cambia."""
+    if not sid or not ids:
+        return []
+    try:
+        ahora = ahora if ahora is not None else time.time()
+        marcas = _cargar(ruta)
+        cerradas = _cargar_cerradas(ruta)
+        sesiones = leer_sesiones(dir_sesiones)
+        avisos = []
+        for i in ids:
+            for otra in marcas.get(i, []):
+                s = str(otra.get("sesion"))
+                if s == sid or s in cerradas or not viva(otra, sesiones, ahora):
+                    continue
+                avisos.append(aviso_paso(i, otra))
+        return avisos
+    except Exception:
+        return []
+
+
 def procesar(datos, ruta, dir_sesiones, ahora=None):
     """Aplica el evento del hook a la marca y devuelve las lineas de aviso para esta sesion."""
     sid = str(datos.get("session_id") or "")
