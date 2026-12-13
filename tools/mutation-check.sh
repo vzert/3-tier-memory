@@ -306,6 +306,12 @@ caso "objetivo: comando local se salta" pendientes_afines.py m_hilo.py $TO "un c
 caso "objetivo: el argumento" pendientes_afines.py m_hilo.py $TO "hilo_objetivo es el argumento del comando" objetivo-comando-entero
 caso "objetivo: comando sin texto se salta" pendientes_afines.py m_hilo.py $TO "otro comando sin texto se salta" objetivo-sin-saltar-comando
 caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "primera_orden tambien salta" objetivo-sin-proyecto
+caso "objetivo: tema en la respuesta del tool_use" pendientes_afines.py m_hilo.py $TO "id en el tool_use, tema en su tool_result" objetivo-bandeja-sin-uso
+caso "objetivo: tema de otra herramienta" pendientes_afines.py m_hilo.py $TO "el tema de otra herramienta no se presta" objetivo-bandeja-uso-ajeno
+caso "objetivo: dos temas no adivina" pendientes_afines.py m_hilo.py $TO "dos temas distintos sin saber cual es" objetivo-bandeja-ambiguo
+caso "objetivo: tema tras === <id>" pendientes_afines.py m_hilo.py $TO "nombre armado con variable" objetivo-bandeja-solo-md
+caso "objetivo: otro id en medio" pendientes_afines.py m_hilo.py $TO "otro id entre el id y el tema" objetivo-bandeja-otro-id
+caso "objetivo: tema leido con Read" pendientes_afines.py m_hilo.py $TO "lectura con Read" objetivo-bandeja-sin-read
 TH=test-hilo-hermanos.sh
 caso "sello: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TH "stamp-hilo sella con Proyecto: delante" sello-sin-proyecto
 caso "sello: desde Retomamos:" pendientes_afines.py m_hilo.py $TH "devuelve el snippet desde Retomamos:" sello-proyecto-entero

@@ -838,16 +838,32 @@ ID_BANDEJA = re.compile(r"\b(\d{4}-\d\d-\d\d-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0
 # El enlace a un mensaje de bandeja termina en `/m/<id>` (sin fijar el dominio).
 URL_BANDEJA = re.compile(r"/m/\d{4}-\d\d-\d\d-[A-Za-z0-9_-]+-[0-9a-f]{8}\b")
 PROYECTO_RETOMAMOS = re.compile(r"Proyecto:[^\n]*\n\s*Retomamos:")
-TEMA_BANDEJA = re.compile(r"^bandeja_tema:\s*(\S.*?)\s*$", re.M)
+# Al principio de linea, o tras el numero de linea que pone la herramienta Read (`     3→`).
+TEMA_BANDEJA = re.compile(r"^(?:[ \t]*\d+\u2192)?bandeja_tema:[ \t]*(\S.*?)[ \t]*$", re.M)
 LARGO_OBJETIVO = 200
 
 
+def _tema_tras_id(txt, ident):
+    """El primer `bandeja_tema` que sigue a una mencion de `ident` en `txt`, sin otro id de
+    bandeja en medio (si lo hay, el tema es de ese otro mensaje)."""
+    for mi in re.finditer(re.escape(ident), txt):
+        m = TEMA_BANDEJA.search(txt, mi.end())
+        if m and all(o.group(1) == ident for o in ID_BANDEJA.finditer(txt, mi.end(), m.start())):
+            return m.group(1)
+    return None
+
+
 def _tema_bandeja(lineas, ident):
-    """El `bandeja_tema` del mensaje `ident`, si la sesion leyo su archivo (un tool_result con
-    `<ident>.md` y un frontmatter detras). Mejor esfuerzo: None si no lo leyo."""
+    """El `bandeja_tema` del mensaje `ident`, si la sesion leyo su archivo. Mejor esfuerzo: None si
+    no lo leyo o no se sabe cual de los temas leidos es el suyo. En un tool_result vale:
+      - el tema que sigue al id en el propio texto (`<id>.md` + frontmatter, o `=== <id>`), o
+      - si el tool_use que lo pidio nombra el id (un `cat <id>.md` por SSH, un Read) y el
+        resultado trae un solo tema distinto, ese tema, este donde este el id (p-bc86e28041:
+        7 de 18 sesiones reales lo traian asi y salian sin tema)."""
     import json
+    usos = set()
     for linea in lineas:
-        if ident + ".md" not in linea or "bandeja_tema" not in linea:
+        if ident not in linea and "bandeja_tema" not in linea:
             continue
         try:
             d = json.loads(linea)
@@ -856,19 +872,26 @@ def _tema_bandeja(lineas, ident):
         msg = d.get("message") if isinstance(d, dict) else None
         c = msg.get("content") if isinstance(msg, dict) else None
         for b in c if isinstance(c, list) else []:
-            if not (isinstance(b, dict) and b.get("type") == "tool_result"):
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use":
+                if b.get("id") and ident in json.dumps(b.get("input"), ensure_ascii=False):
+                    usos.add(b["id"])
+                continue
+            if b.get("type") != "tool_result":
                 continue
             txt = b.get("content")
             if isinstance(txt, list):
                 txt = "\n".join(x.get("text", "") for x in txt if isinstance(x, dict))
-            if not isinstance(txt, str):
+            if not isinstance(txt, str) or "bandeja_tema" not in txt:
                 continue
-            i = txt.find(ident + ".md")
-            if i == -1:
-                continue
-            m = TEMA_BANDEJA.search(txt, i)
-            if m:
-                return m.group(1)
+            tema = _tema_tras_id(txt, ident)
+            if tema:
+                return tema
+            if b.get("tool_use_id") in usos:
+                temas = {m.group(1) for m in TEMA_BANDEJA.finditer(txt)}
+                if len(temas) == 1:
+                    return temas.pop()
     return None
 
 

@@ -42,7 +42,8 @@ PY
 
 # trans JSON: la transcripcion. JSON es una lista de mensajes de usuario; cada uno es
 # {"t": texto} (mensaje humano), {"meta": texto} (isMeta), {"peer": [remitente, cuerpo]} o
-# {"res": texto} (un tool_result). Despues de todos, el agente ESCRIBE la ficha con Write.
+# {"res": texto} (un tool_result), {"res": [tool_use_id, texto]} o {"use": [tool_use_id, input]}
+# (un tool_use del agente). Despues de todos, el agente ESCRIBE la ficha con Write.
 trans() {
   python3 - "$T/t.jsonl" "$1" <<'PY'
 import json, sys
@@ -67,9 +68,14 @@ with open(ruta, "w", encoding="utf-8") as fh:
             w({"type": "user", "isMeta": True, "timestamp": ts,
                "origin": {"kind": "peer", "from": "a1", "handback": True, "body": m["handback"]},
                "message": {"role": "user", "content": "Another Claude session sent a message:\n<agent-message from=\"a1\">\n" + m["handback"] + "\n</agent-message>"}})
+        elif "use" in m:
+            uid, entrada = m["use"]
+            w({"type": "assistant", "timestamp": ts, "message": {"content": [
+                {"type": "tool_use", "id": uid, "name": "Bash", "input": entrada}]}})
         elif "res" in m:
+            uid, txt = m["res"] if isinstance(m["res"], list) else ("t1", m["res"])
             w({"type": "user", "timestamp": ts, "message": {"role": "user", "content": [
-                {"type": "tool_result", "tool_use_id": "t1", "content": m["res"]}]}})
+                {"type": "tool_result", "tool_use_id": uid, "content": txt}]}})
     w({"type": "assistant", "timestamp": "2026-10-14T15:10:00Z", "message": {"content": [
         {"type": "tool_use", "name": "Write", "input": {"file_path": "/p/memory/sessions/2026-10-14-hoy.md", "content": "x"}}]}})
 PY
@@ -153,6 +159,52 @@ chk "la palabra bandeja sin id es orden libre" "p-a000000003: **Esperando respue
 ficha; trans "$(python3 -c 'import json,sys; print(json.dumps([{"t": "revisa el buzon https://h.ejemplo.invalid/m/"+sys.argv[1]}]))' "$ID")"
 stamp >/dev/null
 chk "el enlace /m/<id> sin la palabra bandeja tambien es bandeja" "bandeja: $ID" "$(obj)"
+
+echo "== 7b. bandeja: el tema llega en la respuesta de la herramienta que leyo el mensaje (p-bc86e28041) =="
+# Medido en 18 sesiones reales: en 7 el `<id>.md` iba en el tool_use (un `cat` por SSH) y el
+# `bandeja_tema` en su tool_result, que no repite el id, o lo repite DESPUES del frontmatter.
+OTRO=2026-10-14-ana-9f8e7d6c
+# bt CASO: escribe la transcripcion del caso CASO (la orden de bandeja + lo que leyo la sesion).
+bt() {
+  ficha; trans "$(python3 - "$1" "$ID" "$OTRO" <<'PY'
+import json, sys
+caso, i, o = sys.argv[1:]
+fm = lambda tema: "---\nbandeja_para: ana\nbandeja_tema: " + tema + "\nbandeja_resumen: algo\n---\ncuerpo\n"
+orden = {"t": "revisa en bandeja " + i}
+cat = lambda *ids: {"command": "ssh h 'cat " + "; echo ===; cat ".join("/srv/memory/comms/" + x + ".md" for x in ids) + "'"}
+casos = {
+  # el id solo en el tool_use; la respuesta trae dos frontmatter del mismo hilo, mismo tema
+  "uso":       [orden, {"use": ["u1", cat(i, o)]}, {"res": ["u1", fm("tema-uso") + "===\n" + fm("tema-uso")]}],
+  # la respuesta cita `<id>.md` DESPUES de su frontmatter (el tema va antes del id)
+  "antes":     [orden, {"use": ["u1", cat(i)]}, {"res": ["u1", fm("tema-antes") + "ver /srv/memory/comms/" + i + ".md\n"]}],
+  # el tool_use arma el nombre con una variable ($f.md): el id sale en la respuesta, en `=== <id>`
+  "seccion":   [orden, {"use": ["u1", {"command": "for f in " + o + " " + i + "; do echo \"=== $f\"; cat $D/$f.md; done"}]},
+                {"res": ["u1", "=== " + o + "\n" + fm("tema-otro") + "=== " + i + "\n" + fm("tema-mio")]}],
+  # lectura con la herramienta Read: cada linea lleva su numero delante
+  "read":      [orden, {"use": ["u1", {"file_path": "/srv/memory/comms/" + i + ".md"}]},
+                {"res": ["u1", "     1→---\n     2→bandeja_para: ana\n     3→bandeja_tema: tema-read\n     4→---\n"]}],
+  # dos mensajes con temas distintos y la respuesta no dice cual es cual: sin tema, no adivina
+  "ambiguo":   [orden, {"use": ["u1", cat(i, o)]}, {"res": ["u1", fm("tema-a") + "===\n" + fm("tema-b")]}],
+  # un tool_result de OTRA herramienta (que no nombro el id, aunque mencione bandeja_tema) no presta
+  # su tema
+  "ajeno":     [orden, {"use": ["u1", cat(i)]}, {"res": ["u1", "sin frontmatter\n"]},
+                {"use": ["u2", {"command": "grep -A3 bandeja_tema /srv/memory/comms/" + o + ".md"}]},
+                {"res": ["u2", fm("tema-ajeno")]}],
+  # entre el id y el tema hay otro id de bandeja: el tema es del otro, no de este
+  "entre":     [orden, {"res": ["u9", "/srv/memory/comms/" + i + ".md\n/srv/memory/comms/" + o + ".md\n" + fm("tema-del-otro")]}],
+}
+print(json.dumps(casos[caso]))
+PY
+)"
+  stamp >/dev/null
+}
+bt uso;     chk "id en el tool_use, tema en su tool_result" "bandeja: tema-uso ($ID)" "$(obj)"
+bt antes;   chk "tema antes del <id>.md en la misma respuesta" "bandeja: tema-antes ($ID)" "$(obj)"
+bt seccion; chk "nombre armado con variable: el tema que sigue a === <id>" "bandeja: tema-mio ($ID)" "$(obj)"
+bt read;    chk "lectura con Read (lineas numeradas)" "bandeja: tema-read ($ID)" "$(obj)"
+bt ambiguo; chk "dos temas distintos sin saber cual es: sin tema" "bandeja: $ID" "$(obj)"
+bt ajeno;   chk "el tema de otra herramienta no se presta" "bandeja: $ID" "$(obj)"
+bt entre;   chk "otro id entre el id y el tema: sin tema" "bandeja: $ID" "$(obj)"
 ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "Proyecto: demo — /ruta/demo\nRetomamos: demo.\n\nProximo paso: algo (p-a000000002)."}]))')"
 stamp >/dev/null
 chk "un Retomamos: con la linea Proyecto: delante no lleva hilo_objetivo" "0" "$(nobj)"

@@ -101,6 +101,18 @@ M = {
     "sello-proyecto-entero": [('    return texto[m.end() - len("Retomamos:"):] if m else None', "    return texto if m else None")],
     "objetivo-comando-sin-proyecto": [("            if _desde_retomamos(args):", '            if args.startswith("Retomamos:"):')],
     "objetivo-bandeja-sin-tema": [("    tema = _tema_bandeja(resto, m.group(1))", "    tema = None")],
+    # p-bc86e28041: el tema que llega en la respuesta de la herramienta que leyo el mensaje
+    # (test-hilo-objetivo.sh, 7b). Cada pieza apagada tumba su caso.
+    "objetivo-bandeja-sin-uso": [('            if b.get("tool_use_id") in usos:', "            if False:")],
+    "objetivo-bandeja-uso-ajeno": [('                if b.get("id") and ident in json.dumps(b.get("input"), ensure_ascii=False):',
+                                    '                if b.get("id"):')],
+    "objetivo-bandeja-ambiguo": [("                if len(temas) == 1:", "                if temas:")],
+    "objetivo-bandeja-solo-md": [("    for mi in re.finditer(re.escape(ident), txt):",
+                                  '    for mi in re.finditer(re.escape(ident + ".md"), txt):')],
+    "objetivo-bandeja-otro-id": [("        if m and all(o.group(1) == ident for o in ID_BANDEJA.finditer(txt, mi.end(), m.start())):",
+                                  "        if m:")],
+    "objetivo-bandeja-sin-read": [('TEMA_BANDEJA = re.compile(r"^(?:[ \\t]*\\d+\\u2192)?bandeja_tema:',
+                                   'TEMA_BANDEJA = re.compile(r"^bandeja_tema:')],
     "objetivo-bandeja-sin-enlace": [('("bandeja" in texto.lower() or URL_BANDEJA.search(texto))', '("bandeja" in texto.lower())')],
     "objetivo-varias-lineas": [('    linea = " ".join(texto.encode("utf-8", "replace").decode("utf-8").split())', "    linea = texto")],
     "objetivo-surrogate": [('    linea = " ".join(texto.encode("utf-8", "replace").decode("utf-8").split())', '    linea = " ".join(texto.split())')],
