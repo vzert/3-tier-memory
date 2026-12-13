@@ -138,9 +138,10 @@ LATIDO_PID=""
 # quita la siguiente corrida del anfitrion, o a mano.
 # Muerto tambien es su pid vivo con otra hora de arranque: otro proceso lo reuso.
 candado_latido_inicia() {
-  local dueno=$$ cada=${RUN_TESTS_CANDADO_LATIDO:-2} h0
-  h0=$(candado_hora "$dueno")
-  ( while [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$dueno" ]; do
+  local dueno=$$ cada=${RUN_TESTS_CANDADO_LATIDO:-2} h0 ns0
+  h0=$(candado_hora "$dueno"); ns0=$(candado_ns)
+  # El candado sigue siendo suyo: su pid y su espacio (el mismo numero en otro sandbox no es el suyo).
+  ( while [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$dueno" ] && [ "$(cat "$CANDADO/ns" 2>/dev/null)" = "$ns0" ]; do
       if ! kill -0 "$dueno" 2>/dev/null || [ "$(candado_hora "$dueno")" != "$h0" ]; then
         atascado=0; candado_abandonado "$dueno" "su latido vio morir al pid $dueno"; sleep "$cada"; continue
       fi
@@ -354,7 +355,11 @@ candado_toma() {
 candado_suelta() {
   [ -z "$LATIDO_PID" ] || kill "$LATIDO_PID" 2>/dev/null
   [ -z "$TURNO" ] || rm -rf "$TURNO"
-  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] && rm -rf "$CANDADO"; return 0
+  # Suyo es su pid Y su espacio de pids: en dos sandboxes el mismo numero (2, el del bwrap) es de
+  # procesos distintos, y una corrida que esperaba, al morir, borraba el candado vivo de la otra
+  # (revisor externo, ciclo 2). Sin /proc/self/ns (macOS, Git Bash) los dos lados salen vacios.
+  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] && [ "$(cat "$CANDADO/ns" 2>/dev/null)" = "$(candado_ns)" ] \
+    && rm -rf "$CANDADO"; return 0
 }
 # Un temporal propio para toda la corrida, borrado tambien si la matan (p-292d06c4c0). Con `-f`:
 # test-run-tests corre una COPIA de este script desde otra carpeta, donde no esta (y ya va anidada).

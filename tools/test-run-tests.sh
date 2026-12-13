@@ -337,6 +337,7 @@ if [ -z "$ENPID" ]; then
   echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox no se roba el candado sin ns de un dueno vivo"
   echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox, un latido viejo de otro espacio no quita el candado"
   echo "  SKIP aqui no puedo crear otro espacio de pids: un dueno muerto con kill -9: su latido quita el candado"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: una corrida de otro espacio con el mismo pid, al morir esperando, no borra el candado ajeno"
 fi
 # Los casos 2-4 miran desde el anfitrion: solo valen en el espacio raiz (no dentro del sandbox de un
 # revisor, donde la implementacion no ve los otros espacios y espera, que es lo que debe hacer).
@@ -395,7 +396,18 @@ if [ -n "$ENPID" ]; then
   mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo 2 > "$CAND/pid"
   touch "$CAND/latido"; : > "$T/registro"
   enpid "$T/n1d" bash "$R/tools/run-tests.sh"; n1d=$LANZADO
-  chk "desde un sandbox, un latido fresco de otro espacio se respeta: espera" "1" "$(termina_g "$n1d" 5; echo $?)"
+  # Lo matan mientras espera, a el solo (SIGTERM al bash de dentro: matar al grupo mata tambien al
+  # init del espacio y el kernel manda SIGKILL, sin trap). Su pid alli es 2, el mismo del candado: al
+  # salir no lo borra, porque el candado es de otro espacio (revisor externo, ciclo 2).
+  sleep 3
+  chk "desde un sandbox, un latido fresco de otro espacio se respeta: espera" "si" "$(kill -0 "$n1d" 2>/dev/null && echo si || echo no)"
+  # El bash de dentro: el unico proceso «bash» del grupo de ese lanzador (setsid le dio grupo propio).
+  dentro=$(grep -sH '' /proc/[0-9]*/stat | awk -v g="$n1d" '$2 == "(bash)" && $5 == g {sub(/.*:/, "", $1); print $1}' | head -1)
+  [ -n "$dentro" ] && kill -TERM "$dentro" 2>/dev/null
+  i=0; while [ -n "$dentro" ] && kill -0 "$dentro" 2>/dev/null && [ "$i" -lt 50 ]; do sleep 0.1; i=$(( i + 1 )); done
+  chk "una corrida de otro espacio con el mismo pid, al morir esperando, no borra el candado ajeno" "si" \
+    "$([ -n "$dentro" ] && [ -f "$CAND/pid" ] && [ "$(cat "$CAND/ns" 2>/dev/null)" = "pid:[1]" ] && echo si || echo no)"
+  termina_g "$n1d" 5 >/dev/null
   rm -rf "$CAND" "$CAND.cola"
   # 1e. El dueno muere con kill -9 (su trap no corre) y su latido sigue vivo: el latido lo ve morir y
   # quita el candado, asi un lector dentro de un sandbox no espera a que envejezca (revisor externo,

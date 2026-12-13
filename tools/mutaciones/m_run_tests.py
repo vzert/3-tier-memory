@@ -129,6 +129,10 @@ M = {
     # Decision del usuario (d214): desde un sandbox no se quita; el aviso dice como quitarlo a mano.
     "sin-aviso-a-mano": [
         ('        echo "  Si su dueno murio (con todo su sandbox), quitalo a mano: rm -rf \\"$CANDADO\\"" >&2', '        :')],
+    # Revisor externo, ciclo 2: al soltar, suyo es su pid y su espacio, no solo su pid.
+    "suelta-sin-ns": [
+        ('  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] && [ "$(cat "$CANDADO/ns" 2>/dev/null)" = "$(candado_ns)" ] \\',
+         '  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] \\')],
     "sin-latido": [
         ('  candado_latido_inicia   # mientras lo tenga, toca su latido (p-d4a09292da)', '  :')],
 }
