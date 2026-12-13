@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.111.0] - 2026-12-11
+## [2.114.0] - 2026-12-13
 El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas las suites.
 
 ### Fixed

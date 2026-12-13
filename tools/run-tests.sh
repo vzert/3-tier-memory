@@ -95,10 +95,10 @@ candado_anidados() {
 # se ve desde aqui: vive (el lado seguro: esperar, nunca robar). rc 3: lo
 # encontro por su espacio y su pid de dentro, asi que vive y es el; su hora no se compara: un dueno
 # en un sandbox con el /proc del anfitrion (codex lo permite) guarda la hora de otro proceso, la del
-# que en el anfitrion tiene su pid de dentro (adversario, ronda 3 de 2.111.0).
+# que en el anfitrion tiene su pid de dentro (adversario, ronda 3 de 2.114.0).
 # - Mismo espacio, o sin /proc/self/ns (macOS, Git Bash): el pid tal cual, como siempre.
 # - Desde el espacio raiz, de otro espacio: el proceso de ese espacio con ese pid de dentro; sin el,
-#   murio. Un candado sin `ns` (de antes de 2.111.0) cuyo pid y hora casan con un proceso anidado es
+#   murio. Un candado sin `ns` (de antes de 2.114.0) cuyo pid y hora casan con un proceso anidado es
 #   de una corrida vieja dentro de un sandbox: es ese proceso, no el que aqui tiene ese numero.
 # - Desde dentro de un sandbox no se ven los demas espacios: un candado de otro espacio, o sin `ns`
 #   (el anfitrion de una version vieja; caso real: la suite #123 robada desde codex, 2026-12-11), vive.
@@ -134,7 +134,7 @@ LATIDO_PID=""
 # Si el dueno muere sin soltarlo (kill -9: su trap no corre), el latido lo ve en su espacio, donde un
 # lector de otro espacio no puede, y quita el candado por el camino de siempre (candado_abandonado:
 # sub-candado `quitando` y relectura del pid). Asi un sandbox que espera no espera a un muerto
-# (revisor externo, ronda 3 de 2.111.0). Si muere tambien el latido (todo el sandbox), el candado lo
+# (revisor externo, ronda 3 de 2.114.0). Si muere tambien el latido (todo el sandbox), el candado lo
 # quita la siguiente corrida del anfitrion, o a mano.
 # Muerto tambien es su pid vivo con otra hora de arranque: otro proceso lo reuso.
 candado_latido_inicia() {

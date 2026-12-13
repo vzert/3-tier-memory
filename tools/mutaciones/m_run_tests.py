@@ -122,7 +122,7 @@ M = {
     "ns-compara-hora": [
         ('      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 3; }',
          '      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 0; }')],
-    # Revisor externo, ronda 3 de 2.111.0: el latido quita el candado de su dueno muerto.
+    # Revisor externo, ronda 3 de 2.114.0: el latido quita el candado de su dueno muerto.
     "latido-no-limpia": [
         ('        atascado=0; candado_abandonado "$dueno" "su latido vio morir al pid $dueno"; sleep "$cada"; continue',
          '        exit 0')],
