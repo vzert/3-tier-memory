@@ -348,6 +348,10 @@ if [ -n "$ENPID" ] && [ "$MIO" != "pid:[4026531836]" ]; then
   echo "  SKIP aqui no es el espacio de pids raiz: un dueno vivo en un sandbox con el /proc del anfitrion se respeta"
 fi
 if [ -n "$ENPID" ]; then
+  # El pid que tiene dentro una corrida lanzada detras de un bash intermedio (3 con bwrap, 2 con
+  # unshare -f). Nunca el 1: el init de un espacio no recibe SIGTERM de fuera sin manejador, y matar a
+  # quien espera (caso 1d) no probaria nada.
+  PIDDENTRO=$($ENPID bash -c 'bash -c "echo \$\$"; exit 0' 2>/dev/null)
   # enpid <salida> <comando...>: el comando en un espacio de pids nuevo, en segundo plano, con la
   # salida en <salida>.out/.err; su pid (el del lanzador, visto desde aqui) queda en LANZADO.
   # Con setsid: su propio grupo de procesos. Matar solo al lanzador no siempre mata lo de dentro
@@ -393,16 +397,21 @@ if [ -n "$ENPID" ]; then
   chk "y no corre su suite con el latido viejo" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
   chk "y dice como quitarlo a mano" "1" "$(grep -c 'quitalo a mano: rm -rf' "$T/n1c.err")"
   rm -rf "$CAND" "$CAND.cola"
-  mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo 2 > "$CAND/pid"
+  mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo "$PIDDENTRO" > "$CAND/pid"
   touch "$CAND/latido"; : > "$T/registro"
-  enpid "$T/n1d" bash "$R/tools/run-tests.sh"; n1d=$LANZADO
+  enpid "$T/n1d" bash -c 'bash "$0"; exit $?' "$R/tools/run-tests.sh"; n1d=$LANZADO
   # Lo matan mientras espera, a el solo (SIGTERM al bash de dentro: matar al grupo mata tambien al
-  # init del espacio y el kernel manda SIGKILL, sin trap). Su pid alli es 2, el mismo del candado: al
+  # init del espacio y el kernel manda SIGKILL, sin trap). Su pid alli ($PIDDENTRO) es el del candado: al
   # salir no lo borra, porque el candado es de otro espacio (revisor externo, ciclo 2).
   sleep 3
   chk "desde un sandbox, un latido fresco de otro espacio se respeta: espera" "si" "$(kill -0 "$n1d" 2>/dev/null && echo si || echo no)"
-  # El bash de dentro: el unico proceso «bash» del grupo de ese lanzador (setsid le dio grupo propio).
-  dentro=$(grep -sH '' /proc/[0-9]*/stat | awk -v g="$n1d" '$2 == "(bash)" && $5 == g {sub(/.*:/, "", $1); print $1}' | head -1)
+  # El bash de dentro: del grupo de ese lanzador (setsid le dio grupo propio), el «bash» cuyo pid en su
+  # espacio es $PIDDENTRO, el del candado. Solo «bash» del grupo no basta: tambien lo son las subshells
+  # `$(...)` de la corrida, y matar una no corre el trap (dentro de un sandbox la mutacion salia vacua; revisor externo).
+  dentro=""
+  for p in $(grep -sH '' /proc/[0-9]*/stat | awk -v g="$n1d" '$2 == "(bash)" && $5 == g {sub(/.*:/, "", $1); print $1}'); do
+    [ "$(awk '/^NSpid:/ {print $NF}' "/proc/$p/status" 2>/dev/null)" = "$PIDDENTRO" ] && { dentro=$p; break; }
+  done
   [ -n "$dentro" ] && kill -TERM "$dentro" 2>/dev/null
   i=0; while [ -n "$dentro" ] && kill -0 "$dentro" 2>/dev/null && [ "$i" -lt 50 ]; do sleep 0.1; i=$(( i + 1 )); done
   chk "una corrida de otro espacio con el mismo pid, al morir esperando, no borra el candado ajeno" "si" \
