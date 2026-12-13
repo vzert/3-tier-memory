@@ -3,7 +3,8 @@
 ## [2.112.0] - 2026-12-12
 ### Fixed
 - `migrar-tier2.py --aviso` ignoraba un `--destinos` mal formado y salia 0 sin decir nada
-  (p-d55711dd7d). Ahora valida la lista como el plan y escribe el mismo error por stderr
+  (p-d55711dd7d). Ahora valida la lista como el plan, tambien sin carpeta de memoria y con un
+  prefijo que casa con dos lineas largas de `_learnings.md`, y escribe el mismo error por stderr
   (`migrar-tier2: --destinos: ...`). Sigue saliendo 0: un aviso no tumba el arranque, y el
   arranque de sesion no pasa `--destinos`.
 

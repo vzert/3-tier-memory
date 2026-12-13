@@ -396,6 +396,9 @@ chk "--destinos con prefijo demasiado corto: rc=2" "2" "$rc"
 printf '**Parrafo\tt\n' > "$T/mal4.tsv"
 mig --destinos "$T/mal4.tsv" >/dev/null 2>"$T/err"; rc=$?
 chk "--destinos con un prefijo que casa con 2 lineas: rc=2" "2|1" "$rc|$(grep -c 'casa con 2 lineas' "$T/err")"
+# --aviso dice lo mismo por stderr y sale 0 (p-d55711dd7d, ronda 2 de codex); el stdout es el aviso.
+mig --aviso --destinos "$T/mal4.tsv" >/dev/null 2>"$T/err"; rc=$?
+chk "--aviso con un prefijo que casa con 2 lineas: rc=0 y diagnostico" "0|1" "$rc|$(grep -c '^migrar-tier2: --destinos: .*casa con 2 lineas' "$T/err")"
 printf 'sin tabulador\n' > "$T/mal5.tsv"
 mig --destinos "$T/mal5.tsv" >/dev/null 2>"$T/err"; rc=$?
 chk "--destinos sin TAB: rc=2" "2" "$rc"

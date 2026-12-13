@@ -764,10 +764,16 @@ def main():
     mem = os.path.abspath(a.memory_dir)
     if a.aviso:
         # Un --destinos mal formado no cambia el conteo, pero callarlo escondia el error hasta el
-        # plan (p-d55711dd7d): se dice por stderr como en el plan y se sigue con 0.
+        # plan (p-d55711dd7d): se dice por stderr como en el plan y se sigue con 0. Incluye un
+        # prefijo que casa con dos lineas largas (casar_destinos), que el plan rechaza con 2.
         if a.destinos:
             try:
-                leer_destinos(a.destinos, mem)
+                filas = leer_destinos(a.destinos, mem)
+                lp = os.path.join(mem, "_learnings.md")
+                if filas and os.path.isfile(lp):
+                    with open(lp, encoding="utf-8", errors="replace") as fh:
+                        # split("\n") como contar_aviso: no parte en U+2028 (el plan tampoco).
+                        casar_destinos(filas, fh.read().split("\n"), a.largas)
             except (OSError, ValueError) as e:
                 print(f"migrar-tier2: --destinos: {e}", file=sys.stderr)
             except Exception:
