@@ -9,6 +9,39 @@ y `json.loads` fallaba en cinco casos. Solo cambia la prueba; el plugin no cambi
 - Los casos MCP de la guarda de trabajo posterior guardan su JSON en variables y lo pasan ya
   expandido. En bash 5 cada entrada sale identica byte a byte a la de antes.
 
+## [2.105.0] - 2026-12-10
+`test-tomado-por.sh` en verde en macOS y en Windows. Tras 2.88.0, el job de macOS de platforms en main fallaba
+con «rc=0 sin linea de resumen»: los 42 asertos pasaban, pero el bash 3.2 de macOS imprimia
+«Terminated: 15 sleep 600» al matar, en el trap de salida, el `sleep` que hace de pid vivo, y esa
+linea salia DESPUES de `RESULTADO`.
+
+### Fixed
+- El `sleep` que hace de pid vivo se lanza fuera de la tabla de trabajos de la shell
+  (`VIVO=$(sh -c 'sleep 600 >/dev/null 2>&1 & echo $!')`): el trap lo sigue matando y bash ya no
+  avisa de su fin. Las demas pruebas de bin/ y tools/ que lanzan un `sleep` de fondo lo matan con
+  `kill` y `wait … 2>/dev/null`, que calla ese aviso; esta era la unica que lo mataba en el trap sin `wait`.
+- En Windows fallaban los 3 asertos «cierre (prompt)»: el helper `prompt()` pasaba el texto como
+  argumento a python3 y Git Bash convierte un argumento que empieza por `/` en una ruta de Windows,
+  asi que `/checkpoint-3t` no llegaba como tal. Ahora va por stdin, que no se convierte (un prompt
+  real llega asi, por el stdin del hook). Simulando esa conversion en Linux, la prueba vieja da esas 3
+  fallas y la nueva 42/42.
+
+## [2.104.0] - 2026-12-10
+El cierre avisa si el `Proximo paso` que elige ya lo trabaja otra ventana viva (`p-f6e7be7f35`,
+sobre el «tomado por» de 2.88.0). Antes el snippet podia mandar a la sesion siguiente a un pendiente
+que otra ventana tenia marcado en `.tomados.json`, y nadie lo veia hasta que la otra llegaba.
+
+### Added
+- `tomados.consulta` y `tomados.ruta_marcas`: leen las marcas sin tomar el candado ni escribir, y
+  devuelven `⚠ tomado por: p-…, el Proximo paso, lo trabaja la ventana viva «<nombre>» desde las
+  <hora>` por cada id del paso que tenga marcado otra sesion viva. No cuentan la marca propia (por
+  el `session_id` de la ficha; sin el no consultan), la de una sesion muerta ni la de una que ya
+  cerro con session.add. Falla abierto.
+- `marcar-retomar.py` (Step 8a2) llama a la consulta con los ids del paso. Solo avisa: la marca
+  `_retomar` y el codigo de salida no cambian.
+- `test-step8-tomados.sh` (15 asertos; 4 caen sobre 2.88.0) y 7 mutaciones en
+  `tools/mutaciones/m_step8_tomados.py`.
+
 ## [2.103.0] - 2026-12-10
 El repo es publico y entradas viejas del CHANGELOG nombraban proyectos privados del usuario y su
 nombre de pila, igual que comentarios, plantillas, textos de prueba y fixtures (`p-77b0a5fc34`).
