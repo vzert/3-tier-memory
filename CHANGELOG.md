@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.119.0] - 2026-12-13
+## [2.121.0] - 2026-12-13
 `hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
 plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 8
 de 19 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
