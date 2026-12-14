@@ -14,9 +14,11 @@ primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.
   `bandeja_*:` de otro mensaje), entre las dos solo hay lineas `---`, `bandeja_*:` o vacias, y el
   tool_use no nombra solo otros `<id>.md`; o, si el tool_use nombra N archivos `<id>.md` (o
   `<id>*.md`) y la respuesta trae N temas al principio de linea, el del lugar del id. Lee tambien las lineas numeradas de Read. Si nada cuadra, no adivina.
-- Medido contra el `bandeja_tema` real de 1392 ids en 119 transcripciones de ese proyecto: 257
-  temas bien y 0 mal (2.103.0: 107 bien y 39 mal). De las primeras ordenes de bandeja, 19 de 19
-  con su tema (antes 11). 28 temas que el codigo viejo acertaba sin evidencia quedan sin tema.
+- Medido en 1392 lecturas (un id de bandeja en una transcripcion; 523 ids distintos) de 119
+  transcripciones de ese proyecto. Las 313 lecturas que salen con tema, con el codigo viejo o el
+  nuevo, se compararon con el `bandeja_tema` real: 257 bien y 0 mal (2.103.0: 107 bien y 39 mal).
+  De las primeras ordenes de bandeja, 19 de 19 con su tema (antes 11). 28 lecturas que el codigo
+  viejo acertaba sin evidencia quedan sin tema.
 
 ### Added
 - `test-hilo-objetivo.sh` seccion 7b (19 casos; 11 caen sobre 2.103.0) y 16 mutaciones
