@@ -848,16 +848,26 @@ TEMA_EN_LINEA = re.compile(r"bandeja_tema:[ \t]*([^|\s]+)")
 LINEA_DE_CABECERA = re.compile(r"^(?:[ \t]*\d+\u2192)?[ \t]*(?:---+|bandeja_\w+:[^\n]*)?[ \t]*$")
 # Lo que puede seguir al id en una mencion que es cabecera de su archivo: `.md`, `:`, `=`, `-`.
 RESTO_DE_CABECERA = re.compile(r"^(?:\.md)?[ \t:=\-]*$")
+# Una linea que empieza un campo `bandeja_*:` (con el numero de linea de Read delante).
+CAMPO_BANDEJA = re.compile(r"(?:[ \t]*\d+\u2192)?[ \t]*bandeja_\w+:")
 # Un archivo de bandeja nombrado en un tool_use: `<id>.md`, o `<id>*.md` (un `ls` con comodin).
 ID_MD = re.compile(r"\b(\d{4}-\d\d-\d\d-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0-9a-f]{8})\*?\.md\b")
 LARGO_OBJETIVO = 200
+
+
+def _en_campo(txt, pos):
+    """Si la mencion en `pos` va dentro de un campo `bandeja_*:` (el `bandeja_responde_a: <id>.md`
+    de OTRO mensaje): no es la cabecera del archivo del id, y el tema que sigue es de ese otro."""
+    ini = txt.rfind("\n", 0, pos) + 1
+    return bool(CAMPO_BANDEJA.match(txt, ini, pos))
 
 
 def _tema_tras_id(txt, ident, con_frontmatter=True):
     """El `bandeja_tema` que sigue a una mencion de `ident` en `txt`: en su misma linea
     (`<id> | bandeja_tema: X`, un listado) o, con `con_frontmatter`, al principio de una linea
     posterior cuando la mencion es una cabecera (`<ruta>/<id>.md`, `=== <id>`: tras el id solo
-    `.md`, `:`, `=`, `-` o espacios) y entre las dos solo hay `LINEA_DE_CABECERA`. Una mencion
+    `.md`, `:`, `=`, `-` o espacios; no dentro de un campo `bandeja_*:`) y entre las dos solo hay
+    `LINEA_DE_CABECERA`. Una mencion
     en prosa, una linea de prosa o un separador (`=====`, `=== <otro id>`) en medio dicen que el
     tema es de otro mensaje (medido contra el tema real de 1359 ids: 6 errores asi)."""
     for mi in re.finditer(re.escape(ident), txt):
@@ -868,7 +878,7 @@ def _tema_tras_id(txt, ident, con_frontmatter=True):
             if all(o.group(1) == ident for o in ID_BANDEJA.finditer(resto, 0, m.start())):
                 return m.group(1)
             continue
-        if not con_frontmatter or not RESTO_DE_CABECERA.match(resto):
+        if not con_frontmatter or not RESTO_DE_CABECERA.match(resto) or _en_campo(txt, mi.start()):
             continue
         m = TEMA_BANDEJA.search(txt, mi.end())
         if m and all(LINEA_DE_CABECERA.match(x) for x in txt[mi.end():m.start()].split("\n")[1:]):

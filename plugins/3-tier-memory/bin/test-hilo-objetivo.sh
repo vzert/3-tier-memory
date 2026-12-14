@@ -216,6 +216,9 @@ casos = {
   "entre":     [orden, {"res": ["u9", "/srv/memory/comms/" + i + ".md\n/srv/memory/comms/" + o + ".md\n" + fm("tema-del-otro")]}],
   # un separador `=== <otro id>` entre el id y el tema: el tema es del otro
   "separador": [orden, {"res": ["u9", "=== " + i + "\n=== " + o + "\n" + fm("tema-del-otro")]}],
+  # bucle sin id literal; el id solo sale en el bandeja_responde_a de OTRO mensaje (sonda del revisor)
+  "campo":     [orden, {"use": ["u1", {"command": "for f in $L; do cat $f; done"}]},
+                {"res": ["u1", "---\nbandeja_responde_a: " + i + ".md\nbandeja_tema: tema-otro\n---\n"]}],
   # su propio frontmatter cita otro id en bandeja_responde_a ANTES del tema: sigue siendo suyo
   "responde":  [orden, {"res": ["u9", "=== " + i + "\n---\nbandeja_responde_a: " + o + ".md\nbandeja_tema: tema-mio\n---\n"]}],
 }
@@ -241,6 +244,7 @@ bt mezcla;  chk "temas dentro de una linea que no cuadran: sin tema" "bandeja: $
 bt ajeno;   chk "el tema de otra herramienta no se presta" "bandeja: $ID" "$(obj)"
 bt entre;   chk "otro id entre el id y el tema: sin tema" "bandeja: $ID" "$(obj)"
 bt separador; chk "separador === <otro id> en medio: sin tema" "bandeja: $ID" "$(obj)"
+bt campo;   chk "id solo en el bandeja_responde_a de otro mensaje: sin tema" "bandeja: $ID" "$(obj)"
 bt responde; chk "bandeja_responde_a de otro id en su frontmatter: su tema" "bandeja: tema-mio ($ID)" "$(obj)"
 ficha; trans "$(python3 -c 'import json; print(json.dumps([{"t": "Proyecto: demo — /ruta/demo\nRetomamos: demo.\n\nProximo paso: algo (p-a000000002)."}]))')"
 stamp >/dev/null
