@@ -306,6 +306,22 @@ caso "objetivo: comando local se salta" pendientes_afines.py m_hilo.py $TO "un c
 caso "objetivo: el argumento" pendientes_afines.py m_hilo.py $TO "hilo_objetivo es el argumento del comando" objetivo-comando-entero
 caso "objetivo: comando sin texto se salta" pendientes_afines.py m_hilo.py $TO "otro comando sin texto se salta" objetivo-sin-saltar-comando
 caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "primera_orden tambien salta" objetivo-sin-proyecto
+caso "objetivo: tema en la respuesta del tool_use" pendientes_afines.py m_hilo.py $TO "id en el tool_use, tema en su tool_result" objetivo-bandeja-sin-uso
+caso "objetivo: tema de otra herramienta" pendientes_afines.py m_hilo.py $TO "el tema de otra herramienta no se presta" objetivo-bandeja-uso-ajeno
+caso "objetivo: tema del lugar del id" pendientes_afines.py m_hilo.py $TO "dos archivos: el tema del lugar del id" objetivo-bandeja-orden
+caso "objetivo: archivo sin tema no presta" pendientes_afines.py m_hilo.py $TO "el archivo del id sin tema" objetivo-bandeja-sin-cuadrar
+caso "objetivo: temas en linea no cuadran" pendientes_afines.py m_hilo.py $TO "temas dentro de una linea que no cuadran" objetivo-bandeja-sin-cuenta
+caso "objetivo: tema sin prosa en medio" pendientes_afines.py m_hilo.py $TO "prosa entre la cabecera del id" objetivo-bandeja-con-prosa
+caso "objetivo: mencion en un campo bandeja_*" pendientes_afines.py m_hilo.py $TO "id solo en el bandeja_responde_a de otro" objetivo-bandeja-en-campo
+caso "objetivo: mencion en prosa no es cabecera" pendientes_afines.py m_hilo.py $TO "id citado en una frase" objetivo-bandeja-mencion-prosa
+caso "objetivo: el id en el tool_use deja su frontmatter" pendientes_afines.py m_hilo.py $TO "nombre armado con variable" objetivo-bandeja-lo-nombra
+caso "objetivo: archivo con comodin" pendientes_afines.py m_hilo.py $TO "archivo nombrado con comodin" objetivo-bandeja-comodin
+caso "objetivo: tool_use que nombra otro archivo" pendientes_afines.py m_hilo.py $TO "el tool_use leyo otro archivo" objetivo-bandeja-nombrados
+caso "objetivo: tema en linea es una palabra" pendientes_afines.py m_hilo.py $TO "frontmatter aplanado" objetivo-bandeja-resto-linea
+caso "objetivo: listado id | tema" pendientes_afines.py m_hilo.py $TO "listado id . bandeja_tema" objetivo-bandeja-sin-linea
+caso "objetivo: tema tras === <id>" pendientes_afines.py m_hilo.py $TO "nombre armado con variable" objetivo-bandeja-solo-md
+caso "objetivo: separador corta el tema" pendientes_afines.py m_hilo.py $TO "separador === <otro id> en medio" objetivo-bandeja-separador
+caso "objetivo: tema leido con Read" pendientes_afines.py m_hilo.py $TO "lectura con Read" objetivo-bandeja-sin-read
 TH=test-hilo-hermanos.sh
 caso "sello: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TH "stamp-hilo sella con Proyecto: delante" sello-sin-proyecto
 caso "sello: desde Retomamos:" pendientes_afines.py m_hilo.py $TH "devuelve el snippet desde Retomamos:" sello-proyecto-entero

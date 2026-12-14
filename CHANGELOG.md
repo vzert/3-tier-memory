@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.121.0] - 2026-12-13
+`hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
+plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 8
+de 19 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
+sesion habia leido el mensaje: el id iba en el tool_use (un `cat` por SSH), salia despues del
+frontmatter, sin `.md` (`=== <id>`) o en un listado `<id> | bandeja_tema: X`. Ademas tomaba el
+primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.
+
+### Fixed
+- `_tema_bandeja` vale, en este orden: el tema en la misma linea del id (una palabra); el de un
+  frontmatter, si la mencion es cabecera (`<ruta>/<id>.md`, `=== <id>`; no dentro de un campo
+  `bandeja_*:` de otro mensaje), entre las dos solo hay lineas `---`, `bandeja_*:` o vacias, y el
+  tool_use no nombra solo otros `<id>.md`; o, si el tool_use nombra N archivos `<id>.md` (o
+  `<id>*.md`) y la respuesta trae N temas al principio de linea, el del lugar del id. Lee tambien las lineas numeradas de Read. Si nada cuadra, no adivina.
+- Medido en 1392 lecturas (un id de bandeja en una transcripcion; 523 ids distintos) de 119
+  transcripciones de ese proyecto. Las 313 lecturas que salen con tema, con el codigo viejo o el
+  nuevo, se compararon con el `bandeja_tema` real: 257 bien y 0 mal (2.103.0: 107 bien y 39 mal).
+  De las primeras ordenes de bandeja, 19 de 19 con su tema (antes 11). 28 lecturas que el codigo
+  viejo acertaba sin evidencia quedan sin tema.
+
+### Added
+- `test-hilo-objetivo.sh` seccion 7b (19 casos; 11 caen sobre 2.103.0) y 16 mutaciones
+  `objetivo-bandeja-*` en `tools/mutaciones/m_hilo.py`.
+
 ## [2.105.0] - 2026-12-10
 `test-tomado-por.sh` en verde en macOS y en Windows. Tras 2.88.0, el job de macOS de platforms en main fallaba
 con «rc=0 sin linea de resumen»: los 42 asertos pasaban, pero el bash 3.2 de macOS imprimia
