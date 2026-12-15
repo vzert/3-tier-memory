@@ -2062,18 +2062,32 @@ chk "el verbo en el nombre del servidor no cuenta (mcp__deploy-bot__status)" "0"
 chk "un MCP de escritura fallido: no es trabajo" "0" "$(cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue mcperr:mcp__chatbase__chatbase_update_source txt:ok; h6 "$(corre "$T/h.jsonl" false -)")"
 # Opcion B (decision del supervisor, 2.99.0): un MCP sin verbo conocido se lee por su entrada.
 CF=mcp__plugin_cloudflare_cloudflare-api__execute
-chk "un execute generico con method POST: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method: \\\"POST\\\", path: '/zones/z/dns_records', body: {}})\"}")"
-chk "un execute generico con method DELETE: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({ method: 'DELETE', path: '/zones/z/dns_records/r' })\"}")"
-chk "un execute generico con method GET: no es trabajo" "0" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method:\\\"GET\\\", path:\\\"/zones\\\"})\"}")"
-chk "un execute generico con POST a GraphQL (lectura): no es trabajo" "0" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}})\"}")"
-chk "GraphQL y despues un PUT en la misma llamada: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => { await cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}}); const pad = '$(printf 'x%.0s' $(seq 1 300))'; await cloudflare.request({method: 'PUT', path: '/zones/z/settings/ssl', body: {}}) }\"}")"
-chk "n8n execute_workflow: avisa siempre" "1" "$(caso_h6 mcpin:"mcp__n8n-zap__execute_workflow|{\"workflowId\": \"w1\", \"executionMode\": \"manual\"}")"
-chk "un MCP de lectura con method POST en la entrada: sigue sin contar" "0" "$(caso_h6 mcpin:"mcp__x__get_report|{\"method\": \"POST\"}")"
+# El JSON va en variables y no dentro de "$(…)": el bash 3.2 de macOS entregaba roto un texto con
+# comillas escapadas anidado en la sustitucion (platforms en main tras 2.99.0, 2.107.0).
+J_POST="{\"code\": \"async () => cloudflare.request({method: \\\"POST\\\", path: '/zones/z/dns_records', body: {}})\"}"
+J_DELETE="{\"code\": \"async () => cloudflare.request({ method: 'DELETE', path: '/zones/z/dns_records/r' })\"}"
+J_GET="{\"code\": \"async () => cloudflare.request({method:\\\"GET\\\", path:\\\"/zones\\\"})\"}"
+J_GQL="{\"code\": \"async () => cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}})\"}"
+PAD=$(printf 'x%.0s' $(seq 1 300))
+J_GQL_PUT="{\"code\": \"async () => { await cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}}); const pad = '$PAD'; await cloudflare.request({method: 'PUT', path: '/zones/z/settings/ssl', body: {}}) }\"}"
+J_N8N='{"workflowId": "w1", "executionMode": "manual"}'
+J_M_POST1='{"method": "POST"}'
+J_M_POST='{"method": "POST", "path": "/items"}'
+J_M_NEST='{"request": {"method": "DELETE", "path": "/items/1"}}'
+J_M_GET='{"method": "GET", "path": "/items"}'
+J_M_GQL='{"method": "POST", "path": "/graphql"}'
+chk "un execute generico con method POST: avisa" "1" "$(caso_h6 mcpin:"$CF|$J_POST")"
+chk "un execute generico con method DELETE: avisa" "1" "$(caso_h6 mcpin:"$CF|$J_DELETE")"
+chk "un execute generico con method GET: no es trabajo" "0" "$(caso_h6 mcpin:"$CF|$J_GET")"
+chk "un execute generico con POST a GraphQL (lectura): no es trabajo" "0" "$(caso_h6 mcpin:"$CF|$J_GQL")"
+chk "GraphQL y despues un PUT en la misma llamada: avisa" "1" "$(caso_h6 mcpin:"$CF|$J_GQL_PUT")"
+chk "n8n execute_workflow: avisa siempre" "1" "$(caso_h6 mcpin:"mcp__n8n-zap__execute_workflow|$J_N8N")"
+chk "un MCP de lectura con method POST en la entrada: sigue sin contar" "0" "$(caso_h6 mcpin:"mcp__x__get_report|$J_M_POST1")"
 # Revisor externo r2: el metodo como clave de un diccionario, no dentro de un texto.
-chk "un MCP sin verbo con {\"method\": \"POST\"}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"POST\", \"path\": \"/items\"}")"
-chk "un MCP sin verbo con el metodo anidado {request: {method: DELETE}}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|{\"request\": {\"method\": \"DELETE\", \"path\": \"/items/1\"}}")"
-chk "un MCP sin verbo con {\"method\": \"GET\"}: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"GET\", \"path\": \"/items\"}")"
-chk "un MCP sin verbo con {\"method\": \"POST\"} a GraphQL: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"POST\", \"path\": \"/graphql\"}")"
+chk "un MCP sin verbo con {\"method\": \"POST\"}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_POST")"
+chk "un MCP sin verbo con el metodo anidado {request: {method: DELETE}}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_NEST")"
+chk "un MCP sin verbo con {\"method\": \"GET\"}: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_GET")"
+chk "un MCP sin verbo con {\"method\": \"POST\"} a GraphQL: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_GQL")"
 
 echo "== F2/H6: la marca solo vale en el bloqueo propio =="
 # La expansion del skill (isMeta) cita la marca DESPUES de la invocacion, como la plantilla de 2.71

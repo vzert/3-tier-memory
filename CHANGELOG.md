@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.107.0] - 2026-12-10
+`test-checkpoint-close-guard.sh` fallaba en macOS desde 2.99.0 (platforms en main): el bash 3.2
+de macOS entregaba roto el JSON de los casos MCP, escrito con comillas escapadas dentro de `"$(…)"`,
+y `json.loads` fallaba en cinco casos. Solo cambia la prueba; el plugin no cambia de conducta.
+
+### Fixed
+- Los casos MCP de la guarda de trabajo posterior guardan su JSON en variables y lo pasan ya
+  expandido. En bash 5 cada entrada sale identica byte a byte a la de antes.
+
 ## [2.105.0] - 2026-12-10
 `test-tomado-por.sh` en verde en macOS y en Windows. Tras 2.88.0, el job de macOS de platforms en main fallaba
 con «rc=0 sin linea de resumen»: los 42 asertos pasaban, pero el bash 3.2 de macOS imprimia
