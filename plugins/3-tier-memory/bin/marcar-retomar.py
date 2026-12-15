@@ -40,6 +40,11 @@ hermanos sin liga). Un paso viejo no liga nada: lo que nacio aqui ya lo liga la 
 
 Salida: una linea por id. Codigo 0 salvo error de uso o de escritura.
 
+Ademas (p-f6e7be7f35, sobre el «tomado por» de 2.88.0): si OTRA sesion viva tiene marcado en
+`.tomados.json` un id del `Proximo paso`, lo avisa con `⚠ tomado por: …` (tomados.consulta). Solo
+lee la marca y solo avisa: la eleccion del paso no cambia. Necesita el `session_id` del frontmatter
+de la ficha para no contar la marca propia; sin el no consulta.
+
 Uso:  marcar-retomar.py SESSION_FILE [--hoy YYYY-MM-DD] [--memory-dir DIR]
 """
 # sella-huellas: no (no escribe indices: emite por journal-emit.py y aplica con journal-compact.py)
@@ -111,6 +116,20 @@ def fecha_hoy(valor):
     raise ValueError(valor)
 
 
+def avisar_tomados(ids, sid, memory_dir):
+    """Imprime `⚠ tomado por: …` por cada id del paso que otra sesion viva tiene marcado. Falla
+    abierto: cualquier error no imprime nada y no cambia el codigo de salida."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import tomados
+        ruta = tomados.ruta_marcas(memory_dir)
+        dir_sesiones = os.path.join(os.path.expanduser("~"), ".claude", "sessions")
+        for linea in tomados.consulta(ids, sid, ruta, dir_sesiones):
+            print(linea)
+    except Exception:
+        pass
+
+
 def main(argv):
     args, hoy, memory_dir = [], None, None
     i = 0
@@ -151,6 +170,7 @@ def main(argv):
     pa = _afines()
     ids = ids_del_paso(pa.proximo_paso(texto), pa)
     fm = pa.frontmatter(texto)
+    avisar_tomados(ids, str(fm.get("session_id") or "").strip(), memory_dir)
     retoma = (fm.get("hilo_retoma") or "").strip()
     # F5: la marca `_retomar` va en los ids del `Proximo paso`; con `Tarea principal:` esos quedan
     # en `hilo_hoy`, no en `hilo_paso` (pendientes_afines.recibidos_sello lee los dos).
