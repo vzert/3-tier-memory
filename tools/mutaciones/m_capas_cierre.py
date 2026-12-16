@@ -5,7 +5,8 @@ import io, sys
 # desde el corte, y el audit pidiendo un pendiente a cada recomendacion de research sin marcar.
 #
 # Uso: m_capas_cierre.py <fichero> <mutacion>
-# Patrones de una sola linea, sin "\n": el checkout de Windows trae CRLF (regla 322).
+# Patrones de una sola linea, sin "\n": el checkout de Windows trae CRLF (regla 322). Excepcion:
+# cabecera-siempre-cierre lleva un "\n"; en CRLF calza 0 veces y sale SIN PROBAR, nunca en falso.
 # Cada sustitucion tiene que calzar EXACTAMENTE una vez; si no, imprime 0 -> SIN PROBAR.
 M = {
     # print-pendiente-opcional.py
@@ -18,7 +19,13 @@ M = {
         ("cabecera, elegidos = CABECERA_HOY, hoy_[:1]", "cabecera, elegidos = CABECERA_HOY, hoy_[:2]")],
     # print-como-retomar.py
     "sin-cabecera-retomar": [
-        ("        print(CABECERA)", "        pass")],
+        ("        print(cabecera)", "        pass")],
+    # 2.108.0 (sesion f4583cc3): «Siguiente sesion» solo con --cierre, traspaso siempre de OTRO hilo.
+    "cabecera-siempre-cierre": [("    if cierre:\n        return CABECERA, LINEA_CASO5", "    if True:\n        return CABECERA, LINEA_CASO5")],
+    "traspaso-ignorado": [("    if es_traspaso(text):", "    if False:")],
+    # checkpoint-close-guard.sh
+    "guard-exige-traspaso": [("fichas = [f for f in fichas if not ajena_o_traspaso(f)]", "fichas = list(fichas)")],
+    "guard-sin-modo-cierre": [('+ (["--cierre"] if por_checkpoint else []) + [ficha],', '+ [ficha],')],
     # print-recordatorios.py
     "calendario-con-fence": [
         ("if not FENCE_LINEA.match(l) and not LEGADO.match(l)]", "if not LEGADO.match(l)]")],
