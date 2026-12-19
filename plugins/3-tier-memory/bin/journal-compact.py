@@ -1390,6 +1390,8 @@ def apply_window(mem, p):
         return False
     nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", lines[i].rstrip("\n"))
     nueva = f"{nueva} — _revisar: {p['revisar']}_"
+    if p.get("quita_retomar") and str(p["revisar"]) > str(p.get("fecha") or "9999-12-31"):
+        nueva = RETOMAR_RE.sub("", nueva)   # aparcado: ver apply_block
     if nueva == lines[i]:
         return False                      # idempotente: ya tiene esa ventana
     lines[i] = nueva
@@ -1401,6 +1403,7 @@ BLOQUEADO_RE = re.compile(r"\s*—\s*_bloqueado:[^—]*?(?=\s*—|$)")
 # Se para antes del espacio de la raya siguiente, como BLOQUEADO_RE: con `[^—]*` se comia ese
 # espacio y dejaba `_id: p-X_— _actualizado` (p-2c810e5d71).
 RETOMAR_RE = re.compile(r"\s*—\s*_retomar:[^—]*?(?=\s*—|$)")
+REVISAR_LINEA_RE = re.compile(r"_revisar: (\d{4}-\d{2}-\d{2})_")
 # La misma expresion que journal-emit.py: sessions/<slug> sin espacios, `—` ni `_` final.
 FICHA_RETOMAR_RE = re.compile(r"^sessions/[A-Za-z0-9][A-Za-z0-9._-]*(?<!_)$")
 
@@ -1467,6 +1470,13 @@ def apply_block(mem, p):
             if not (p.get("revisar_defecto") and vigente):
                 nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", nueva)
                 nueva = f"{nueva} — _revisar: {rev}_"
+        # Aparcado: la marca `_retomar` de antes ya no dice la verdad (p-b6bde73d40 y p-54f8fec0dc de
+        # otro proyecto: marcados en un cierre y bloqueados despues, quedaron como «toca hoy» sin nada
+        # que hacer). `futuro` se mide contra la fecha del evento, no la de hoy, para que un replay de
+        # otro dia de la misma linea. Un evento anterior, sin `quita_retomar`, no la toca.
+        m = REVISAR_LINEA_RE.search(nueva)
+        if p.get("quita_retomar") and m and m.group(1) > str(p.get("fecha") or "9999-12-31"):
+            nueva = RETOMAR_RE.sub("", nueva)
     if nueva == lines[i]:
         return False                      # idempotente
     lines[i] = nueva

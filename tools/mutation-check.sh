@@ -506,6 +506,14 @@ caso "--hoy sin semana ISO"     marcar-retomar.py m_marcar_retomar.py $T "marcar
 caso "--hoy guiones sueltos"    marcar-retomar.py m_marcar_retomar.py $T "marcar-retomar --hoy 2026-1016 sale 2" guiones-sueltos
 caso "retomar consumido"        marcar-retomar.py m_marcar_retomar.py $T "A ya no tiene _retomar" sin-quitar
 caso "quitar sin guardia"       journal-compact.py m_marcar_retomar.py $T "un --quitar con otra ficha tampoco la toca" quitar-sin-guardia
+caso "block deja la marca"      journal-compact.py m_marcar_retomar.py $T "block .fecha por defecto.: sin _retomar" block-deja-marca
+caso "block pasado la quita"    journal-compact.py m_marcar_retomar.py $T "block con fecha pasada: la marca se queda" block-sin-fecha
+caso "block de evento viejo"    journal-compact.py m_marcar_retomar.py $T "un evento anterior .sin quita_retomar. no toca la marca" block-evento-viejo
+caso "window deja la marca"     journal-compact.py m_marcar_retomar.py $T "window futura: sin _retomar" window-deja-marca
+caso "estado no aparca"         marcar-retomar.py m_marcar_retomar.py $T "bloqueado por quien y con su fecha" estado-no-aparca
+caso "estado pisa _revisar"     marcar-retomar.py m_marcar_retomar.py $T "y lo conserva" estado-pisa-revisar
+caso "marca un bloqueado"       marcar-retomar.py m_marcar_retomar.py $T "sin _revisar: sin marca" marca-bloqueado
+caso "bloqueado vencido"        marcar-retomar.py m_marcar_retomar.py $T "_revisar pasado: se marca" bloqueado-vencido
 T=test-fecha-iso.sh
 caso "emisor sin regex de fecha" journal-emit.py m_fecha_iso.py $T "pendiente.add --creado 20261016: error" sin-regex
 caso "compactador sin regex"    journal-compact.py m_fecha_iso.py $T "creado ancho: la cuarentena es por la fecha, no error-interno" sin-regex

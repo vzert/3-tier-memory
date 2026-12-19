@@ -566,14 +566,21 @@ pierde entre los demas pendientes (decision del usuario, 2026-10-16). Es un camp
 `_revisar` a proposito: 8e, el hilo y el calendario lo ignoran, asi que no sale como 🔔 en el cierre
 de otra sesion ni saca el pendiente del hilo. Si un id tiene `_revisar` futuro, no lo marca y lo
 avisa con `⚠`: el `Proximo paso` no debe ser trabajo de fecha futura (regla de 8a), corrige el paso.
-Un paso sin `p-…` (un plan, o la linea de estado del caso 5) no marca nada y no imprime nada.
+Tampoco marca un `_bloqueado` cuya espera sigue viva (sin `_revisar`, o de hoy).
+Un paso sin `p-…` (un plan) no marca nada y no imprime nada.
+**Con `Esperando a <quien> (revisar F) — …` o `Aparcado hasta F — …` aparca el pendiente** que nombra
+la linea (el primero abierto), si no lo estaba ya: `pendiente.block` con ese `<quien>` y esa fecha, o
+`pendiente.window` (`⏳`). Asi lo que espera a otra persona queda con fecha en `_revisar` y sin
+`_retomar`, y nadie lo despierta hoy sin nada que hacer. Si la fecha de la linea ya llego, o el
+pendiente tiene otro `_revisar` futuro, solo avisa con `⚠`: corrige la que este mal. Bloquear un
+pendiente o darle una ventana futura en cualquier otro momento tambien le quita el `_retomar`.
 Avisa tambien si OTRA ventana viva del proyecto tiene marcado en `.tomados.json` un id del paso
 (2.104.0, `p-f6e7be7f35`, sobre el «tomado por» de 2.88.0): `⚠ tomado por: p-…, el Proximo paso, lo
 trabaja la ventana viva «<nombre>» desde las <hora>`. Preguntale por SendMessage si lo lleva; si lo
 lleva, rehaz el paso o usa `Lo lleva otra sesión — …` (regla de `snippet.paso_compartido`). Solo
 avisa: no cambia la marca ni el codigo de salida, y no cuenta la marca de esta sesion (la reconoce
 por el `session_id` del frontmatter; sin el no consulta).
-La `Tarea principal:` aparcada no se marca: ya tiene su `_revisar` y su recordatorio. Su salida (`📌`, `·`,
+La `Tarea principal:` aparcada no se marca: ya tiene su `_revisar` y su recordatorio. Su salida (`📌`, `⏳`, `·`,
 `⚠`) no va en el cierre; si sale `⚠`, arregla el paso antes de 8b. La marca entra en el commit de
 8f con lo demas. Si reescribes el snippet despues, vuelve a correrlo: la marca nombra esta ficha.
 Tambien quita la marca que esta sesion consumio (2.63.42): si arranco con el snippet de otra ficha
