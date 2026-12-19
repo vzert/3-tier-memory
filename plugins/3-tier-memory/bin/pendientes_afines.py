@@ -236,12 +236,15 @@ def senales_marco(paso):
     return out
 
 
+def seccion_retomar(ficha_texto):
+    """El cuerpo de `## Como retomar`, o "" si la ficha no la tiene."""
+    m = re.search(r"^## Como retomar[^\n]*\n(.*?)(?=^## |\Z)", ficha_texto, re.M | re.S)
+    return m.group(1) if m else ""
+
+
 def proximo_paso(ficha_texto):
     """La linea `Proximo paso:` de `## Como retomar`, o None."""
-    m = re.search(r"^## Como retomar[^\n]*\n(.*?)(?=^## |\Z)", ficha_texto, re.M | re.S)
-    if not m:
-        return None
-    for l in m.group(1).splitlines():
+    for l in seccion_retomar(ficha_texto).splitlines():
         s = l.strip().strip("*").strip().lower()
         if s.startswith(("proximo paso:", "próximo paso:")):
             return l

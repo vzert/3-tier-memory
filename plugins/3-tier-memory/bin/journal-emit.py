@@ -1789,7 +1789,10 @@ def main():
         rev = (a.revisar or "").strip()
         if not fecha_real(rev):
             sys.exit("journal-emit: pendiente.window necesita --revisar con una fecha real")
-        base["payload"] = {"id": pid, "revisar": rev, "fecha": date.today().isoformat()}
+        # `quita_retomar`: una ventana futura aparca el pendiente y la marca `_retomar` sobra. El
+        # campo distingue este evento de los anteriores, que no la tocaban y se aplican igual.
+        base["payload"] = {"id": pid, "revisar": rev, "fecha": date.today().isoformat(),
+                           "quita_retomar": True}
         write_event(memory_dir, base)
         print(pid)
         return
@@ -1854,6 +1857,7 @@ def main():
             base["payload"]["revisar"] = rev or revisar_por_defecto()
             base["payload"]["revisar_defecto"] = not rev
             base["payload"]["fecha"] = date.today().isoformat()
+            base["payload"]["quita_retomar"] = True     # como en pendiente.window
             if not rev:
                 print(f"journal-emit: bloqueado sin --revisar: ventana por defecto "
                       f"{base['payload']['revisar']} (hoy+{DIAS_BLOQUEADO}) si la linea no trae "

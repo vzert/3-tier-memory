@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.122.0] - 2026-12-19
+Lo que espera a otra persona queda con fecha en `_revisar` y sin `_retomar`. Antes, un pendiente
+marcado en un cierre y bloqueado despues conservaba la marca con la fecha de aquel dia, y quien lee
+solo los campos lo veia como «toca hoy» sin nada que hacer. Dos casos reales de otro proyecto: uno
+bloqueado una hora despues de marcarlo, y otro al dia siguiente que llevaba casi dos meses asi.
+
+### Changed
+- `pendiente.block` y `pendiente.window` quitan `_retomar` si la linea queda con un `_revisar`
+  posterior a la fecha del evento. Los eventos llevan `quita_retomar`; los anteriores, sin ese
+  campo, se aplican como antes.
+- `marcar-retomar.py` (Step 8a2) lee tambien la linea de estado: con `Esperando a <quien> (revisar
+  F) — …` bloquea el pendiente hasta F, y con `Aparcado hasta F — …` le pone esa ventana, si no lo
+  estaba ya (`⏳`). Si la fecha ya llego o el pendiente tiene otro `_revisar` futuro, solo avisa.
+- `marcar-retomar.py` no marca un paso `_bloqueado` cuya espera sigue viva. Con el `_revisar` ya
+  pasado si lo marca: el paso es mirar si llego lo que esperaba.
+
+Las marcas que ya existen en pendientes bloqueados no se limpian solas.
+
 ## [2.107.0] - 2026-12-10
 `test-checkpoint-close-guard.sh` fallaba en macOS desde 2.99.0 (platforms en main): el bash 3.2
 de macOS entregaba roto el JSON de los casos MCP, escrito con comillas escapadas dentro de `"$(…)"`,

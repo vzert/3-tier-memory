@@ -23,6 +23,28 @@ M = {
     # journal-compact.py
     "quitar-sin-guardia": [
         ('        if not m or m.group(1) != p["ficha"]:', "        if not m:")],
+    # Lo aparcado pierde su _retomar (block, window) y la linea de estado aparca.
+    "block-deja-marca": [
+        ('        if p.get("quita_retomar") and m and m.group(1) > str(p.get("fecha") or "9999-12-31"):',
+         "        if False:")],
+    "block-sin-fecha": [
+        ('        if p.get("quita_retomar") and m and m.group(1) > str(p.get("fecha") or "9999-12-31"):',
+         '        if p.get("quita_retomar"):')],
+    "block-evento-viejo": [
+        ('        if p.get("quita_retomar") and m and m.group(1) > str(p.get("fecha") or "9999-12-31"):',
+         '        if m and m.group(1) > str(p.get("fecha") or "9999-12-31"):')],
+    "window-deja-marca": [
+        ('    if p.get("quita_retomar") and str(p["revisar"]) > str(p.get("fecha") or "9999-12-31"):',
+         "    if False:")],
+    "estado-no-aparca": [
+        ("    aparca = aparcar(seccion, vivos, hoy, pa) if estado else None", "    aparca = None")],
+    "estado-pisa-revisar": [
+        ("    if rev and rev > hoy and rev != fecha:", "    if False:")],
+    "marca-bloqueado": [
+        ("        if pa.BLOQUEADO.search(linea) and not (rev and rev.group(1) < hoy):", "        if False:")],
+    "bloqueado-vencido": [
+        ("        if pa.BLOQUEADO.search(linea) and not (rev and rev.group(1) < hoy):",
+         "        if pa.BLOQUEADO.search(linea):")],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""
