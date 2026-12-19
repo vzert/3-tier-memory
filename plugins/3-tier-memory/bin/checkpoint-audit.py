@@ -104,7 +104,8 @@ WIKILINK_LEARNING = re.compile(r"\[\[learnings/([^\]|]+?)(?:\|[^\]]*)?\]\]")
 DECISION_LEARNING = re.compile(
     r"decision:\s*(nueva|(?:ya existe|corrige|reemplaza|retira)\s+#(\d+))\b", re.IGNORECASE)
 WIKILINK_RESEARCH = re.compile(r"\[\[research/([^\]|]+?)(?:\|[^\]]*)?\]\]")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# La hora es opcional (2.123.0) y aqui no cuenta: este script trabaja por dia.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})?_")
 # `_bloqueado: QUE_` (2.33.0): el pendiente espera a algo FUERA de la sesion. Lo escribe el
 # compactador desde `--bloqueado-por` (pendiente.add) o `pendiente.block`. Es el campo
 # estructurado que hace mecanico el defecto 1 de p-daf3051915 sin clasificar prosa (regla 216).

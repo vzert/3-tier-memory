@@ -878,7 +878,8 @@ misma fecha), y una sola salida sin fecha — la fecha ya vencida o de hoy, dent
    `/goalspec:adversary`, 2026-09-16).
 
 Convierte el resultado a `--revisar YYYY-MM-DD`, la misma disciplina que ya aplicas para "T+7" —
-salvo la fecha ya vencida o de hoy de la regla 1, que va sin `--revisar`. Un pendiente que SI espera
+salvo la fecha ya vencida o de hoy de la regla 1, que va sin `--revisar`. Si la espera tiene una hora
+concreta, va detras: `--revisar "YYYY-MM-DD HH:MM"` (2.123.0, hora local). Solo `_revisar` la admite. Un pendiente que SI espera
 tiempo y queda sin `--revisar` no cae en la exclusion de Step 8 (2.25.7) — se
 queda flotando indefinidamente como candidato de `<next-step>` por pura prioridad,
 sin importar que tan pronto sea razonable revisarlo. Caso real (2026-09-16, proyecto

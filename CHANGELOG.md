@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.123.0] - 2026-12-19
+`_revisar` admite una hora (`_revisar: 2026-12-18 10:30_`) y la ficha guarda el `session_id` de la
+sesion que retoma. Los pide un servicio que cada 15 minutos despierta los pendientes que vencen.
+
+### Added
+- `pendiente.add`, `pendiente.window` y `pendiente.block` aceptan `--revisar "AAAA-MM-DD HH:MM"` (hora
+  local). El emisor y el compactador rechazan una hora irreal. `_creado` y `_retomar` siguen sin hora.
+- `marcar-retomar.py` la acepta en la linea de estado: `Esperando a <quien> (revisar AAAA-MM-DD HH:MM)`.
+- `stamp-hilo.py` escribe `retoma: <session_id>` junto a `hilo_retoma`, si la ficha anterior lo tiene.
+- `test-revisar-hora.sh`. Su caso 4 recorre las regex de `_revisar:` de bin/ y falla si una no ve la hora.
+
+### Fixed
+- Cinco lectores exigian `_` justo tras la fecha: con hora, el pendiente quedaba «sin fecha» en
+  silencio. Los que trabajan por dia ignoran la hora.
+
+Un compactador anterior a esta version manda a cuarentena un evento con hora: actualiza todas las
+instalaciones que escriben en la misma memoria antes de usarla.
+
 ## [2.122.0] - 2026-12-19
 Lo que espera a otra persona queda con fecha en `_revisar` y sin `_retomar`. Antes, un pendiente
 marcado en un cierre y bloqueado despues conservaba la marca con la fecha de aquel dia, y quien lee

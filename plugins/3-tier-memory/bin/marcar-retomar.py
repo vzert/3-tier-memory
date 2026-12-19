@@ -71,7 +71,9 @@ for _flujo in (sys.stdout, sys.stderr):
 
 BIN = os.path.dirname(os.path.abspath(__file__))
 ID_LINEA = re.compile(r"_id:\s*(p-[0-9a-f]{10})(?![0-9a-f])")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# Con su hora, si la trae (2.123.0): como texto, "2026-12-18 10:30" > "2026-12-18", asi que una
+# ventana de hoy con hora cuenta como futura.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)_")
 RETOMAR = re.compile(r"_retomar:\s*(\d{4}-\d{2}-\d{2})\s+(\S+?)_\s*(?=—|$)")
 
 
@@ -126,8 +128,8 @@ def fecha_hoy(valor):
     raise ValueError(valor)
 
 
-ESPERANDO = re.compile(r"^esperando a\s+(.+?)\s*\(\s*revisar:?\s*(\d{4}-\d{2}-\d{2})\s*\)", re.I)
-APARCADO = re.compile(r"^aparcad[oa] hasta\s+(\d{4}-\d{2}-\d{2})(?!\d)", re.I)
+ESPERANDO = re.compile(r"^esperando a\s+(.+?)\s*\(\s*revisar:?\s*(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)\s*\)", re.I)
+APARCADO = re.compile(r"^aparcad[oa] hasta\s+(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)(?!\d)", re.I)
 
 
 def aparcar(seccion, vivos, hoy, pa):
@@ -148,7 +150,7 @@ def aparcar(seccion, vivos, hoy, pa):
     rev = REVISAR.search(linea)
     rev = rev.group(1) if rev else None
     try:
-        datetime.date(*map(int, fecha.split("-")))
+        datetime.datetime.strptime(fecha, "%Y-%m-%d %H:%M" if " " in fecha else "%Y-%m-%d")
     except ValueError:
         return pid, None, f"⚠ {pid}: la linea de estado dice {fecha}, que no es una fecha real"
     if fecha <= hoy:
