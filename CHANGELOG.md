@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.124.0] - 2026-12-19
+El hook de cierre callaba si no reconocia la ficha, y el snippet no se pegaba: la plantilla manda
+esperar a que el hook lo pida. El hueco es de 2.33.0, pero se noto a diario desde el 2026-12-18, cuando
+los agentes pasaron a escribir la ficha por Bash en vez de con Write. Medido en un proyecto del usuario:
+426 cierres desde el 2026-11-20, 31 sin snippet, 23 de ellos por este hueco (16 el 2026-12-19).
+
+### Fixed
+- `checkpoint-close-guard.sh` resuelve `$PWD`, `$(pwd)`, `$HOME` y `$CLAUDE_PROJECT_DIR` en la ruta de la
+  ficha (14 de los 23).
+- Con un `/checkpoint-3t` y sin ficha reconocida, la busca por el `session_id` de su frontmatter: el
+  script dentro de un bucle, o un segundo checkpoint que no lo vuelve a correr (9 de los 23). No la toma
+  si sigue con el placeholder de Step 8 o no cambio desde que empezo el checkpoint: va a la mitad.
+- Si Step 8b corrio y tampoco aparece, bloquea una vez y pide la ruta literal, en vez de callar.
+
+Repetidas 859 paradas reales: las 23 se detectan, y las que ya se revisaban no cambian.
+
 ## [2.123.0] - 2026-12-19
 `_revisar` admite una hora (`_revisar: 2026-12-18 10:30_`) y la ficha guarda el `session_id` de la
 sesion que retoma. Los pide un servicio que cada 15 minutos despierta los pendientes que vencen.
