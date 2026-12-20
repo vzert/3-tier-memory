@@ -886,6 +886,14 @@ caso "peer sin marca"          checkpoint-close-guard.sh $L test-checkpoint-clos
 caso "peer nombre sin dir"     checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "marca sin direccion" peer-nombre-sin-dir
 caso "peer marca rota vale"    checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "address que no es texto" peer-marca-rota-vale
 caso "peer marca null vale"    checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "address null" peer-marca-null-vale
+caso "ficha sin PWD"            checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha con PWD: bloquea" sin-pwd
+caso "ficha PWD es el cwd"      checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "PWD tras un cd" pwd-es-cwd
+caso "ficha sin pwd subshell"   checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha con pwd en subshell" sin-dolar-pwd
+caso "ficha sin sello"          checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "segundo checkpoint sin reimprimir" sin-sello
+caso "ficha sin mtime"          checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha sin cambios desde el checkpoint" sin-mtime
+caso "ficha con placeholder"    checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "placeholder de Step 8: calla" con-placeholder
+caso "ficha ausente calla"      checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "pide la ruta literal" calla-sin-ficha
+caso "ficha ausente a mitad"    checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "checkpoint a la mitad" bloquea-a-mitad
 
 # Filtro de ignoradas de checkpoint-commit.py (issue #11): cada pieza del arreglo con su aserto.
 I=m_commit_ignoradas.py; C=test-checkpoint-commit.sh

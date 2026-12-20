@@ -600,6 +600,10 @@ sellaba. No ligues a mano lo que este script ya liga.
 python3 "$JBIN/print-como-retomar.py" "$SESSION_FILE"
 ```
 
+Pasa la ruta de la ficha escrita en el comando, y corre el script por su nombre, no dentro de un bucle
+(`for s in …; do python3 $J/$s.py`): el hook de cierre lee ese comando para saber que ficha revisar.
+Si el usuario te escribe y la revision del cierre nunca llego, pega el cierre antes de contestar.
+
 **Cuando lo pegas (2.43.0).** En un turno de `/checkpoint-3t` **no pegues todavia** la salida de
 8b, ni la de 8e, ni la de 8c. Corre el script igual: comprueba que 8a lleno la seccion. Termina el
 turno con el reporte de Step 7. Al terminar, el hook de cierre te pide la revision del cierre
