@@ -77,6 +77,11 @@ ORIGEN_RE = re.compile(r"_origen:\s*(.*?)_(?=\s*(?:—|$))")
 REGLA_RE = re.compile(r"<!--\s*regla:\s*([A-Za-z0-9_.-]+)(?:#\d+)?\s*-->")
 LINK_RE = {"learnings": re.compile(r"\[\[learnings/([^\]|#]+)"),
            "research": re.compile(r"\[\[research/([^\]|#]+)")}
+# El enlace propio con que abre una linea de indice: `- [Titulo](learnings/x.md) — ...`.
+# Acepta `./learnings/x.md` y `learnings/x.md#ancla`: sin eso esas lineas volvian al `[[...]]` de paso.
+PROPIO_RE = re.compile(r"^\s*(?:\d+\.|[-*])\s+\[[^\]]*\]\((?:\./)?learnings/([^)#\s]+)(?:#[^)]*)?\)")
+# Un enlace markdown `[texto](ruta)`: titulo() no lo parte (2.109.0).
+ENLACE_MD_RE = re.compile(r"\[[^\]]*\]\([^)]*\)")
 SOLO_ENLACE_RE = re.compile(r"^\s*\[\[[^\]]+\]\]\s*$")
 CLAVES_META = "origen|creado|id|revisar|actualizado|bloqueado|relacionado|retomar"
 # Un metadato termina en el `_` que va seguido de espacio o fin: `[[sessions/a_b]]` lleva `_` dentro.
@@ -113,7 +118,7 @@ def normalizar(texto):
 
 def titulo(texto, lim=LIM_TITULO):
     """Recorta a <= lim caracteres por un final de frase o de clausula, nunca a mitad de un
-    `[[enlace]]`, sin dejar `**` o comillas invertidas abiertas ni un `\\` suelto al final (en una
+    `[[enlace]]` ni de un `[texto](ruta)`, sin dejar `**` o comillas invertidas abiertas ni un `\\` suelto al final (en una
     celda escaparia el `|` que la cierra)."""
     t = texto.strip()
     if len(t) <= lim:
@@ -128,6 +133,12 @@ def titulo(texto, lim=LIM_TITULO):
         k = corte.rfind(" ")
     if k >= MIN_CORTE:
         corte = corte[:k]
+    # Un corte dentro de `[texto](ruta)` borraba la ruta: la linea perdia su enlace propio y en la
+    # pasada siguiente ya no apuntaba a nada. Se conserva el enlace entero aunque pase de `lim`.
+    for e in ENLACE_MD_RE.finditer(t):
+        if e.start() < len(corte) < e.end():
+            corte = t[:e.end()]
+            break
     if corte.count("[[") > corte.count("]]"):
         corte = corte[:corte.rfind("[[")]
     corte = corte.rstrip(" \\,;:—-")
@@ -332,10 +343,18 @@ def destino_de(linea, tipo, mem):
         m = REGLA_RE.search(linea)
         if m:
             return f"learnings/{sin_md(m.group(1))}.md"
-    m = LINK_RE[tipo].search(linea)
+    # El enlace propio de la linea manda sobre los `[[...]]` que cita de paso (2.109.0, bug medido
+    # en otro proyecto: 14 de 63 lineas iban a un tema ajeno y 153 con solo enlace propio no migraban).
+    m = PROPIO_RE.match(linea) if tipo == "learnings" else None
     if m:
-        return f"{tipo}/{sin_md(m.group(1).strip())}.md"
-    return None
+        return f"learnings/{sin_md(m.group(1).strip())}.md"
+    ms = list(LINK_RE[tipo].finditer(linea))
+    if not ms:
+        return None
+    # Fila de tabla: el tema es la primera celda-enlace. Punto de lista: el `[[...]]` final, que es
+    # donde lo ponen learning.add y la orden de enlace; los anteriores son citas de paso.
+    m = ms[0] if linea.lstrip().startswith("|") else ms[-1]
+    return f"{tipo}/{sin_md(m.group(1).strip())}.md"
 
 
 def plan_tabla_o_lista(jc, mem, lines, largas, tipo):

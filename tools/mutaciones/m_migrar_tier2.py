@@ -27,6 +27,12 @@ M = {
     "enlace-sin-orden": [("                    if orden:", "                    if False:")],
     "enlace-sin-seccion": [('            selector = ["--seccion", sec, "--match-prefix"]',
                             '            selector = ["--match-prefix"]')],
+    # Destino por el enlace propio (2.109.0), seccion 11 de test-migrar-tier2.sh.
+    "destino-sin-propio": [('    m = PROPIO_RE.match(linea) if tipo == "learnings" else None', "    m = None")],
+    "destino-primer-enlace": [('    m = ms[0] if linea.lstrip().startswith("|") else ms[-1]', "    m = ms[0]")],
+    "destino-ultimo-en-tabla": [('    m = ms[0] if linea.lstrip().startswith("|") else ms[-1]', "    m = ms[-1]")],
+    "propio-sin-ancla-ni-punto": [('\\((?:\\./)?learnings/([^)#\\s]+)(?:#[^)]*)?\\)")', '\\(learnings/([^)#]+)\\)")')],
+    "titulo-parte-enlace": [("        if e.start() < len(corte) < e.end():", "        if False:")],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""
