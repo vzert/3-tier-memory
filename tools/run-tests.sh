@@ -75,6 +75,80 @@ candado_hora() {
   fi
 }
 [ "${1:-}" = "--hora-candado" ] && { candado_hora "${2:-}"; exit 0; }   # para test-run-tests.sh
+# Espacio de pids de quien llama (Linux: `pid:[<inodo>]`), o nada donde no hay /proc/self/ns. Un pid
+# solo dice algo dentro de su espacio (p-d4a09292da, 2026-12-09): el sandbox de codex (bwrap
+# --unshare-pid) comparte /tmp con el anfitrion; dentro, el pid 1990567 de una corrida viva no
+# existia, `kill -0` lo dio por muerto y le quito el candado; y el pid que dejo escrito, 2, en el
+# anfitrion es kthreadd. /proc/self, no /proc/$$: con el /proc del anfitrion montado, $$ es otro.
+candado_ns() { [ "$(uname -s)" = Linux ] && readlink /proc/self/ns/pid 2>/dev/null; }
+# El espacio de pids raiz tiene un inodo fijo en el kernel (PROC_PID_INIT_INO = 0xEFFFFFFC). Solo
+# desde ahi se ven los procesos de todos los demas espacios.
+NS_RAIZ="pid:[4026531836]"
+# Procesos de espacios anidados cuyo pid de dentro es $1, como /proc/<pid> vistos desde aqui. NSpid
+# lista el pid de un proceso en cada espacio, del raiz al suyo: el ultimo es el de dentro. Un grep para
+# todos (-s: un proceso que acaba entre el glob y la lectura no corta la busqueda; gawk con los
+# ficheros como argumentos sale `fatal` ahi, medido).
+candado_anidados() {
+  grep -sH '^NSpid:' /proc/[0-9]*/status | awk -v n="$1" 'NF > 2 && $NF == n {sub(/\/status:NSpid:.*/, "", $1); print $1}'
+}
+# Pid del dueno <pid del candado> visto desde aqui, en stdout. rc 0: lo imprime. rc 1: murio. rc 2: no
+# se ve desde aqui: vive (el lado seguro: esperar, nunca robar). rc 3: lo
+# encontro por su espacio y su pid de dentro, asi que vive y es el; su hora no se compara: un dueno
+# en un sandbox con el /proc del anfitrion (codex lo permite) guarda la hora de otro proceso, la del
+# que en el anfitrion tiene su pid de dentro (adversario, ronda 3 de 2.114.0).
+# - Mismo espacio, o sin /proc/self/ns (macOS, Git Bash): el pid tal cual, como siempre.
+# - Desde el espacio raiz, de otro espacio: el proceso de ese espacio con ese pid de dentro; sin el,
+#   murio. Un candado sin `ns` (de antes de 2.114.0) cuyo pid y hora casan con un proceso anidado es
+#   de una corrida vieja dentro de un sandbox: es ese proceso, no el que aqui tiene ese numero.
+# - Desde dentro de un sandbox no se ven los demas espacios: un candado de otro espacio, o sin `ns`
+#   (el anfitrion de una version vieja; caso real: la suite #123 robada desde codex, 2026-12-11), vive.
+#   Nunca se quita desde aqui, tampoco con el latido parado: un dueno congelado (Ctrl-Z al grupo) y uno
+#   muerto con todo su sandbox se ven igual, y robar al congelado deja dos corridas a la vez (revisor
+#   externo; decision del usuario, d214). Si murio, lo quita la siguiente corrida del anfitrion, o a mano.
+candado_pid_aqui() {
+  local suyo mio f guardada
+  suyo=$(cat "$CANDADO/ns" 2>/dev/null)
+  mio=$(candado_ns)
+  if [ -z "$mio" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi
+  if [ "$mio" != "$NS_RAIZ" ]; then
+    return 2
+  fi
+  if [ -n "$suyo" ]; then
+    for f in $(candado_anidados "$1"); do
+      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 3; }
+    done
+    return 1
+  fi
+  guardada=$(cat "$CANDADO/arranque" 2>/dev/null)
+  if [ -n "$guardada" ]; then
+    for f in $(candado_anidados "$1"); do
+      [ "$(candado_hora "${f#/proc/}")" = "$guardada" ] && { echo "${f#/proc/}"; return 0; }
+    done
+  fi
+  echo "$1"; return 0
+}
+# El latido acompana al dueno mientras viva y el candado siga siendo suyo, y toca `latido` (una senal
+# para quien mire a mano). En segundo plano, sin stdin ni stdout: un `$(...)` que capture la salida de
+# run-tests no se queda esperando a este proceso. candado_suelta lo para.
+LATIDO_PID=""
+# Si el dueno muere sin soltarlo (kill -9: su trap no corre), el latido lo ve en su espacio, donde un
+# lector de otro espacio no puede, y quita el candado por el camino de siempre (candado_abandonado:
+# sub-candado `quitando` y relectura del pid). Asi un sandbox que espera no espera a un muerto
+# (revisor externo, ronda 3 de 2.114.0). Si muere tambien el latido (todo el sandbox), el candado lo
+# quita la siguiente corrida del anfitrion, o a mano.
+# Muerto tambien es su pid vivo con otra hora de arranque: otro proceso lo reuso.
+candado_latido_inicia() {
+  local dueno=$$ cada=${RUN_TESTS_CANDADO_LATIDO:-2} h0 ns0
+  h0=$(candado_hora "$dueno"); ns0=$(candado_ns)
+  # El candado sigue siendo suyo: su pid y su espacio (el mismo numero en otro sandbox no es el suyo).
+  ( while [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$dueno" ] && [ "$(cat "$CANDADO/ns" 2>/dev/null)" = "$ns0" ]; do
+      if ! kill -0 "$dueno" 2>/dev/null || [ "$(candado_hora "$dueno")" != "$h0" ]; then
+        atascado=0; candado_abandonado "$dueno" "su latido vio morir al pid $dueno"; sleep "$cada"; continue
+      fi
+      touch "$CANDADO/latido" 2>/dev/null; sleep "$cada"
+    done ) </dev/null >/dev/null 2>&1 &
+  LATIDO_PID=$!
+}
 # El pid $1 vive, pero no es el dueno: el candado guardo otra hora de arranque (p-7c1fa85c1e). La
 # corrida duena murio (kill -9) y otro proceso reuso su pid; sin esto se esperaba sin fin. Sin hora
 # guardada (un candado de antes de 2.63.6) o sin poder leer la de ahora, no se sabe: vivo, como antes.
@@ -105,8 +179,12 @@ candado_abandonado() {  # <pid visto, vacio si no habia> <motivo>
     rmdir "$CANDADO/quitando" 2>/dev/null; return 0   # ya es otro candado: no se toca
   fi
   # Mismo pid, pero tiene que seguir sin dueno: vivo y con su hora, ya no se quita (p-7c1fa85c1e).
-  if [ -n "$1" ] && candado_vivo "$1" && ! candado_reusado "$1"; then
-    rmdir "$CANDADO/quitando" 2>/dev/null; return 0
+  # De otro espacio de pids, se mira su pid de aqui; si desde aqui no se ve (rc 2), tampoco se quita.
+  if [ -n "$1" ]; then
+    aqui=$(candado_pid_aqui "$1"); ns_rc=$?
+    if [ "$ns_rc" = 2 ] || [ "$ns_rc" = 3 ] || { [ "$ns_rc" = 0 ] && candado_vivo "$aqui" && ! candado_reusado "$aqui"; }; then
+      rmdir "$CANDADO/quitando" 2>/dev/null; return 0
+    fi
   fi
   echo "AVISO run-tests: quito el candado de una corrida que ya no existe ($2): $CANDADO" >&2
   candado_quita "$2"
@@ -161,6 +239,7 @@ candado_delante() {
 }
 candado_toma() {
   local quien vacio=0 avisado=0 atascado=0 nocrea=0 ini delante libre=0 saltados=" " dueno="" vistos=" " ultimo p
+  local aqui ns_rc nsavisado=0
   local pac=${RUN_TESTS_COLA_PACIENCIA:-30} quedan i
   [ "$pac" -ge 1 ] 2>/dev/null || pac=30
   ini=$(date +%s); ultimo=$ini
@@ -193,6 +272,7 @@ candado_toma() {
     if [ -z "$delante" ] && mkdir "$CANDADO" 2>/dev/null; then
       # La hora de arranque va ANTES que el pid: quien lee el pid ya la encuentra (p-7c1fa85c1e).
       candado_hora "$$" > "$CANDADO/arranque" 2>/dev/null
+      candado_ns > "$CANDADO/ns" 2>/dev/null   # tambien antes que el pid (p-d4a09292da)
       # Si se lo quitaron entre el mkdir y escribir el pid, no es suyo: vuelve a la cola.
       echo "$$" > "$CANDADO/pid" 2>/dev/null && [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] && break
     fi
@@ -218,16 +298,24 @@ candado_toma() {
     quien=$(cat "$CANDADO/pid" 2>/dev/null)
     # Solo pruebas: ensancha la ventana entre leer el pid y decidir (test-run-tests.sh, ronda 3).
     [ -n "${RUN_TESTS_CANDADO_PAUSA:-}" ] && sleep "$RUN_TESTS_CANDADO_PAUSA"
+    # El pid del dueno visto desde aqui (otro espacio de pids: candado_pid_aqui, p-d4a09292da).
+    aqui=""; ns_rc=0
+    [ -n "$quien" ] && { aqui=$(candado_pid_aqui "$quien"); ns_rc=$?; }
     if [ -z "$quien" ]; then
       # Recien creado: su dueno aun no escribe el pid. Vacio 10 vueltas = murio entre mkdir y escribirlo.
       vacio=$(( vacio + 1 ))
       if [ "$vacio" -ge 10 ]; then candado_abandonado "" "sin pid tras 10 vueltas"; vacio=0; fi
-    elif ! candado_vivo "$quien"; then
+    elif [ "$ns_rc" = 1 ] || { [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; }; then
       vacio=0; candado_abandonado "$quien" "pid $quien"
-    elif candado_reusado "$quien"; then
+    elif [ "$ns_rc" = 0 ] && candado_reusado "$aqui"; then
       vacio=0; candado_abandonado "$quien" "otro proceso reuso su pid $quien"
     else
       vacio=0
+      if [ "$ns_rc" = 2 ] && [ "$nsavisado" = 0 ]; then
+        nsavisado=1
+        echo "run-tests: el candado lo tiene el pid $quien de otro espacio de pids ($(cat "$CANDADO/ns" 2>/dev/null)), que desde aqui no se ve; espero, no lo quito." >&2
+        echo "  Si su dueno murio (con todo su sandbox), quitalo a mano: rm -rf \"$CANDADO\"" >&2
+      fi
       # Solo pruebas: una espera con tope. Una copia rota que espera sin fin a la corrida que la lanzo
       # la cuelga entera, y matarla no basta: bash espera a su hijo antes de morir (medido, 2.63.1).
       if [ -n "${RUN_TESTS_CANDADO_TOPE:-}" ] && [ $(( $(date +%s) - ini )) -ge "$RUN_TESTS_CANDADO_TOPE" ]; then
@@ -258,14 +346,20 @@ candado_toma() {
   done
   # Ya lo tiene: su turno sale de la cola y le toca al siguiente.
   [ -n "$TURNO" ] && rm -rf "$TURNO"; TURNO=""
+  candado_latido_inicia   # mientras lo tenga, toca su latido (p-d4a09292da)
   [ "$avisado" = 1 ] && echo "run-tests: candado tomado; empiezo." >&2
   return 0
 }
 # Solo el suyo: si se lo quitaron por muerto y otra corrida lo tomo, no lo borra. Su turno, si aun
 # esperaba (lo mataron en la cola), tambien sale.
 candado_suelta() {
+  [ -z "$LATIDO_PID" ] || kill "$LATIDO_PID" 2>/dev/null
   [ -z "$TURNO" ] || rm -rf "$TURNO"
-  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] && rm -rf "$CANDADO"; return 0
+  # Suyo es su pid Y su espacio de pids: en dos sandboxes el mismo numero (2, el del bwrap) es de
+  # procesos distintos, y una corrida que esperaba, al morir, borraba el candado vivo de la otra
+  # (revisor externo, ciclo 2). Sin /proc/self/ns (macOS, Git Bash) los dos lados salen vacios.
+  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] && [ "$(cat "$CANDADO/ns" 2>/dev/null)" = "$(candado_ns)" ] \
+    && rm -rf "$CANDADO"; return 0
 }
 # Un temporal propio para toda la corrida, borrado tambien si la matan (p-292d06c4c0). Con `-f`:
 # test-run-tests corre una COPIA de este script desde otra carpeta, donde no esta (y ya va anidada).

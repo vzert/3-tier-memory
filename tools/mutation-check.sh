@@ -954,6 +954,20 @@ caso_tools "sin hora es reusado"    run-tests.sh m_run_tests.py test-run-tests.s
 caso_tools "hora en el TZ del lector" run-tests.sh m_run_tests.py test-run-tests.sh "un lector con otro TZ que el dueno no le roba el candado" hora-con-tz-local
 caso_tools "no guarda la hora"      run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su hora" sin-escribir-hora
 caso_tools "sin --con-candado"     run-tests.sh m_run_tests.py test-run-tests.sh "los tres mutation-check corren su cuerpo" sin-con-candado
+# p-d4a09292da: dueno y lector en espacios de pids distintos. Sin un espacio de pids creable (macOS,
+# Windows, Linux sin unshare ni bwrap), o fuera del espacio raiz para los que miran desde el
+# anfitrion, la seccion imprime SKIP con su aserto.
+caso_tools "ns: pid de otro espacio"  run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-ignorado
+caso_tools "ns: sandbox roba"         run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-sin-raiz-muerto
+caso_tools "ns: sin ns como antes"    run-tests.sh m_run_tests.py test-run-tests.sh "desde un sandbox no se roba el candado sin ns" sin-ns-como-antes
+caso_tools "ns: dueno viejo anidado"  run-tests.sh m_run_tests.py test-run-tests.sh "el candado sin ns de un dueno vivo dentro de un sandbox se respeta" anidado-viejo-ignorado
+caso_tools "ns: muerto bloquea"       run-tests.sh m_run_tests.py test-run-tests.sh "el candado de un dueno muerto de otro espacio de pids no bloquea" ns-muerto-espera
+caso_tools "ns: no lo guarda"         run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su espacio de pids" ns-sin-escribir
+caso_tools "ns: sin /proc propio"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno vivo en un sandbox con el /proc del anfitrion se respeta" ns-compara-hora
+caso_tools "ns: latido no limpia"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno muerto con kill -9: su latido quita el candado" latido-no-limpia
+caso_tools "ns: sin aviso a mano"     run-tests.sh m_run_tests.py test-run-tests.sh "y dice como quitarlo a mano" sin-aviso-a-mano
+caso_tools "ns: suelta sin ns"        run-tests.sh m_run_tests.py test-run-tests.sh "al morir esperando, no borra el candado ajeno" suelta-sin-ns
+caso_tools "ns: sin latido"           run-tests.sh m_run_tests.py test-run-tests.sh "y su latido" sin-latido
 # 2026-10-28: la cola de turnos por orden de llegada y los avisos de quien espera.
 caso_tools "cola: sin cola"         run-tests.sh m_run_tests.py test-run-tests.sh "quien llego despues no toma el candado libre" sin-cola
 caso_tools "cola: muerto frena"     run-tests.sh m_run_tests.py test-run-tests.sh "el turno de una corrida muerta no frena la cola" turno-muerto-vivo
