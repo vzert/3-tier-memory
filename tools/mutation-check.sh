@@ -901,6 +901,32 @@ caso "applied/ versionado aborta"  checkpoint-commit.py $I $C "commitea aunque a
 caso "no-index pierde versionado"  checkpoint-commit.py $I $C "un archivo versionado que casa con un patron sigue entrando" sin-add-n
 caso "add -n sin esperar al lock"  checkpoint-commit.py $I $C "con index.lock ajeno: entra el versionado" sin-reintento
 
+# F1a, scan-secrets.py: cada caso rompe una pieza que evita que un secreto quede sin mirar.
+SC=m_scan_secrets_cache.py; SCT=test-scan-secrets-cache.sh
+caso "scan: sin literal ghr"      scan-secrets.py $SC $SCT "literal necesario: GitHub token" sin-literal-ghr
+caso "scan: sin literal slack"    scan-secrets.py $SC $SCT "literal necesario: Slack token" sin-literal-slack
+caso "scan: sin raros unicode"    scan-secrets.py $SC $SCT "los caracteres que IGNORECASE empareja con ASCII" sin-raros-unicode
+caso "scan: patron sin literal"   scan-secrets.py $SC $SCT "la copia con el patron nuevo" patron-sin-literal-no-apaga
+caso "scan: clave sin ctime"      scan-secrets.py $SC $SCT "la edicion con mtime restaurado se ve" sin-ctime
+caso "scan: cachea lo reciente"   scan-secrets.py $SC $SCT "reciente.md NO esta en la cache" sin-reciente
+caso "scan: firma sin codigo"     scan-secrets.py $SC $SCT "script con un patron mas" firma-sin-codigo
+caso "scan: cache otra version"   scan-secrets.py $SC $SCT "firma de otra version: se ignora" cache-otra-version
+caso "scan: cache otra memoria"   scan-secrets.py $SC $SCT "memoria distinta: se ignora" cache-otra-memoria
+caso "scan: cachea hallazgos"     scan-secrets.py $SC $SCT "NUNCA guarda el archivo con hallazgo" cachea-hallazgos
+caso "scan: interruptor ignorado" scan-secrets.py $SC $SCT "=off, =no y =false tambien la apagan" interruptor-ignorado
+
+# F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
+caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows(solo=pid) = filas de la referencia" solo-solo-prefijo
+caso "solo: exige _id: pid"     journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows(solo=pid) = filas de la referencia" solo-exige-forma
+caso "find con otro id"         journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "find_monthly_row = referencia" find-solo-otro-id
+caso "cita con otro id"         journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "fila_mensual_que_cita = referencia" cita-solo-otro-id
+caso "colkey conserva marcas"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "_colkey = original para cada caracter" colkey-conserva-marcas
+caso "colkey cache por largo"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "_colkey = original" colkey-cache-por-largo
+caso "primer bloque: <= i"      journal-compact.py      m_compact_rapido.py  test-regla-reescribible.sh  "regla_reescribible = referencia" primer-bloque-igual
+caso "primer bloque: el ultimo" journal-compact.py      m_compact_rapido.py  test-regla-reescribible.sh  "primer_bloque_abierto" primer-bloque-ultimo
+caso "migracion: bloque en 0"   learnings-migracion.py  m_compact_rapido.py  test-regla-reescribible.sh  "stdout, stderr, rc y arbol" migracion-bloque-cero
+caso "migracion: bloque seccion" learnings-migracion.py m_compact_rapido.py  test-regla-reescribible.sh  "stdout, stderr, rc y arbol" migracion-bloque-de-seccion
+
 echo
 echo "run-tests.sh (p-46153b135b): una suite que sale 0 sin su linea de resumen es FALLA"
 # El aserto esperado de sin-resumen-no-exigido es "exit 0 a mitad", no el del trap: en bash 5
