@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.126.0] - 2026-12-21
+## [2.127.0] - 2026-12-21
 El arranque de sesion tardaba 7-9 s con memorias grandes y se cortaba a los 10 s: medido en uso real, el
 9,3 % de los arranques de 30 dias (90 de 969) empezo sin reglas ni avisos. El tiempo estaba en tres
 scripts que releian o recalculaban de mas. La salida no cambia.
@@ -33,9 +33,33 @@ scripts que releian o recalculaban de mas. La salida no cambia.
 - Esas memorias y los registros de uso real son privados. Con memorias sinteticas, que cualquiera puede
   generar (`mkfixture.py` y `hooks_paired.py --target session-start --reps 15`): L, 9,9 a 3,5 s; XL, 11,9
   a 4,1 s.
-- Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`); 2.125.0 no
-  toca esos scripts. Los comparadores de hooks por evento y de `/checkpoint-3t` aun no estan en
+- Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`); 2.125.0 y
+  2.126.0 no tocan esos scripts. Los comparadores de hooks por evento y de `/checkpoint-3t` aun no estan en
   `tools/bench/`.
+
+## [2.126.0] - 2026-12-21
+`hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
+plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 8
+de 19 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
+sesion habia leido el mensaje: el id iba en el tool_use (un `cat` por SSH), salia despues del
+frontmatter, sin `.md` (`=== <id>`) o en un listado `<id> | bandeja_tema: X`. Ademas tomaba el
+primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.
+
+### Fixed
+- `_tema_bandeja` vale, en este orden: el tema en la misma linea del id (una palabra); el de un
+  frontmatter, si la mencion es cabecera (`<ruta>/<id>.md`, `=== <id>`; no dentro de un campo
+  `bandeja_*:` de otro mensaje), entre las dos solo hay lineas `---`, `bandeja_*:` o vacias, y el
+  tool_use no nombra solo otros `<id>.md`; o, si el tool_use nombra N archivos `<id>.md` (o
+  `<id>*.md`) y la respuesta trae N temas al principio de linea, el del lugar del id. Lee tambien las lineas numeradas de Read. Si nada cuadra, no adivina.
+- Medido en 1392 lecturas (un id de bandeja en una transcripcion; 523 ids distintos) de 119
+  transcripciones de ese proyecto. Las 313 lecturas que salen con tema, con el codigo viejo o el
+  nuevo, se compararon con el `bandeja_tema` real: 257 bien y 0 mal (2.103.0: 107 bien y 39 mal).
+  De las primeras ordenes de bandeja, 19 de 19 con su tema (antes 11). 28 lecturas que el codigo
+  viejo acertaba sin evidencia quedan sin tema.
+
+### Added
+- `test-hilo-objetivo.sh` seccion 7b (19 casos; 11 caen sobre 2.103.0) y 16 mutaciones
+  `objetivo-bandeja-*` en `tools/mutaciones/m_hilo.py`.
 
 ## [2.125.0] - 2026-12-20
 `snippet.tarea_principal` ya no frena un `Proximo paso` que cita el mismo pendiente que la `Tarea
