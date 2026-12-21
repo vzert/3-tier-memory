@@ -1,5 +1,42 @@
 # Changelog
 
+## [2.127.0] - 2026-12-21
+El arranque de sesion tardaba 7-9 s con memorias grandes y se cortaba a los 10 s: medido en uso real, el
+9,3 % de los arranques de 30 dias (90 de 969) empezo sin reglas ni avisos. El tiempo estaba en tres
+scripts que releian o recalculaban de mas. La salida no cambia.
+
+### Changed
+- `scan-secrets.py`: un prefiltro salta el texto que no puede contener ningun patron, y una cache salta
+  los archivos que ya salieron limpios. Un patron nuevo o editado sin literal declarado apaga el
+  prefiltro entero y se barre todo. La cache va por ruta, tamano, mtime, ctime e inodo, y se tira si
+  cambia el script.
+- `journal-compact.py`: al buscar un pendiente en los mensuales solo parsea las filas que citan su id.
+- `journal-compact.py` y `learnings-migracion.py`: el primer bloque de codigo se busca una vez por
+  archivo, no una vez por regla.
+
+### Added
+- `THREET_SCAN_CACHE=0` apaga la cache y el prefiltro de `scan-secrets.py`: el barrido de antes.
+- `tools/bench/`: compara dos versiones del plugin (misma salida, `ident.py`; tiempo, `hooks_paired.py`)
+  sobre memorias sinteticas (`mkfixture.py`). Comandos en `tools/bench/README.md`.
+- `test-scan-secrets-cache.sh`, `test-monthly-rows-solo.sh`, `test-regla-reescribible.sh` y 21 casos en
+  `mutation-check.sh`.
+
+### Notas
+- Cambia una garantia: `scan-secrets.py` escribe su cache aun con `--count` o en seco. Va en
+  `~/.claude/projects/<proyecto>/.scan-secrets-cache.json`, nunca en `memory/`, y no guarda texto ni
+  secretos. En Windows la cache va apagada a proposito: ahi Python da la fecha de creacion como ctime, y
+  una edicion con el mtime restaurado pasaria sin verse. El prefiltro si corre.
+- Arranque completo, mediana de 15 rondas intercaladas en una maquina Linux con carga, sobre copias de
+  memorias reales: 3,6 a 2,1 s (28 MB), 8,9 a 3,1 s (59 MB) y 9,6 a 2,7 s (95 MB). La de 95 MB no llega a
+  la meta de 2,5 s que nos pusimos. Una memoria pequena no cambia (1,5 s). El primer arranque tras
+  actualizar llena la cache: 8,5 a 4,1 s (59 MB, 5 rondas). macOS y Windows: sin medir.
+- Esas memorias y los registros de uso real son privados. Con memorias sinteticas, que cualquiera puede
+  generar (`mkfixture.py` y `hooks_paired.py --target session-start --reps 15`): L, 9,9 a 3,5 s; XL, 11,9
+  a 4,1 s.
+- Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`); 2.125.0 y
+  2.126.0 no tocan esos scripts. Los comparadores de hooks por evento y de `/checkpoint-3t` aun no estan en
+  `tools/bench/`.
+
 ## [2.126.0] - 2026-12-21
 `hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
 plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 8
@@ -23,6 +60,7 @@ primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.
 ### Added
 - `test-hilo-objetivo.sh` seccion 7b (19 casos; 11 caen sobre 2.103.0) y 16 mutaciones
   `objetivo-bandeja-*` en `tools/mutaciones/m_hilo.py`.
+
 ## [2.125.0] - 2026-12-20
 `snippet.tarea_principal` ya no frena un `Proximo paso` que cita el mismo pendiente que la `Tarea
 principal:` y, ademas, su plan. Medido en un proyecto del usuario (2026-12-07 a 2026-12-20): de 41

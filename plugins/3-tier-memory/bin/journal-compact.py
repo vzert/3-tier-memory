@@ -865,11 +865,22 @@ _COL_ALIAS = {"#": 0, "n": 0, "num": 0, "pendiente": 1, "item": 1, "prioridad": 
               "creado": 3, "origen": 4, "resuelto": 5, "sesion resolucion": 6, "sesion": 6}
 
 
+_COLKEY_CACHE = {}
+_NO_ASCII = re.compile(r"[^\x00-\x7f]+")
+
+
 def _colkey(cell):
     """Nombre de columna comparable: minusculas, sin tildes, espacios colapsados."""
+    r = _COLKEY_CACHE.get(cell)
+    if r is not None:
+        return r
     t = unicodedata.normalize("NFD", (cell or "").strip().lower())
-    t = "".join(c for c in t if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", t).strip()
+    if not t.isascii():           # un caracter ASCII nunca es combinante: solo se miran los tramos no ASCII
+        t = _NO_ASCII.sub(lambda m: "".join(c for c in m.group() if not unicodedata.combining(c)), t)
+    r = re.sub(r"\s+", " ", t).strip()
+    if len(_COLKEY_CACHE) < 50000:
+        _COLKEY_CACHE[cell] = r
+    return r
 
 
 def header_map(lines):
@@ -966,7 +977,7 @@ def render_row(cells7, cmap):
                   "| " + " | ".join(cells7[c] for c in cmap) + " |")
 
 
-def monthly_rows(lines):
+def monthly_rows(lines, solo=None):
     r"""[(indice, cells7, colmap)] de cada fila alineable del mensual, CON o SIN numero.
 
     La version anterior filtraba por `^\|\s*\d+\s*\|`, asi que una fila sin la columna `#` no
@@ -977,11 +988,13 @@ def monthly_rows(lines):
     hmap = header_map(lines)
     out = []
     for i, line in enumerate(lines):
+        if solo is not None and solo not in line:
+            continue                      # el llamante solo quiere filas que citan `solo`
         s = line.strip()
         if not s.startswith("|") or is_separator(line):
             continue
-        keys = [_colkey(c) for c in split_cells(line)]
-        if keys and all(k in _COL_ALIAS for k in keys):
+        cs = split_cells(line)
+        if cs and all(_colkey(c) in _COL_ALIAS for c in cs):   # perezoso: la 1.a celda de un dato ya no es alias
             continue                      # una fila cuyas celdas son TODAS nombres de columna
                                           # es la cabecera, no un pendiente
         cells, cmap = align_row(line, hmap)
@@ -2012,7 +2025,7 @@ def find_monthly_row(mem, pid):
             continue
         path = os.path.join(d, fn)
         lines = read_lines(path)
-        for i, cells, cmap in monthly_rows(lines):
+        for i, cells, cmap in monthly_rows(lines, solo=pid):
             ids = MID_RE.findall(cells[COL_TEXT])
             if ids and ids[-1] == pid:
                 return path, lines, i, cells, cmap
@@ -2026,7 +2039,7 @@ def fila_mensual_que_cita(mem, pid):
         return None
     for fn in sorted(os.listdir(d)):
         if re.match(r"^\d{4}-\d{2}\.md$", fn):
-            for _i, cells, _c in monthly_rows(read_lines(os.path.join(d, fn))):
+            for _i, cells, _c in monthly_rows(read_lines(os.path.join(d, fn)), solo=pid):
                 if pid in MID_RE.findall(cells[COL_TEXT]):
                     return fn
     return None
@@ -3045,7 +3058,16 @@ def en_blanco(linea):
     return linea.strip(" \t") == ""
 
 
-def regla_reescribible(lines, i, end):
+def primer_bloque_abierto(lines):
+    """Indice de la primera linea que abre una valla o bloque HTML, o len(lines). Se calcula una
+    vez por fichero: `regla_reescribible` solo compara `< i` (por regla seria O(n^2))."""
+    for k, x in enumerate(lines):
+        if ABRE_BLOQUE.search(CODIGO_EN_LINEA.sub("c", x)):
+            return k
+    return len(lines)
+
+
+def regla_reescribible(lines, i, end, primer_bloque=None):
     """None si la linea `i` es, con certeza, un item de lista de UNA linea; si no, el motivo."""
     f = familia(lines[i])
     if not f:
@@ -3078,7 +3100,9 @@ def regla_reescribible(lines, i, end):
     # Quitarlo nunca esconde una valla: una valla empieza la linea, y un tramo que la contenga
     # empieza con comillas antes que ella o es la propia valla con comillas detras, que
     # CommonMark (4.5) no deja abrir.
-    if any(ABRE_BLOQUE.search(CODIGO_EN_LINEA.sub("c", x)) for x in lines[:i]):
+    if primer_bloque is None:
+        primer_bloque = primer_bloque_abierto(lines[:i])
+    if primer_bloque < i:
         return "codigo-antes"
     return None
 

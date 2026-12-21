@@ -109,6 +109,7 @@ def quick_reference(mem):
         return []
     s0, s1 = sec
     out, k = [], 0
+    pb = jc.primer_bloque_abierto(lineas)     # una vez por fichero, no una vez por linea
     for i in range(s0, s1):
         n, t = jc.rule_text(lineas[i])
         if not t:
@@ -118,7 +119,7 @@ def quick_reference(mem):
         v = learning_marks.regla_qr_de(t)
         out.append({"qr": n if n is not None else f"v{k}", "texto": learning_marks.sin_regla_qr(t),
                     "marca": v, "rota": bool(learning_marks.sufijo_regla_qr(t)) and v is None,
-                    "bloqueo": jc.regla_reescribible(lineas, i, s1) or ""})
+                    "bloqueo": jc.regla_reescribible(lineas, i, s1, primer_bloque=pb) or ""})
     return out
 
 
