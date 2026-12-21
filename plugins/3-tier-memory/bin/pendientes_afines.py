@@ -753,7 +753,11 @@ def revisar_tarea_principal(seccion, ficha_texto, todos, slug=None, hoy=None):
                 f"`<recibido> cerrada; sigue <tarea> ({eh['id'] if eh['id'] in otros else otros[0]})`")
     # `ver también p-…` es una referencia, no otro objetivo (VER_TAMBIEN; revisor r1 de 2.79.0).
     ids_pp, planes_pp = anclas(VER_TAMBIEN.sub("", campo(sec, "proximo paso:") or campo(sec, "próximo paso:") or ""))
-    otra = (ids_pp - ids_tp) or ({canonica(x) or x for x in planes_pp} - {canonica(x) or x for x in planes_tp})
+    # 2.125.0: un plan del paso no es «otra cosa» si el paso cita un pendiente que la tarea principal
+    # ya cita: es el plan de ese pendiente (4 falsos bloqueos reales, research/tarea-principal-uso-real).
+    otros_planes = set() if ids_pp & ids_tp else (
+        {canonica(x) or x for x in planes_pp} - {canonica(x) or x for x in planes_tp})
+    otra = (ids_pp - ids_tp) or otros_planes
     if otra and not ESTADO_CON_FECHA.search(_sin_tildes(tp)):
         return ("bloquea", "el `Proximo paso` cita otra cosa y la tarea principal no lleva estado con fecha",
                 [tp], "pon su estado: `aparcada hasta AAAA-MM-DD`, `esperando a <quien>, revisar "
