@@ -29,8 +29,23 @@ scripts que releian o recalculaban de mas. La salida no cambia.
   memorias reales: 3,6 a 2,1 s (28 MB), 8,9 a 3,1 s (59 MB) y 9,6 a 2,7 s (95 MB). La de 95 MB no llega a
   la meta de 2,5 s que nos pusimos. Una memoria pequena no cambia (1,5 s). El primer arranque tras
   actualizar llena la cache: 8,5 a 4,1 s (59 MB, 5 rondas). macOS y Windows: sin medir.
-- Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`). Los
-  comparadores de hooks por evento y de `/checkpoint-3t` no vienen todavia en `tools/bench/`.
+- Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`); 2.125.0 no
+  toca esos scripts. Los comparadores de hooks por evento y de `/checkpoint-3t` aun no estan en
+  `tools/bench/`.
+
+## [2.125.0] - 2026-12-20
+`snippet.tarea_principal` ya no frena un `Proximo paso` que cita el mismo pendiente que la `Tarea
+principal:` y, ademas, su plan. Medido en un proyecto del usuario (2026-12-07 a 2026-12-20): de 41
+cierres con el check en SALTADO, 4 eran este caso. El agente solo copio el plan a la linea, sin cambiar
+la tarea ni el estado.
+
+### Fixed
+- El plan del `Proximo paso` no cuenta como «otra cosa» si el paso cita un pendiente que la `Tarea
+  principal:` ya cita. Un paso que cita solo un plan, u otro pendiente, sigue frenando.
+
+Repetidos los 20 cierres reales de esa regla: dejan de frenar los 4 falsos y 2 mas en los que la regla
+disparo por el plan. En esos 2 el agente mejoro el estado al corregir, pero esta regla no es la que
+detecta ese defecto. Ningun otro bloqueo cambia.
 
 ## [2.124.0] - 2026-12-19
 El hook de cierre callaba si no reconocia la ficha, y el snippet no se pegaba: la plantilla manda
