@@ -24,11 +24,15 @@ scripts que releian o recalculaban de mas. La salida no cambia.
 ### Notas
 - Cambia una garantia: `scan-secrets.py` escribe su cache aun con `--count` o en seco. Va en
   `~/.claude/projects/<proyecto>/.scan-secrets-cache.json`, nunca en `memory/`, y no guarda texto ni
-  secretos. En Windows no hay cache (ahi ctime es la fecha de creacion); el prefiltro si corre.
+  secretos. En Windows la cache va apagada a proposito: ahi Python da la fecha de creacion como ctime, y
+  una edicion con el mtime restaurado pasaria sin verse. El prefiltro si corre.
 - Arranque completo, mediana de 15 rondas intercaladas en una maquina Linux con carga, sobre copias de
   memorias reales: 3,6 a 2,1 s (28 MB), 8,9 a 3,1 s (59 MB) y 9,6 a 2,7 s (95 MB). La de 95 MB no llega a
   la meta de 2,5 s que nos pusimos. Una memoria pequena no cambia (1,5 s). El primer arranque tras
   actualizar llena la cache: 8,5 a 4,1 s (59 MB, 5 rondas). macOS y Windows: sin medir.
+- Esas memorias y los registros de uso real son privados. Con memorias sinteticas, que cualquiera puede
+  generar (`mkfixture.py` y `hooks_paired.py --target session-start --reps 15`): L, 9,9 a 3,5 s; XL, 11,9
+  a 4,1 s, con la maquina mas cargada.
 - Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`); 2.125.0 no
   toca esos scripts. Los comparadores de hooks por evento y de `/checkpoint-3t` aun no estan en
   `tools/bench/`.

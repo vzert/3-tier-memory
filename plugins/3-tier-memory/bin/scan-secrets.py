@@ -374,7 +374,9 @@ def main():
         if cache_ruta:
             ahora = time.time()
             try:
-                st = os.stat(p)    # ANTES de leer: una edicion posterior cambia la firma
+                # ANTES de leer: lo que se escriba despues cambia la firma y lo ve la pasada siguiente
+                # (igual que sin cache con lo que se escribe despues de leer el archivo).
+                st = os.stat(p)
                 rel_c = os.path.relpath(p, memory_dir)
                 sig = None if es_reciente(st, ahora) else firma_archivo(st)
             except OSError:
