@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.125.0] - 2026-12-20
+`snippet.tarea_principal` ya no frena un `Proximo paso` que cita el mismo pendiente que la `Tarea
+principal:` y, ademas, su plan. Medido en un proyecto del usuario (2026-12-07 a 2026-12-20): de 41
+cierres con el check en SALTADO, 4 eran este caso. El agente solo copio el plan a la linea, sin cambiar
+la tarea ni el estado.
+
+### Fixed
+- El plan del `Proximo paso` no cuenta como «otra cosa» si el paso cita un pendiente que la `Tarea
+  principal:` ya cita. Un paso que cita solo un plan, u otro pendiente, sigue frenando.
+
+Repetidos los 20 cierres reales de esa regla: dejan de frenar los 4 falsos y 2 mas en los que la regla
+disparo por el plan. En esos 2 el agente mejoro el estado al corregir, pero esta regla no es la que
+detecta ese defecto. Ningun otro bloqueo cambia.
+
 ## [2.124.0] - 2026-12-19
 El hook de cierre callaba si no reconocia la ficha, y el snippet no se pegaba: la plantilla manda
 esperar a que el hook lo pida. El hueco es de 2.33.0, pero se noto a diario desde el 2026-12-18, cuando

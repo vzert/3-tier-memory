@@ -324,6 +324,8 @@ caso "principal: linea que no la nombra" pendientes_afines.py m_tarea_principal.
 caso "principal: hijo que vuelve antes" pendientes_afines.py m_tarea_principal.py $TT "estado de un hijo que vuelve despues" tp-hijo-antes
 caso "principal: empate aparcado/esperando" pendientes_afines.py m_tarea_principal.py $TT "empate: Esperando a con la fecha comun pasa" tp-empate-primero
 caso "principal: empate solo la misma fecha" pendientes_afines.py m_tarea_principal.py $TT "sin empate: Esperando a con la fecha del aparcado bloquea" tp-empate-cualquier-fecha
+caso "principal: plan del mismo pendiente" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con el mismo pendiente y su plan: pasa" tp-plan-mismo-id
+caso "principal: plan sin pendiente frena" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con solo un plan, sin pendiente: bloquea" tp-plan-siempre
 caso "principal: cerrada sin sigue" pendientes_afines.py m_tarea_principal.py $TT "cerrada sin sigue con otro hijo abierto: bloquea" tp-cerrada-sin-sigue
 caso "principal: cerrada con el recibido abierto" pendientes_afines.py m_tarea_principal.py $TT "abierta que menciona algo cerrado" tp-cerrada-rec-abierto
 caso "principal: cerrada con un plan recibido" pendientes_afines.py m_tarea_principal.py $TT "plan recibido abierto con una fase cerrada" tp-cerrada-plan
