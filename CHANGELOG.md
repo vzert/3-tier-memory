@@ -1,5 +1,35 @@
 # Changelog
 
+## [2.126.0] - 2026-12-21
+El arranque de sesion tardaba 7-9 s con memorias grandes y se cortaba a los 10 s: medido en uso real, el
+9,3 % de los arranques de 30 dias (90 de 969) empezo sin reglas ni avisos. El tiempo estaba en tres
+scripts que releian o recalculaban de mas. La salida no cambia.
+
+### Changed
+- `scan-secrets.py`: un prefiltro salta el texto que no puede contener ningun patron, y una cache salta
+  los archivos que ya salieron limpios. Un patron nuevo o editado sin literal declarado apaga el
+  prefiltro entero y se barre todo. La cache va por ruta, tamano, mtime, ctime e inodo, y se tira si
+  cambia el script.
+- `journal-compact.py`: al buscar un pendiente en los mensuales solo parsea las filas que citan su id.
+- `journal-compact.py` y `learnings-migracion.py`: el primer bloque de codigo se busca una vez por
+  archivo, no una vez por regla.
+
+### Added
+- `THREET_SCAN_CACHE=0` apaga la cache y el prefiltro de `scan-secrets.py`: el barrido de antes.
+- `tools/bench/`: compara dos versiones del plugin (misma salida, `ident.py`; tiempo, `hooks_paired.py`)
+  sobre memorias sinteticas (`mkfixture.py`). Comandos en `tools/bench/README.md`.
+- `test-scan-secrets-cache.sh`, `test-monthly-rows-solo.sh`, `test-regla-reescribible.sh` y 21 casos en
+  `mutation-check.sh`.
+
+### Notas
+- Cambia una garantia: `scan-secrets.py` escribe su cache aun con `--count` o en seco. Va en
+  `~/.claude/projects/<proyecto>/.scan-secrets-cache.json`, nunca en `memory/`, y no guarda texto ni
+  secretos. En Windows no hay cache (ahi ctime es la fecha de creacion); el prefiltro si corre.
+- Arranque completo, mediana, versiones intercaladas en la misma maquina Linux con carga, sobre copias
+  de memorias reales: 3,4 a 2,0 s (28 MB), 8,7 a 3,0 s (59 MB) y 9,5 a 2,7 s (95 MB). El primer arranque
+  tras actualizar llena la cache: 8,5 a 4,1 s (59 MB). macOS y Windows: sin medir.
+- Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`).
+
 ## [2.124.0] - 2026-12-19
 El hook de cierre callaba si no reconocia la ficha, y el snippet no se pegaba: la plantilla manda
 esperar a que el hook lo pida. El hueco es de 2.33.0, pero se noto a diario desde el 2026-12-18, cuando
