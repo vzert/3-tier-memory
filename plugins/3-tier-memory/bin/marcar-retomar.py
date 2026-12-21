@@ -175,7 +175,8 @@ def avisar_tomados(ids, sid, memory_dir):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import tomados
         ruta = tomados.ruta_marcas(memory_dir)
-        dir_sesiones = os.path.join(os.path.expanduser("~"), ".claude", "sessions")
+        dir_sesiones = os.path.join(os.environ.get("HOME") or os.path.expanduser("~"), ".claude",
+                                    "sessions")
         for linea in tomados.consulta(ids, sid, ruta, dir_sesiones):
             print(linea)
     except Exception:
