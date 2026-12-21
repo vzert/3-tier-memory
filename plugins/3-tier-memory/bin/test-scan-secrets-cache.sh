@@ -79,9 +79,15 @@ sps = importlib.util.spec_from_file_location("ss", sys.argv[2]); ss = importlib.
 print(" ".join(str(ss.dir_estado(m) == os.path.dirname(tomados.ruta_marcas(m))) for m in sys.argv[3:]))
 PY
 )
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) CACHE=0 ;; *) CACHE=1 ;; esac
 chk "dir_estado() == dirname(tomados.ruta_marcas()), modelo B y modelo A" "True True" "$IGUALES"
+if [ "$CACHE" = 0 ]; then
+  # Python nativo responde C:\... y aqui la ruta es /tmp/...: no se pueden comparar, y sin cache no se usa.
+  echo "  SKIP modelo B: la carpeta es la que usan los hooks (Windows: sin cache a proposito)"
+else
 chk "modelo B: la carpeta es la que usan los hooks (sed del proyecto)" "$(estado_de "$M0")" "$(python3 -c 'import importlib.util,sys
 sp=importlib.util.spec_from_file_location("ss",sys.argv[1]);m=importlib.util.module_from_spec(sp);sp.loader.exec_module(m);print(m.dir_estado(sys.argv[2]))' "$SS" "$M0")"
+fi
 
 echo "== sin directorio de estado: corre igual, sin cache y sin crear carpetas =="
 MS="$T/sinestado/memory"; mkdir -p "$MS"; printf 'secreto %s\n' "$AWS" > "$MS/a.md"
@@ -91,7 +97,6 @@ chk "y no crea ~/.claude/projects/<enc>" "0" "$(ls "$HOME/.claude/projects" | gr
 
 # En Windows no hay cache (scan-secrets.py: ahi st_ctime es la fecha de creacion y no delata una
 # edicion con el mtime restaurado). Lo de la cache se salta; el prefiltro de abajo corre en todas partes.
-case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) CACHE=0 ;; *) CACHE=1 ;; esac
 if [ "$CACHE" = 0 ]; then
   echo "  SKIP cache de archivos limpios (Windows: sin cache a proposito)"
   MW=$(nuevo_proyecto pw); printf 'x %s\n' "$AWS" > "$MW/sessions/a.md"; sleep 2.3
