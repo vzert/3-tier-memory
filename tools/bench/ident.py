@@ -48,6 +48,9 @@ def log(*a):
 
 
 # ------------------------------------------------------------------ estado inicial
+LIMPIA_NUEVO, LIMPIA_EN_SITIO = "9999-12-31-limpia-a.md", "9999-12-31-limpia-b.md"
+
+
 def plantar(mem, hoy):
     planta = bl.planta_secretos()
     ses = sorted(f for f in os.listdir(mem + "/sessions") if f.endswith(".md"))
@@ -58,8 +61,11 @@ def plantar(mem, hoy):
         objetivos.append(mem + "/learnings/" + tops[0])
     for k, ob in enumerate(objetivos):
         bl.append_text(ob, "\n" + "\n".join(planta[k % len(planta):] + planta[:k % len(planta)]) + "\n")
-    if len(ses) > 2:   # linea de relleno del largo exacto del token que la mutacion pondra en su lugar
-        bl.append_text(mem + "/sessions/" + ses[2], "\nnota-relleno: " + bl.RELLENO_EN_SITIO + "\n")
+    # Dos fichas LIMPIAS y propias: `mutar` mete ahi los secretos. Una ficha con hallazgos nunca entra en la cache
+    # de scan-secrets, asi que editar una de las de arriba no probaria la cache.
+    for f in (LIMPIA_NUEVO, LIMPIA_EN_SITIO):
+        bl.append_text(mem + "/sessions/" + f, "---\ntype: session\n---\n# Ficha limpia\n\nnota-relleno: "
+                       + bl.RELLENO_EN_SITIO + "\n")
     # hueco de escritura doble: un pendiente con id inventado y otro sin id
     bl.append_text(mem + "/_pendientes.md",
                    "\n- [ ] Pendiente con id inventado — _creado: %s_ — _id: p-0000000zz0_\n- [ ] Otro sin id\n" % hoy)
@@ -74,18 +80,19 @@ def mutar(mem, plant, hoy):
         bl.append_text(mem + "/learnings/" + tops[0],
                        "\n999. **Regla nueva de prueba** — una regla agregada entre pasadas <!-- disparadores: frases=otra frase de prueba; cmd=git status -->\n")
     bl.append_text(mem + "/_pendientes.md", "\n- [ ] Pendiente nuevo entre pasadas — _creado: %s_ — _id: p-0123456789_\n" % hoy)
-    if plant and len(ses) > 2:
-        bl.append_text(mem + "/sessions/" + ses[1], "\nTOKEN nuevo: ghp_" + "Zz9Yy8Xx7Ww6Vv5Uu4Tt3Ss2Rr1Qq0Pp9Oo8\n")
+    if plant:
+        bl.append_text(mem + "/sessions/" + LIMPIA_NUEVO, "\nTOKEN nuevo: ghp_" + "Zz9Yy8Xx7Ww6Vv5Uu4Tt3Ss2Rr1Qq0Pp9Oo8\n")
         # secreto en sitio: mismo tamano, mismo inodo, mtime restaurado (`touch -r`). Solo ctime delata el cambio.
-        p = mem + "/sessions/" + ses[2]
+        p = mem + "/sessions/" + LIMPIA_EN_SITIO
         st = os.stat(p)
         with open(p, "rb") as fh:
             b = fh.read()
         b2 = b.replace(bl.RELLENO_EN_SITIO.encode(), bl.TOKEN_EN_SITIO.encode(), 1)
-        if len(b2) == len(b):
-            with open(p, "r+b") as fh:
-                fh.write(b2)
-            os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+        if len(b2) != len(b) or b2 == b:
+            sys.exit("ident: el secreto en sitio no se planto; la prueba de la cache no valdria")
+        with open(p, "r+b") as fh:
+            fh.write(b2)
+        os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
 
 
 # ------------------------------------------------------------------ una variante
@@ -162,6 +169,7 @@ def correr_variante(env, tag, plugin, case, args, ignore, extra_env):
     for k, paso in enumerate(pasos(args)):
         if paso == "mutate":
             mutar(env.mem, args.plant, args.hoy)
+            time.sleep(SETTLE)       # lo recien tocado ni se busca en la cache: sin esperar, una cache rota pasaria
             dig, ign, st = bl.tree_digest(env.roots(), ignore, with_stat=True)
             prev_dig, prev_st = dig, st
             continue

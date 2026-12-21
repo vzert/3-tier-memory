@@ -69,7 +69,7 @@ Casos: `scan-count`, `scan-dry`, `scan-apply` (scan-secrets), `compact`, `compac
   que ningún archivo sea «racy» (tocado hace menos de 2 s).
 - `--twice`: tras la pasada, cambia la memoria (secreto nuevo; secreto en sitio del mismo tamaño y mismo inodo con
   el `mtime` restaurado, como `touch -r`; regla y pendiente nuevos) y corre otra vez. Prueba lo que una caché por
-  `mtime`+tamaño dejaría pasar.
+  `mtime`+tamaño dejaría pasar: los dos secretos van en fichas propias que la primera pasada dio por limpias.
 - Cachés nuevas declaradas: `benchlib.CACHES_DECLARADAS` (se amplía con `--ignore GLOB`). Solo esos archivos quedan
   fuera de la comparación, y se listan en la salida; cualquier otro archivo nuevo es una diferencia. Si una variante
   ORIGINAL tiene un archivo que coincide con el patrón, avisa.
