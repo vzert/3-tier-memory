@@ -32,7 +32,7 @@ scripts que releian o recalculaban de mas. La salida no cambia.
   actualizar llena la cache: 8,5 a 4,1 s (59 MB, 5 rondas). macOS y Windows: sin medir.
 - Esas memorias y los registros de uso real son privados. Con memorias sinteticas, que cualquiera puede
   generar (`mkfixture.py` y `hooks_paired.py --target session-start --reps 15`): L, 9,9 a 3,5 s; XL, 11,9
-  a 4,1 s, con la maquina mas cargada.
+  a 4,1 s.
 - Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`); 2.125.0 no
   toca esos scripts. Los comparadores de hooks por evento y de `/checkpoint-3t` aun no estan en
   `tools/bench/`.
