@@ -49,7 +49,8 @@ CABECERA_OPCIONAL = "➕ Opcional — otra sesión, si tienes tiempo:"
 PRIORIDAD = {"Alta": 0, "Media": 1, "Baja": 2}
 ID = re.compile(r"_id:\s*(p-[0-9a-f]{10})(?![0-9a-f])")
 ID_CUALQUIERA = re.compile(r"\bp-[0-9a-f]{10}(?![0-9a-f])")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# La hora es opcional (2.123.0) y aqui no cuenta: este script trabaja por dia.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})?_")
 CREADO = re.compile(r"_creado:\s*(\d{4}-\d{2}-\d{2})_")
 BLOQUEADO = re.compile(r"—\s*_bloqueado:")
 ORIGEN = re.compile(r"_origen:\s*\[\[(?:\.\./)*(sessions/[^\]|#]+?)(?:\.md)?(?:[|#][^\]]*)?\]\]")

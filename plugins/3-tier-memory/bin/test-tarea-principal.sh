@@ -101,6 +101,16 @@ ficha "$(bloque "colector demo ($REC) — abierta, es el próximo paso." "avisar
 chk "paso de hoy distinto y tarea sin estado con fecha: bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
 ficha "$(bloque "" "avisar si los datos se quedan viejos ($HOYP).")" "$FM_REC"
 chk "sin Tarea principal (el cierre real de H2): bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
+# 2.125.0: un plan en el Proximo paso no es «otra cosa» si el paso cita un pendiente que la Tarea
+# principal ya cita (4 falsos bloqueos medidos el 2026-12-20, research/tarea-principal-uso-real).
+ficha "$(bloque "colector demo ($REC) — abierta, es el próximo paso." "publicarlo ($REC, plan-colector-demo).")" "$FM_REC"
+chk "Proximo paso con el mismo pendiente y su plan: pasa" "HECHO" "$(estado snippet.tarea_principal)"
+ficha "$(bloque "webhooks demo ($REC) — cerrada; sigue avisar ($HOYP)." "avisar si los datos se quedan viejos ($HOYP, plan-colector-demo).")" "$FM_REC"
+chk "cerrada; sigue <id> y el paso cita ese id y su plan: pasa" "HECHO" "$(estado snippet.tarea_principal)"
+ficha "$(bloque "colector demo ($REC) — abierta, es el próximo paso." "rehacer el plan entero (plan-colector-demo).")" "$FM_REC"
+chk "Proximo paso con solo un plan, sin pendiente: bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
+ficha "$(bloque "colector demo ($REC) — abierta, es el próximo paso." "avisar ($HOYP, plan-colector-demo).")" "$FM_REC"
+chk "Proximo paso con otro pendiente y un plan: bloquea" "SALTADO" "$(estado snippet.tarea_principal)"
 
 echo "== caso 4: tarea principal aparcada y nada hacible hoy (H1) =="
 memoria "$(linea $REC 'Publicar el colector demo' '_revisar: 2026-12-10_ — ')"

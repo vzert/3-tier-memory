@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.121.0] - 2026-12-13
+## [2.126.0] - 2026-12-21
 `hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
 plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 8
 de 19 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
@@ -23,6 +23,80 @@ primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.
 ### Added
 - `test-hilo-objetivo.sh` seccion 7b (19 casos; 11 caen sobre 2.103.0) y 16 mutaciones
   `objetivo-bandeja-*` en `tools/mutaciones/m_hilo.py`.
+## [2.125.0] - 2026-12-20
+`snippet.tarea_principal` ya no frena un `Proximo paso` que cita el mismo pendiente que la `Tarea
+principal:` y, ademas, su plan. Medido en un proyecto del usuario (2026-12-07 a 2026-12-20): de 41
+cierres con el check en SALTADO, 4 eran este caso. El agente solo copio el plan a la linea, sin cambiar
+la tarea ni el estado.
+
+### Fixed
+- El plan del `Proximo paso` no cuenta como «otra cosa» si el paso cita un pendiente que la `Tarea
+  principal:` ya cita. Un paso que cita solo un plan, u otro pendiente, sigue frenando.
+
+Repetidos los 20 cierres reales de esa regla: dejan de frenar los 4 falsos y 2 mas en los que la regla
+disparo por el plan. En esos 2 el agente mejoro el estado al corregir, pero esta regla no es la que
+detecta ese defecto. Ningun otro bloqueo cambia.
+
+## [2.124.0] - 2026-12-19
+El hook de cierre callaba si no reconocia la ficha, y el snippet no se pegaba: la plantilla manda
+esperar a que el hook lo pida. El hueco es de 2.33.0, pero se noto a diario desde el 2026-12-18, cuando
+los agentes pasaron a escribir la ficha por Bash en vez de con Write. Medido en un proyecto del usuario:
+426 cierres desde el 2026-11-20, 31 sin snippet, 23 de ellos por este hueco (16 el 2026-12-19).
+
+### Fixed
+- `checkpoint-close-guard.sh` resuelve `$PWD`, `$(pwd)`, `$HOME` y `$CLAUDE_PROJECT_DIR` en la ruta de la
+  ficha (14 de los 23).
+- Con un `/checkpoint-3t` y sin ficha reconocida, la busca por el `session_id` de su frontmatter: el
+  script dentro de un bucle, o un segundo checkpoint que no lo vuelve a correr (9 de los 23). No la toma
+  si sigue con el placeholder de Step 8 o no cambio desde que empezo el checkpoint: va a la mitad.
+- Si Step 8b corrio y tampoco aparece, bloquea una vez y pide la ruta literal, en vez de callar.
+
+Repetidas 859 paradas reales: las 23 se detectan, y las que ya se revisaban no cambian.
+
+## [2.123.0] - 2026-12-19
+`_revisar` admite una hora (`_revisar: 2026-12-18 10:30_`) y la ficha guarda el `session_id` de la
+sesion que retoma. Los pide un servicio que cada 15 minutos despierta los pendientes que vencen.
+
+### Added
+- `pendiente.add`, `pendiente.window` y `pendiente.block` aceptan `--revisar "AAAA-MM-DD HH:MM"` (hora
+  local). El emisor y el compactador rechazan una hora irreal. `_creado` y `_retomar` siguen sin hora.
+- `marcar-retomar.py` la acepta en la linea de estado: `Esperando a <quien> (revisar AAAA-MM-DD HH:MM)`.
+- `stamp-hilo.py` escribe `retoma: <session_id>` junto a `hilo_retoma`, si la ficha anterior lo tiene.
+- `test-revisar-hora.sh`. Su caso 4 recorre las regex de `_revisar:` de bin/ y falla si una no ve la hora.
+
+### Fixed
+- Cinco lectores exigian `_` justo tras la fecha: con hora, el pendiente quedaba «sin fecha» en
+  silencio. Los que trabajan por dia ignoran la hora.
+
+Un compactador anterior a esta version manda a cuarentena un evento con hora: actualiza todas las
+instalaciones que escriben en la misma memoria antes de usarla.
+
+## [2.122.0] - 2026-12-19
+Lo que espera a otra persona queda con fecha en `_revisar` y sin `_retomar`. Antes, un pendiente
+marcado en un cierre y bloqueado despues conservaba la marca con la fecha de aquel dia, y quien lee
+solo los campos lo veia como «toca hoy» sin nada que hacer. Dos casos reales de otro proyecto: uno
+bloqueado una hora despues de marcarlo, y otro al dia siguiente que llevaba casi dos meses asi.
+
+### Changed
+- `pendiente.block` y `pendiente.window` quitan `_retomar` si la linea queda con un `_revisar`
+  posterior a la fecha del evento. Los eventos llevan `quita_retomar`; los anteriores, sin ese
+  campo, se aplican como antes.
+- `marcar-retomar.py` (Step 8a2) lee tambien la linea de estado: con `Esperando a <quien> (revisar
+  F) — …` bloquea el pendiente hasta F, y con `Aparcado hasta F — …` le pone esa ventana, si no lo
+  estaba ya (`⏳`). Si la fecha ya llego o el pendiente tiene otro `_revisar` futuro, solo avisa.
+- `marcar-retomar.py` no marca un paso `_bloqueado` cuya espera sigue viva. Con el `_revisar` ya
+  pasado si lo marca: el paso es mirar si llego lo que esperaba.
+
+Las marcas que ya existen en pendientes bloqueados no se limpian solas.
+
+## [2.107.0] - 2026-12-10
+`test-checkpoint-close-guard.sh` fallaba en macOS desde 2.99.0 (platforms en main): el bash 3.2
+de macOS entregaba roto el JSON de los casos MCP, escrito con comillas escapadas dentro de `"$(…)"`,
+y `json.loads` fallaba en cinco casos. Solo cambia la prueba; el plugin no cambia de conducta.
+
+### Fixed
+- Los casos MCP de la guarda de trabajo posterior guardan su JSON en variables y lo pasan ya
+  expandido. En bash 5 cada entrada sale identica byte a byte a la de antes.
 
 ## [2.105.0] - 2026-12-10
 `test-tomado-por.sh` en verde en macOS y en Windows. Tras 2.88.0, el job de macOS de platforms en main fallaba

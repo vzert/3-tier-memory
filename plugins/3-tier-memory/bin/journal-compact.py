@@ -167,6 +167,20 @@ def fecha_iso(v):
     if not (isinstance(v, str) and FECHA_ISO_RE.fullmatch(v)):
         raise ValueError(f"no es AAAA-MM-DD: {v!r}")
     return date.fromisoformat(v)
+
+
+VENTANA_RE = re.compile(r"(\d{4}-\d{2}-\d{2})(?: (?:[01]\d|2[0-3]):[0-5]\d)?")
+
+
+def ventana(v):
+    """`_revisar` de un evento: AAAA-MM-DD con hora opcional ` HH:MM` (2.123.0), o ValueError. La
+    misma forma que journal-emit.ventana_real."""
+    m = VENTANA_RE.fullmatch(v) if isinstance(v, str) else None
+    if not m:
+        raise ValueError(f"no es AAAA-MM-DD[ HH:MM]: {v!r}")
+    return fecha_iso(m.group(1))
+
+
 CELL_SPLIT = re.compile(r"(?<!\\)\|")   # un `\|` dentro de una celda (alias de wikilink) no separa
 MAX_SESSIONS = 10
 MAX_PLANS_DONE = 5
@@ -1388,8 +1402,10 @@ def apply_window(mem, p):
     if i is None:
         log(f"WARN window: no hay linea abierta con id {p['id']}")
         return False
-    nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", lines[i].rstrip("\n"))
+    nueva = REVISAR_CAMPO_RE.sub("", lines[i].rstrip("\n"))
     nueva = f"{nueva} — _revisar: {p['revisar']}_"
+    if p.get("quita_retomar") and str(p["revisar"]) > str(p.get("fecha") or "9999-12-31"):
+        nueva = RETOMAR_RE.sub("", nueva)   # aparcado: ver apply_block
     if nueva == lines[i]:
         return False                      # idempotente: ya tiene esa ventana
     lines[i] = nueva
@@ -1401,6 +1417,9 @@ BLOQUEADO_RE = re.compile(r"\s*—\s*_bloqueado:[^—]*?(?=\s*—|$)")
 # Se para antes del espacio de la raya siguiente, como BLOQUEADO_RE: con `[^—]*` se comia ese
 # espacio y dejaba `_id: p-X_— _actualizado` (p-2c810e5d71).
 RETOMAR_RE = re.compile(r"\s*—\s*_retomar:[^—]*?(?=\s*—|$)")
+# Hora opcional (2.123.0). Se captura con la fecha: como texto, "2026-12-18 10:30" > "2026-12-18".
+REVISAR_LINEA_RE = re.compile(r"_revisar: (\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)_")
+REVISAR_CAMPO_RE = re.compile(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?_")
 # La misma expresion que journal-emit.py: sessions/<slug> sin espacios, `—` ni `_` final.
 FICHA_RETOMAR_RE = re.compile(r"^sessions/[A-Za-z0-9][A-Za-z0-9._-]*(?<!_)$")
 
@@ -1452,7 +1471,7 @@ def apply_block(mem, p):
     if not p.get("bloqueado") and p.get("quita_revisar"):
         # 2.63.32: desbloquear quita la fecha de mirar si llego la espera; un `revisar` dado queda
         # como la ventana nueva. Un desbloqueo anterior (sin `quita_revisar`) no toca la ventana.
-        nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", nueva)
+        nueva = REVISAR_CAMPO_RE.sub("", nueva)
         if p.get("revisar"):
             nueva = f"{nueva} — _revisar: {p['revisar']}_"
     if p.get("bloqueado"):
@@ -1462,11 +1481,18 @@ def apply_block(mem, p):
         # la linea ya tenga y no haya vencido el dia del evento; una fecha dada si lo reemplaza.
         rev = p.get("revisar")
         if rev:
-            m = re.search(r"_revisar: (\d{4}-\d{2}-\d{2})_", nueva)
+            m = REVISAR_LINEA_RE.search(nueva)
             vigente = m and m.group(1) > str(p.get("fecha") or "")
             if not (p.get("revisar_defecto") and vigente):
-                nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", nueva)
+                nueva = REVISAR_CAMPO_RE.sub("", nueva)
                 nueva = f"{nueva} — _revisar: {rev}_"
+        # Aparcado: la marca `_retomar` de antes ya no dice la verdad (p-b6bde73d40 y p-54f8fec0dc de
+        # otro proyecto: marcados en un cierre y bloqueados despues, quedaron como «toca hoy» sin nada
+        # que hacer). `futuro` se mide contra la fecha del evento, no la de hoy, para que un replay de
+        # otro dia de la misma linea. Un evento anterior, sin `quita_retomar`, no la toca.
+        m = REVISAR_LINEA_RE.search(nueva)
+        if p.get("quita_retomar") and m and m.group(1) > str(p.get("fecha") or "9999-12-31"):
+            nueva = RETOMAR_RE.sub("", nueva)
     if nueva == lines[i]:
         return False                      # idempotente
     lines[i] = nueva
@@ -4672,7 +4698,7 @@ def validate(ev):
             if not v:
                 continue
             try:
-                fecha_iso(str(v))
+                (ventana if campo == "revisar" else fecha_iso)(str(v))
             except (ValueError, TypeError):
                 raise Quarantine(f"malformed: pendiente.add con '{campo}' irreal: {v!r}")
         if "—" in str(p.get("bloqueado", "")) or "\n" in str(p.get("bloqueado", "")):
@@ -4731,7 +4757,7 @@ def validate(ev):
             raise Quarantine("malformed: pendiente.window sin 'id'")
         # DATE_RE solo valida la forma: `2026-99-99` la pasa y luego revienta a los consumidores.
         try:
-            fecha_iso(str(p.get("revisar", "")))
+            ventana(str(p.get("revisar", "")))
         except (ValueError, TypeError):
             raise Quarantine("malformed: pendiente.window sin 'revisar' con fecha real")
     elif t == "pendiente.retomar":
@@ -4753,7 +4779,7 @@ def validate(ev):
             raise Quarantine("malformed: pendiente.block con '—' o salto de linea en 'bloqueado'")
         if p.get("revisar"):
             try:
-                fecha_iso(str(p["revisar"]))
+                ventana(str(p["revisar"]))
             except (ValueError, TypeError):
                 raise Quarantine("malformed: pendiente.block con 'revisar' sin fecha real")
     elif t == "pendiente.relate":

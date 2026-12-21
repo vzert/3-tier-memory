@@ -340,6 +340,8 @@ caso "principal: linea que no la nombra" pendientes_afines.py m_tarea_principal.
 caso "principal: hijo que vuelve antes" pendientes_afines.py m_tarea_principal.py $TT "estado de un hijo que vuelve despues" tp-hijo-antes
 caso "principal: empate aparcado/esperando" pendientes_afines.py m_tarea_principal.py $TT "empate: Esperando a con la fecha comun pasa" tp-empate-primero
 caso "principal: empate solo la misma fecha" pendientes_afines.py m_tarea_principal.py $TT "sin empate: Esperando a con la fecha del aparcado bloquea" tp-empate-cualquier-fecha
+caso "principal: plan del mismo pendiente" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con el mismo pendiente y su plan: pasa" tp-plan-mismo-id
+caso "principal: plan sin pendiente frena" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con solo un plan, sin pendiente: bloquea" tp-plan-siempre
 caso "principal: cerrada sin sigue" pendientes_afines.py m_tarea_principal.py $TT "cerrada sin sigue con otro hijo abierto: bloquea" tp-cerrada-sin-sigue
 caso "principal: cerrada con el recibido abierto" pendientes_afines.py m_tarea_principal.py $TT "abierta que menciona algo cerrado" tp-cerrada-rec-abierto
 caso "principal: cerrada con un plan recibido" pendientes_afines.py m_tarea_principal.py $TT "plan recibido abierto con una fase cerrada" tp-cerrada-plan
@@ -522,6 +524,14 @@ caso "--hoy sin semana ISO"     marcar-retomar.py m_marcar_retomar.py $T "marcar
 caso "--hoy guiones sueltos"    marcar-retomar.py m_marcar_retomar.py $T "marcar-retomar --hoy 2026-1016 sale 2" guiones-sueltos
 caso "retomar consumido"        marcar-retomar.py m_marcar_retomar.py $T "A ya no tiene _retomar" sin-quitar
 caso "quitar sin guardia"       journal-compact.py m_marcar_retomar.py $T "un --quitar con otra ficha tampoco la toca" quitar-sin-guardia
+caso "block deja la marca"      journal-compact.py m_marcar_retomar.py $T "block .fecha por defecto.: sin _retomar" block-deja-marca
+caso "block pasado la quita"    journal-compact.py m_marcar_retomar.py $T "block con fecha pasada: la marca se queda" block-sin-fecha
+caso "block de evento viejo"    journal-compact.py m_marcar_retomar.py $T "un evento anterior .sin quita_retomar. no toca la marca" block-evento-viejo
+caso "window deja la marca"     journal-compact.py m_marcar_retomar.py $T "window futura: sin _retomar" window-deja-marca
+caso "estado no aparca"         marcar-retomar.py m_marcar_retomar.py $T "bloqueado por quien y con su fecha" estado-no-aparca
+caso "estado pisa _revisar"     marcar-retomar.py m_marcar_retomar.py $T "y lo conserva" estado-pisa-revisar
+caso "marca un bloqueado"       marcar-retomar.py m_marcar_retomar.py $T "sin _revisar: sin marca" marca-bloqueado
+caso "bloqueado vencido"        marcar-retomar.py m_marcar_retomar.py $T "_revisar pasado: se marca" bloqueado-vencido
 T=test-fecha-iso.sh
 caso "emisor sin regex de fecha" journal-emit.py m_fecha_iso.py $T "pendiente.add --creado 20261016: error" sin-regex
 caso "compactador sin regex"    journal-compact.py m_fecha_iso.py $T "creado ancho: la cuarentena es por la fecha, no error-interno" sin-regex
@@ -894,6 +904,14 @@ caso "peer sin marca"          checkpoint-close-guard.sh $L test-checkpoint-clos
 caso "peer nombre sin dir"     checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "marca sin direccion" peer-nombre-sin-dir
 caso "peer marca rota vale"    checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "address que no es texto" peer-marca-rota-vale
 caso "peer marca null vale"    checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "address null" peer-marca-null-vale
+caso "ficha sin PWD"            checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha con PWD: bloquea" sin-pwd
+caso "ficha PWD es el cwd"      checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "PWD tras un cd" pwd-es-cwd
+caso "ficha sin pwd subshell"   checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha con pwd en subshell" sin-dolar-pwd
+caso "ficha sin sello"          checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "segundo checkpoint sin reimprimir" sin-sello
+caso "ficha sin mtime"          checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha sin cambios desde el checkpoint" sin-mtime
+caso "ficha con placeholder"    checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "placeholder de Step 8: calla" con-placeholder
+caso "ficha ausente calla"      checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "pide la ruta literal" calla-sin-ficha
+caso "ficha ausente a mitad"    checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "checkpoint a la mitad" bloquea-a-mitad
 
 # Filtro de ignoradas de checkpoint-commit.py (issue #11): cada pieza del arreglo con su aserto.
 I=m_commit_ignoradas.py; C=test-checkpoint-commit.sh

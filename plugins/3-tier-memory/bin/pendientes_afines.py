@@ -52,7 +52,8 @@ TEXTO_MAX = 90
 ID = re.compile(r"_id:\s*(p-[0-9a-f]{10})(?![0-9a-f])")
 ID_CUALQUIERA = re.compile(r"(?<![0-9A-Za-z-])p-[0-9a-f]{10}(?![0-9a-f])")
 PLAN_CUALQUIERA = re.compile(r"(?<![0-9A-Za-z-])plan-[A-Za-z0-9][A-Za-z0-9._-]*")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# La hora es opcional (2.123.0) y aqui no cuenta: este script trabaja por dia.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})?_")
 CREADO = re.compile(r"_creado:\s*(\d{4}-\d{2}-\d{2})_")
 BLOQUEADO = re.compile(r"—\s*_bloqueado:")
 ORIGEN = re.compile(r"_origen:\s*\[\[sessions/([^\]|]+)")
@@ -236,12 +237,15 @@ def senales_marco(paso):
     return out
 
 
+def seccion_retomar(ficha_texto):
+    """El cuerpo de `## Como retomar`, o "" si la ficha no la tiene."""
+    m = re.search(r"^## Como retomar[^\n]*\n(.*?)(?=^## |\Z)", ficha_texto, re.M | re.S)
+    return m.group(1) if m else ""
+
+
 def proximo_paso(ficha_texto):
     """La linea `Proximo paso:` de `## Como retomar`, o None."""
-    m = re.search(r"^## Como retomar[^\n]*\n(.*?)(?=^## |\Z)", ficha_texto, re.M | re.S)
-    if not m:
-        return None
-    for l in m.group(1).splitlines():
+    for l in seccion_retomar(ficha_texto).splitlines():
         s = l.strip().strip("*").strip().lower()
         if s.startswith(("proximo paso:", "próximo paso:")):
             return l
@@ -749,7 +753,11 @@ def revisar_tarea_principal(seccion, ficha_texto, todos, slug=None, hoy=None):
                 f"`<recibido> cerrada; sigue <tarea> ({eh['id'] if eh['id'] in otros else otros[0]})`")
     # `ver también p-…` es una referencia, no otro objetivo (VER_TAMBIEN; revisor r1 de 2.79.0).
     ids_pp, planes_pp = anclas(VER_TAMBIEN.sub("", campo(sec, "proximo paso:") or campo(sec, "próximo paso:") or ""))
-    otra = (ids_pp - ids_tp) or ({canonica(x) or x for x in planes_pp} - {canonica(x) or x for x in planes_tp})
+    # 2.125.0: un plan del paso no es «otra cosa» si el paso cita un pendiente que la tarea principal
+    # ya cita: es el plan de ese pendiente (4 falsos bloqueos reales, research/tarea-principal-uso-real).
+    otros_planes = set() if ids_pp & ids_tp else (
+        {canonica(x) or x for x in planes_pp} - {canonica(x) or x for x in planes_tp})
+    otra = (ids_pp - ids_tp) or otros_planes
     if otra and not ESTADO_CON_FECHA.search(_sin_tildes(tp)):
         return ("bloquea", "el `Proximo paso` cita otra cosa y la tarea principal no lleva estado con fecha",
                 [tp], "pon su estado: `aparcada hasta AAAA-MM-DD`, `esperando a <quien>, revisar "
