@@ -966,6 +966,17 @@ caso "recall: firma sin codigo"  build-recall-index.py $RC $RCT "codigo cambiado
 caso "recall: sin memoria"       build-recall-index.py $RC $RCT "otra memoria con el mismo indice: la cache no se usa" sin-memoria
 caso "recall: sin interruptor"   build-recall-index.py $RC $RCT "THREET_RECALL_CACHE=0: la cache no se usa" sin-interruptor
 caso "recall: guarda recientes"  build-recall-index.py $RC $RCT "la ficha recien tocada no entra en la cache" guarda-recientes
+# F2d, deduplicacion de recall por sesion (apagada por defecto).
+DD=m_recall_dedup_f2d.py; DDT=test-recall-dedup.sh
+caso "dedup: ventana mas uno"    recall_rank.py $DD $DDT "turno 21: las del turno 1 vuelven a salir" ventana-mas-uno
+caso "dedup: sin filtro"         recall_rank.py $DD $DDT "el mismo prompt otra vez: no sale nada, ni la cabecera" sin-filtro
+caso "dedup: con reposicion"     recall_rank.py $DD $DDT "el mismo prompt otra vez: no sale nada, ni la cabecera" con-reposicion
+# Sin caso para el `case 1|2)` de recall.sh: recall_rank.py vuelve a exigir RECALL_DEDUP=1|2, asi que
+# romper una sola de las dos guardas no cambia la salida (medido: la mutacion no cae). Es a proposito.
+caso "dedup: sin sesion"         recall-dedup.sh $DD $DDT "sesion C ve sus 4 aunque B ya las vio" sin-sesion
+caso "dedup: limpia todo"        recall-dedup.sh $DD $DDT "y deja los recientes de otras sesiones" limpia-todo
+caso "dedup: sin reinicio inicio" session-start.sh $DD $DDT "SessionStart borra el estado de su sesion" sin-reinicio-inicio
+caso "dedup: sin reinicio compact" pre-compact.sh $DD $DDT "PreCompact borra el estado" sin-reinicio-compact
 
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo

@@ -733,6 +733,11 @@ fi
 # antes que publicar una cifra inventada.
 ENCODED=$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')
 JSONL_DIR="$HOME/.claude/projects/$ENCODED"
+# F2d (2.129.0): sesion nueva, reanudada o tras /clear o /compact: el modelo empieza sin lo que recall
+# le mostro, asi que se reinicia el estado de deduplicacion de esta sesion y se borran los de mas de 7
+# dias. Sin estados (dedup apagada por defecto) no hace nada, ni un fork. Ver recall-dedup.sh.
+source "$(dirname "$0")/recall-dedup.sh"
+recall_dedup_reiniciar "$JSONL_DIR" limpiar
 if [ -d "$JSONL_DIR" ]; then
   REMAINING=$(_HOOK_INPUT="${_HOOK_INPUT:-}" python3 - "$JSONL_DIR" "${MEMORY_DIR:-}" <<'PYEOF' 2>/dev/null
 import json, os, re, sys

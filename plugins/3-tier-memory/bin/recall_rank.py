@@ -158,6 +158,66 @@ def rank(units, prompt, today=None, k=4):
     return scored[:k]
 
 
+# Deduplicacion por sesion (2.129.0, F2d; ver bin/recall-dedup.sh). Solo con RECALL_DEDUP=1|2 y
+# RECALL_DEDUP_ESTADO, que recall.sh pasa cuando THREET_RECALL_DEDUP esta encendida. Sin ellas, nada
+# de esto corre y la salida es la de siempre.
+DEDUP_VENTANA = 20      # turnos: con RECALL_DEDUP=1 una unidad vuelve a salir tras 20 prompts
+
+
+def dedup_clave(u):
+    import zlib
+    return "%08x" % zlib.crc32((u.get("texto", "") + "|" + u.get("path", "")).encode("utf-8", "replace"))
+
+
+def dedup_cargar(ruta):
+    """(turno, {clave: turno en que se mostro}). Un estado ilegible empieza de cero (nunca truena)."""
+    turno, vistos = 0, {}
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            for ln in fh:
+                p = ln.split()
+                if len(p) == 2 and p[0] == "turno" and p[1].isdigit():
+                    turno = int(p[1])
+                elif len(p) == 3 and p[0] == "visto" and p[2].isdigit():
+                    vistos[p[1]] = int(p[2])
+    except (OSError, ValueError):
+        pass
+    return turno, vistos
+
+
+def dedup_guardar(ruta, turno, vistos):
+    tmp = "%s.%d.tmp" % (ruta, os.getpid())
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("turno %d\n" % turno)
+            for k in sorted(vistos):
+                fh.write("visto %s %d\n" % (k, vistos[k]))
+        os.replace(tmp, ruta)
+    except OSError:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
+def rank_dedup(units, prompt, modo, ruta):
+    """Las 4 mejores de siempre MENOS las que ya se mostraron en esta sesion (dentro de la ventana, con
+    modo 1). SIN reposicion: no entra la quinta en lugar de una callada. MEDIDO (2026-12-21, 864 prompts
+    reales de 45 sesiones contra la memoria de este repo): sin reposicion, -60 % de bytes con ventana y
+    -64 % sin ella; CON reposicion los bytes SUBIAN 1-3 %, porque casi siempre hay otra candidata sobre
+    el umbral y solo se cambiaba una linea por otra. El -23 % que aprobo la Decision 2 se midio sin
+    reposicion."""
+    turno, vistos = dedup_cargar(ruta)
+    turno += 1
+    if modo == "1":
+        vistos = {k: v for k, v in vistos.items() if turno - v < DEDUP_VENTANA}
+    top = [c for c in rank(units, prompt) if dedup_clave(c[3]) not in vistos]
+    for c in top:
+        vistos[dedup_clave(c[3])] = turno
+    dedup_guardar(ruta, turno, vistos)
+    return top
+
+
 def main():
     index_path = os.environ.get("RECALL_INDEX", "")
     prompt = os.environ.get("RECALL_PROMPT", "")
@@ -165,7 +225,12 @@ def main():
     if not tokenize(prompt):
         return
     units = load_units(index_path)
-    top = rank(units or [], prompt)
+    modo, ruta = os.environ.get("RECALL_DEDUP", ""), os.environ.get("RECALL_DEDUP_ESTADO", "")
+    if modo in ("1", "2") and ruta:
+        top = rank_dedup(units or [], prompt, modo, ruta)
+    else:
+        top = rank(units or [], prompt)
+    # Sin nada nuevo no sale nada: ni la cabecera ni el pie (son >= 30 % de las inyecciones).
     if not top:
         return
     print("MEMORIA RELEVANTE A TU PETICIÓN (del sistema 3-tier; ábrela si aplica, ignórala si no):")
