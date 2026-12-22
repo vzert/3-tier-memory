@@ -28,7 +28,12 @@ reasignacion condicional) queda como DESCONOCIDO y nunca casa; un comando que no
 import ast
 import os
 import re
+import sys
 import warnings
+
+for _flujo in (sys.stdout, sys.stderr):
+    if hasattr(_flujo, "reconfigure"):
+        _flujo.reconfigure(encoding="utf-8")
 
 DESCONOCIDO = "\0"      # trozo de una ruta que no se puede saber leyendo el comando
 _NOMBRE = re.compile(r"[A-Za-z_]\w*")
