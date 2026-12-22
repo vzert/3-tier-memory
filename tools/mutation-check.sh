@@ -436,6 +436,18 @@ caso "extras: no ESPERA_AJENA" pendientes_afines.py m_hilo.py $T "lo ya verifica
 caso "extras: filtrados van a quedan" pendientes_afines.py m_hilo.py $T "las siete van a quedan" extras-filtra-quedan
 caso "hilo: Bash con barras invertidas" pendientes_afines.py m_hilo.py $T "Bash con barras invertidas escribe la ficha" bash-sin-barras
 caso "hilo: message no-objeto" pendientes_afines.py m_hilo.py $T "message no-objeto: stamp-hilo sella sin traceback" message-no-dict
+# 2.130.0 (p-35c3a70dee): la ficha escrita con la ruta en una variable o creada desde Python.
+caso "ruta en variable: sin variables" pendientes_afines.py m_escrituras_bash.py test-escrituras-bash.sh "sella la nueva" sin-variables
+caso "ruta en variable: rechazado" pendientes_afines.py m_escrituras_bash.py test-escrituras-bash.sh "el usuario lo rechazo" sin-resultado
+caso "ruta en variable: nombre partido" pendientes_afines.py m_escrituras_bash.py test-escrituras-bash.sh "el slug en variable, la ruta en el destino" filtro-nombre-entero
+caso "ruta en variable: leer con <" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "cat < .OLD" leer-es-escribir
+caso "ruta en variable: cuerpo de heredoc" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "el cuerpo de un heredoc no son comandos" heredoc-son-comandos
+caso "ruta en variable: condicional" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "reasignada con condicion: no se sabe" condicional-se-sabe
+caso "ruta en variable: subshell" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "la de un subshell no sale" subshell-comparte
+caso "ruta en variable: [[ > ]]" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "compara" corchetes-redirigen
+caso "ruta en variable: Python corrige" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "crea la nueva y corrige la anterior" python-corrige-cuenta
+caso "ruta en variable: sin export" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "sin export, Python no la ve" python-ve-lo-no-exportado
+caso "ruta en variable: parametro" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "el parametro de una funcion no es la global" parametro-es-global
 caso "hilo: audit del caso 5 colapsado" checkpoint-audit.py m_hilo.py $T "colapsado con un heredado hacible: SALTADO snippet.hilo" audit-colapsado-sin-hilo
 caso "decision del usuario: aviso del audit" checkpoint-audit.py m_hilo.py test-ninguno-bloqueo.sh "POR-DISEÑO snippet.ninguno_bloqueo" audit-sin-ninguno-bloqueo
 caso "decision del usuario: origen en research" checkpoint-audit.py m_hilo.py test-ninguno-bloqueo.sh "POR-DISEÑO snippet.ninguno_bloqueo" ninguno-bloqueo-solo-sesion

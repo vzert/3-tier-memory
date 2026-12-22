@@ -1059,12 +1059,42 @@ def transcripcion_de(session_id, dirs_proyecto=(), projects_root=None):
 
 
 ESCRIBE = ("Write", "Edit", "MultiEdit")
+_ESCRITURAS = None
+
+
+def _escritas_por_bash(comando):
+    """escrituras_bash.escritas_por_bash, cargado la primera vez que hace falta."""
+    global _ESCRITURAS
+    if _ESCRITURAS is None:
+        import importlib.util
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "escrituras_bash.py")
+        spec = importlib.util.spec_from_file_location("escrituras_bash", ruta)
+        _ESCRITURAS = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_ESCRITURAS)
+    return _ESCRITURAS.escritas_por_bash(comando)
+
+
+def _bash_no_escribio(bloque):
+    """Si este `tool_result` dice que el Bash no llego a escribir: el usuario lo rechazo (un comando
+    que si corrio y salio mal empieza por `Exit code`) o su Python se cayo (un `open(p, "x")` sobre la
+    ficha de otra sesion da FileExistsError)."""
+    c = bloque.get("content")
+    if isinstance(c, list):
+        c = "\n".join(str(x.get("text") or "") for x in c if isinstance(x, dict))
+    c = str(c or "")
+    return "Traceback (most recent call last)" in c or \
+        bool(bloque.get("is_error")) and not c.lstrip().startswith("Exit code")
 
 
 def escribio_la_ficha(transcripcion, nombre):
     """Si la transcripcion tiene una herramienta que ESCRIBIO `sessions/<nombre>`: Write, Edit o
     MultiEdit con ese `file_path`, o un Bash que redirige (`>`, `>>`, `tee`) a esa ruta. Leerla no
-    cuenta: la sesion que retoma lee la ficha anterior, y esa es justo la ajena."""
+    cuenta: la sesion que retoma lee la ficha anterior, y esa es justo la ajena.
+
+    2.130.0 (p-35c3a70dee): tambien un Bash con la ruta en una variable (`F=…/$SL.md; cat > "$F"`) o
+    que la crea desde Python (`open(p, "w")` sin haberla leido): escrituras_bash.py. Ahi se mira el
+    resultado, si ya esta: uno rechazado o caido no cuenta. Puede no estar, porque el mismo comando
+    que escribe la ficha puede llamar a stamp-hilo.py."""
     import json
     # `sessions/` tiene que ser un componente entero de la ruta: `not-sessions/<nombre>` no es la
     # ficha (adversario externo, ronda 3 de 2.57.0).
@@ -1074,9 +1104,12 @@ def escribio_la_ficha(transcripcion, nombre):
         fh = open(transcripcion, encoding="utf-8", errors="replace")
     except OSError:
         return False
+    por_variable = set()    # ids de los Bash que la escriben por una variable o desde Python
     with fh:
         for linea in fh:
-            if nombre not in linea:
+            # `cat > memory/sessions/$SL.md` no lleva el nombre entero.
+            if nombre not in linea and not ("sessions" in linea and '"Bash"' in linea) \
+                    and not (por_variable and "tool_result" in linea):
                 continue
             try:
                 d = json.loads(linea)
@@ -1084,6 +1117,10 @@ def escribio_la_ficha(transcripcion, nombre):
                 continue
             if not (isinstance(d, dict) and isinstance(d.get("message"), dict)):
                 continue
+            if d.get("type") == "user" and por_variable:
+                for b in d["message"].get("content") or []:
+                    if isinstance(b, dict) and b.get("type") == "tool_result" and _bash_no_escribio(b):
+                        por_variable.discard(b.get("tool_use_id"))
             if d.get("type") != "assistant":
                 continue
             for b in d["message"].get("content") or []:
@@ -1101,7 +1138,11 @@ def escribio_la_ficha(transcripcion, nombre):
                 if b.get("name") == "Bash" and redir.search(
                         str(inp.get("command") or "").replace("\\", "/")):
                     return True
-    return False
+                if b.get("name") == "Bash" and "sessions" in str(inp.get("command") or "") and any(
+                        r == "sessions/" + nombre or r.endswith("/sessions/" + nombre)
+                        for r in _escritas_por_bash(str(inp["command"]))):
+                    por_variable.add(str(b.get("id") or ""))
+    return bool(por_variable)
 
 
 def creo_la_ficha(transcripcion, nombre):
