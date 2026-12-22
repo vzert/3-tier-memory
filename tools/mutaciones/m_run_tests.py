@@ -133,6 +133,9 @@ M = {
     "suelta-sin-ns": [
         ('  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] && [ "$(cat "$CANDADO/ns" 2>/dev/null)" = "$(candado_ns)" ] \\',
          '  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] \\')],
+    # 2026-12-22: TEST_JOBS.
+    "par-pierde-fallos": [
+        ('    FALLOS=$(( FALLOS + f )); TOTAL=$(( TOTAL + t ))', '    TOTAL=$(( TOTAL + t ))')],
     "sin-latido": [
         ('  candado_latido_inicia   # mientras lo tenga, toca su latido (p-d4a09292da)', '  :')],
 }

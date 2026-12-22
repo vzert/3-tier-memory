@@ -20,6 +20,7 @@ M = {
         ('     && ! printf \'%s\\n\' "$out" | grep -qiE "(FAIL|FALLA).*${espera}"; then', '     ; then')],
     "skip-tapa-falla-tools": [
         ('     && ! printf \'%s\' "$out" | grep -qiE "(FAIL|FALLA).*${espera}"; then', '     ; then')],
+    "parte-ignorada": [('MUT_SHARD="$(( k * ${PARTE#*/} + ${PARTE%/*} ))/$(( JOBS * ${PARTE#*/} ))"', 'MUT_SHARD="$k/$JOBS"')],
     "relanza-sin-fin": [('  if [ "${MUT_RELANZADO:-}" = "$PPID" ]; then', '  if false; then')],
 }
 p, nombre = sys.argv[1], sys.argv[2]

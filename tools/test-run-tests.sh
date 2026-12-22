@@ -124,6 +124,21 @@ for ult in "RESULT pass=1 fail=0 skip=3" "RESULT: pass=1 fail=0 skip=10" "PASS=5
 done
 chk "una suite roja sigue siendo FALLA" "FALLA" "$(veredicto "$T/roja.sh")"
 
+# 2026-12-22: TEST_JOBS=N corre N suites a la vez. Mismo veredicto y mismo orden que en serie, y una
+# suite que falla no se pierde. Una copia en un repo minimo con cuatro suites; las de tools/ no existen.
+echo "== TEST_JOBS: varias suites a la vez =="
+RP="$T/repo-par"; mkdir -p "$RP/tools" "$RP/plugins/3-tier-memory/bin" "$T/binp"; cp "$RT" "$RP/tools/run-tests.sh"
+printf '#!/bin/sh\nexit 1\n' > "$T/binp/claude"; chmod +x "$T/binp/claude"
+for s in a b c d; do printf 'sleep 0.5; echo "pass=1 fail=0"\n' > "$RP/plugins/3-tier-memory/bin/test-$s.sh"; done
+printf 'echo "se rompio aqui"; echo "pass=1 fail=1"; exit 1\n' > "$RP/plugins/3-tier-memory/bin/test-b.sh"
+printf 'echo "RESULT pass=1 fail=0 skip=3"\n' > "$RP/plugins/3-tier-memory/bin/test-c.sh"
+par() { TEST_JOBS="$1" RUN_MUTATION=0 PATH="$T/binp:$PATH" bash "$RP/tools/run-tests.sh" 2>/dev/null | sed -E 's/ +[0-9]+s / /; /^lentas/d; /^bash /d'; }
+par 1 > "$T/par1"; par 3 > "$T/par3"
+chk "con TEST_JOBS=3 sale lo mismo que en serie" "" "$(diff "$T/par1" "$T/par3")"
+chk "TEST_JOBS: la suite rota sale FALLA con su salida" "1" "$(grep -A1 'FALLA test-b' "$T/par3" | grep -c 'se rompio aqui')"
+chk "TEST_JOBS: y el resumen la nombra" "1" "$(grep '^HAY FALLOS' "$T/par3" | grep -c 'test-b')"
+chk "TEST_JOBS: y el rc es 1" "1" "$(TEST_JOBS=3 RUN_MUTATION=0 PATH="$T/binp:$PATH" bash "$RP/tools/run-tests.sh" >/dev/null 2>&1; echo $?)"
+
 # p-524e2a5bf7: dos corridas completas a la vez dejaban al Mac sin memoria. Una COPIA de run-tests.sh
 # en un repo minimo: su unica suite que corre (test-lenta) anota ini/fin en un registro; las demas
 # no existen y fallan al instante. RUN_TESTS_CANDADO propio: el candado de la corrida que lanzo esta
