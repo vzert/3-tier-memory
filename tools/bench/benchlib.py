@@ -224,8 +224,46 @@ def session_payload(proj, home, source="startup", sid=SID):
 
 
 def preparar_hook(home, proj, source):
-    """Estado previo de un caso de hook: `estado` = contenido de .rule-reinject-<sid> (contador y entregas)."""
-    if isinstance(source, dict) and source.get("estado") is not None:
+    """Estado previo de un caso de hook: `estado` = contenido de .rule-reinject-<sid> (contador y entregas);
+    `mem` = lista de operaciones sobre memory/ (F2b): ("viejo", rel, texto) escribe con mtime 1 h ANTES del
+    sello (un archivo que ya estaba); ("rm", rel); ("fp", bytes) reescribe .journal/fingerprints.json;
+    ("fp-trunc", n) lo corta a n bytes; ("fp-crlf",) le pone CRLF."""
+    if not isinstance(source, dict):
+        return
+    mem = os.path.join(proj, "memory")
+    fp = os.path.join(mem, ".journal", "fingerprints.json")
+    for op in source.get("mem", ()):
+        if op[0] == "pasado":
+            # mkfixture fecha los mensuales a fin de mes: en diciembre quedan DESPUES del sello y la compuerta
+            # de drift dispara siempre, en las dos variantes, sin probar su camino callado. Se llevan 60 s antes.
+            base = os.stat(fp).st_mtime
+            for raiz, dirs, files in os.walk(mem):
+                dirs[:] = [d for d in dirs if d != ".journal"]
+                for n in files:
+                    p = os.path.join(raiz, n)
+                    if os.stat(p).st_mtime >= base:
+                        os.utime(p, (base - 60, base - 60))
+        elif op[0] == "viejo":
+            p = os.path.join(mem, op[1])
+            write_text(p, op[2])
+            base = os.stat(fp).st_mtime if os.path.exists(fp) else time.time()
+            os.utime(p, (base - 3600, base - 3600))
+        elif op[0] == "rm":
+            os.unlink(os.path.join(mem, op[1]))
+        elif op[0] in ("fp", "fp-trunc", "fp-crlf", "fp-basura"):
+            with open(fp, "rb") as fh:
+                b = fh.read()
+            if op[0] == "fp":
+                b = op[1]
+            elif op[0] == "fp-trunc":
+                b = b[:op[1]]
+            elif op[0] == "fp-crlf":
+                b = b.replace(b"\n", b"\r\n")
+            else:                      # una linea que no es clave entre claves validas: JSON invalido
+                b = b.replace(b"{\n", b"{\n basura\n", 1)
+            with open(fp, "wb") as fh:
+                fh.write(b)
+    if source.get("estado") is not None:
         sid = source.get("sid", SID) or ""
         safe = re.sub(rb"[^A-Za-z0-9_-]", b"-", sid.encode("utf-8")).decode("ascii")   # como `tr -c`: por byte
         write_text(os.path.join(state_dir(home, proj), ".rule-reinject-" + safe), source["estado"])
@@ -261,6 +299,20 @@ CASES = {
     "reinject-nudge": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, estado="130 0\n")),
     "reinject-nudge-nada": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, estado="10 0\n")),
     "reinject-nudge-orden": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, antes={"senuelo": _SENUELO, "a": {"session_id": "otra"}}, estado="80 1\n")),
+    # F2b: journal-drift-nudge.sh (compuerta drift-gate.sh). Con --twice, `mutar` escribe a mano en
+    # _pendientes.md: la segunda pasada TIENE que avisar en las dos variantes.
+    "drift": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",)])),
+    "drift-no-indices": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",),
+        ("viejo", "_efficacy-notes.md", "# notas\n"), ("viejo", "pendientes/2026-05-archived-trackA.md", "# archivo\n")])),
+    "drift-borrado": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("rm", "_research-index.md")])),
+    "drift-fp-vacio": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp", b"")])),
+    "drift-fp-llaves": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp", b"{}")])),
+    "drift-fp-trunc": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp-trunc", 200)])),
+    "drift-fp-invalido": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp", b'{\n "_pendientes.md": "x"\n}')])),
+    # NO estan aqui, a proposito: un fingerprints.json con una linea basura entre claves validas, o sin la "}"
+    # final. La compuerta de 2.128 no los veia (el conteo cuadraba) y la nueva si: DIFIEREN por diseno (cierra
+    # p-a81f782ab4). Los prueba test-drift-nudge.sh. ("fp-basura",) y ("fp-trunc", -1) siguen disponibles.
+    "drift-fp-crlf": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp-crlf",)])),
     "reinject-nudge-raro": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, sid="sesión/1", estado="60 1\n")),
 }
 CASE_ORDER = list(CASES)

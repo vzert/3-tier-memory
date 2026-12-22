@@ -945,6 +945,17 @@ caso "reinject: count enc bash"    rule-reinject-count.sh $RF $RT "ruta con acen
 caso "reinject: count id crudo"    rule-reinject-count.sh $RF $RT "id raro: normalizado como antes" safe-crudo
 caso "reinject: nudge sin caida"   rule-reinject-nudge.sh $RF $RT "5a tool call, intervalo 5: SI entrega" sin-caida
 caso "reinject: nudge sin ancla"   rule-reinject-nudge.sh $RF $RT "nudge con anidado antes: entrega a la sesion de verdad" sin-ancla
+# F2b, drift-gate.sh: el conjunto que sella el compactador, huellas sin python, un solo stat.
+DF=m_drift_gate_f2b.py; DT=test-drift-nudge.sh
+caso "drift: glob viejo"        drift-gate.sh $DF $DT "con archivos que no son indices: tampoco llama" glob-viejo
+caso "drift: sin conteo"        drift-gate.sh $DF $DT "indice sellado borrado: avisa" sin-conteo
+caso "drift: sin pertenencia"   drift-gate.sh $DF $DT "un indice borrado y otro nuevo, mismo conteo: mira" sin-pertenencia
+caso "drift: sin mtime"         drift-gate.sh $DF $DT "y una escritura a mano en un indice SI avisa" sin-mtime
+caso "drift: mtime estricto"    drift-gate.sh $DF $DT "mtime igual al del sello: mira, comparacion mayor o igual" mtime-estricto
+caso "drift: acepta basura"     drift-gate.sh $DF $DT "huellas con una linea basura: avisa ILEGIBLE" acepta-basura
+caso "drift: sin cierre"        drift-gate.sh $DF $DT "huellas sin la llave de cierre: mira" sin-cierre
+caso "drift: hash cualquiera"   drift-gate.sh $DF $DT "huella que no es sha256: mira" hash-cualquiera
+caso "drift: arreglo crudo"     drift-gate.sh $DF $DT "la compuerta se puede sourcear bajo set -u, con y sin indices" arreglo-crudo
 
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
