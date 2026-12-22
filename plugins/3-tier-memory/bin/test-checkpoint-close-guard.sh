@@ -2151,7 +2151,7 @@ cp "$T/h0.jsonl" "$T/h.jsonl"
 ext "$T/h.jsonl" tn edit:/repo/a.py txt:ok
 chk "trabajo antes de que el checkpoint termine su turno: calla" "0" "$(h6 "$(corre "$T/h.jsonl" false -)")"
 
-echo "== 2.108.0 (sesion f4583cc3): el snippet de una ficha de traspaso o ajena no se exige =="
+echo "== 2.131.0 (sesion f4583cc3): el snippet de una ficha de traspaso o ajena no se exige =="
 MT="$T/mt/memory"; mkdir -p "$MT/sessions"
 printf '# Pendientes\n\n## Alta prioridad\n\n- [ ] tarea demo — _creado: 2026-12-09_ — _id: p-0d0d0d0d01_\n' > "$MT/_pendientes.md"
 ficha_t() {  # $1 ruta, $2 lineas extra de frontmatter
@@ -2178,31 +2178,82 @@ a([{"type": "text", "text": "Ya estan los prompts de retomar de lo que migre. Fa
 open(out, "w", encoding="utf-8").write("\n".join(json.dumps(r, ensure_ascii=False) for r in R) + "\n")
 PY
 }
-corre_sid() {  # $1 transcript, $2 session_id
+corre_sid_t() {  # $1 transcript, $2 session_id
   python3 -c 'import json,sys; print(json.dumps({"transcript_path":sys.argv[1],"stop_hook_active":False,"last_assistant_message":"","cwd":sys.argv[2],"session_id":sys.argv[3]}))' "$1" "$SG" "$2" \
     | bash "$HOOK" 2>/dev/null | RAIZ_EXP="$SG" expande
 }
 FT="$MT/sessions/2026-12-09-traspaso-tarea-demo.md"
 ficha_t "$FT" 'status: traspaso\nhilo_paso: p-0d0d0d0d01\n'
 tx_t "$T/tt.jsonl" "$FT" print
-chk "incidente f4583cc3: ficha de traspaso impresa con | head -5 no bloquea" "0" "$(bloquea "$(corre_sid "$T/tt.jsonl" sesion-esta)")"
+chk "incidente f4583cc3: ficha de traspaso impresa con | head -5 no bloquea" "0" "$(bloquea "$(corre_sid_t "$T/tt.jsonl" sesion-esta)")"
 tx_t "$T/tt.jsonl" "$FT" skill
-chk "traspaso en un turno de /checkpoint-3t: no exige su snippet" "0" "$(corre_sid "$T/tt.jsonl" sesion-esta | grep -c 'traspaso-tarea-demo')"
+chk "traspaso en un turno de /checkpoint-3t: no exige su snippet" "0" "$(corre_sid_t "$T/tt.jsonl" sesion-esta | grep -c 'traspaso-tarea-demo')"
 FP="$MT/sessions/2026-12-09-propia.md"
 ficha_t "$FP" ''
 tx_t "$T/tt.jsonl" "$FP" print
-O=$(corre_sid "$T/tt.jsonl" sesion-esta)
+O=$(corre_sid_t "$T/tt.jsonl" sesion-esta)
 chk "control: la misma ficha SIN traspaso (propia, sin sello) sigue bloqueando" "1" "$(bloquea "$O")"
 chk "control: fuera del checkpoint pide la salida sin --cierre" "0" "$(printf '%s' "$O" | grep -c -- '--cierre')"
 tx_t "$T/tt.jsonl" "$FP" skill
-O=$(corre_sid "$T/tt.jsonl" sesion-esta)
+O=$(corre_sid_t "$T/tt.jsonl" sesion-esta)
 chk "control: en un turno de /checkpoint-3t pide la salida con --cierre" "1" "$(printf '%s' "$O" | grep -c -- 'print-como-retomar.py\\" --cierre')"
 ficha_t "$FP" 'session_id: sesion-esta\n'
 tx_t "$T/tt.jsonl" "$FP" print
-chk "ficha sellada con ESTA sesion: sigue bloqueando" "1" "$(bloquea "$(corre_sid "$T/tt.jsonl" sesion-esta)")"
+chk "ficha sellada con ESTA sesion: sigue bloqueando" "1" "$(bloquea "$(corre_sid_t "$T/tt.jsonl" sesion-esta)")"
 ficha_t "$FP" 'session_id: otra-sesion\n'
 tx_t "$T/tt.jsonl" "$FP" print
-chk "ficha sellada con OTRA sesion: no bloquea" "0" "$(bloquea "$(corre_sid "$T/tt.jsonl" sesion-esta)")"
+chk "ficha sellada con OTRA sesion: no bloquea" "0" "$(bloquea "$(corre_sid_t "$T/tt.jsonl" sesion-esta)")"
+
+echo "== 2.124.0: la ficha que el guard no veia (14 + 2 + 7 cierres reales sin snippet) =="
+# txck TRANSCRIPT COMANDO [TIMESTAMP]: /checkpoint-3t por Skill y UN Bash; sin Write que sirva de respaldo.
+txck() {
+  python3 - "$@" <<'PYK'
+import json, sys
+out, cmd = sys.argv[1:3]
+ck = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "s", "name": "Skill", "input": {"skill": "checkpoint-3t"}}]}}
+if len(sys.argv) > 3:
+    ck["timestamp"] = sys.argv[3]
+R = [{"type": "user", "message": {"role": "user", "content": "guarda el checkpoint"}}, ck,
+     {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "s", "content": "ok"}]}},
+     {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b", "name": "Bash", "input": {"command": cmd}}]}},
+     {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b", "content": "(salida)"}]}},
+     {"type": "assistant", "message": {"content": [{"type": "text", "text": "Checkpoint guardado."}]}}]
+open(out, "w", encoding="utf-8").write("\n".join(json.dumps(r) for r in R) + "\n")
+PYK
+}
+ver() { bloquea "$(corre_sid "$T/k.jsonl")"; }
+armar "$M" "$FX/snippet-2120.txt"; fecha30 "$F"; mkdir -p "$CWV/memory/sessions"
+K="$CWV/memory/sessions/2026-09-22-k.md"; cp "$F" "$K"   # sin sello: solo vale la ruta
+P8='python3 "$J/print-como-retomar.py"'
+txck "$T/k.jsonl" 'M=$PWD/memory; F=$M/sessions/2026-09-22-k.md; printf x >> $F; '"$P8"' $F'
+chk "ficha con PWD: bloquea y exige el snippet" "1 0" "$(O=$(corre_sid "$T/k.jsonl"); echo "$(bloquea "$O") $(printf '%s' "$O" | grep -c 'no encuentro la ficha' || true)")"
+txck "$T/k.jsonl" 'F=$(pwd)/memory/sessions/2026-09-22-k.md; '"$P8"' "$F"'
+chk "ficha con pwd en subshell: no pide la ruta literal" "0" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha' || true)"
+txck "$T/k.jsonl" 'cd memory; '"$P8"' "$PWD/sessions/2026-09-22-k.md"'
+chk "PWD tras un cd es la carpeta del cd" "0" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha' || true)"
+txck "$T/k.jsonl" "$P8"' "$CLAUDE_PROJECT_DIR/memory/sessions/2026-09-22-k.md"'
+chk "ficha con CLAUDE_PROJECT_DIR: no pide la ruta literal" "0" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha' || true)"
+BUCLE='for s in print-como-retomar print-recordatorios; do python3 $J/$s.py $X; done'
+txck "$T/k.jsonl" "$BUCLE"
+chk "8b corrio y no hay ficha que reconocer: pide la ruta literal" "1" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha de esta sesion' || true)"
+txck "$T/k.jsonl" "ls memory"
+chk "sin ficha y sin Step 8b, checkpoint a la mitad: calla" "" "$(corre_sid "$T/k.jsonl")"
+F_ANTES="$F"; F="$K"; sellar sesion-8b; F="$F_ANTES"
+txck "$T/k.jsonl" "$BUCLE"
+chk "script en un bucle: la ficha sale del sello" "1 0" "$(O=$(corre_sid "$T/k.jsonl"); echo "$(bloquea "$O") $(printf '%s' "$O" | grep -c 'no encuentro la ficha' || true)")"
+txck "$T/k.jsonl" "git status" 2020-01-01T00:00:00Z
+chk "segundo checkpoint sin reimprimir, ficha cambiada: bloquea" "1" "$(ver)"
+txck "$T/k.jsonl" "git status" 9999-01-01T00:00:00Z
+chk "ficha sin cambios desde el checkpoint: calla" "" "$(corre_sid "$T/k.jsonl")"
+python3 - "$K" <<'PYH'
+import re, sys; p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+n = re.sub(r"(?s)(## Como retomar\n).*?(?=\n## )", r"\1\n<filled in Step 8>\n", t, count=1)
+assert n != t
+open(p, "w", encoding="utf-8").write(n)
+PYH
+txck "$T/k.jsonl" "git status" 2020-01-01T00:00:00Z
+chk "ficha con el placeholder de Step 8: calla" "" "$(corre_sid "$T/k.jsonl")"
+rm -r "$CWV/memory"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

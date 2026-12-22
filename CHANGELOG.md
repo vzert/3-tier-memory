@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.108.0] - 2026-12-10
+## [2.131.0] - 2026-12-22
 Un prompt de retomar de OTRO hilo ya no sale al final del turno como si la sesion hubiera cerrado.
 En la sesion f4583cc3 (otro proyecto, 2026-12-09) el agente imprimio con `print-como-retomar.py | head -5`
 la ficha de traspaso de otro hilo, solo para revisarla. El hook de cierre vio el snippet en la
@@ -28,6 +28,291 @@ agente termino»: cerro la sesion con su fase 5 abierta (decisiones d141-d144).
   del frontmatter no cuenta.
 - `test-checkpoint-close-guard.sh`: el incidente (no bloquea), la misma ficha sin traspaso (bloquea),
   ficha sellada con esta sesion (bloquea) y con otra (no bloquea), y el modo que pide el aviso.
+
+## [2.130.0] - 2026-12-22
+`stamp-hilo.py` no sellaba la ficha (`motivo=la-ficha-no-es-de-esa-transcripcion`) si la sesion la
+escribio con la ruta en una variable (`F=$M/sessions/$SL.md; cat > "$F"`) o la creo desde Python
+(`python3 - <<'E'` con `open(f'memory/sessions/{S}.md','x')`). Medido en las ultimas 300
+transcripciones de otro proyecto: de 280 fichas propias reconocia 203 y ahora 275; fichas ajenas
+nuevas reconocidas como propias, 0.
+
+### Fixed
+- `escribio_la_ficha()` lee el comando de Bash como el shell (`bin/escrituras_bash.py`): sigue las
+  asignaciones en orden y mira el destino de `>`, `>>` y `tee`. Leer la ficha anterior en el mismo
+  comando (`cat "$OLD"; cat > "$F"`) no cuenta. Tambien cuenta crearla desde Python; leerla y volver a
+  escribirla desde Python no, porque asi se corrige tambien la ficha de otra sesion.
+- Ante la duda no cuenta: valor que sale de `$(...)`, de un bucle o de una reasignacion condicional,
+  comando que no se sabe leer, comando rechazado o Python caido.
+- Lo usan tambien `journal-emit.py` (liga de un pendiente nuevo a su hilo) y `checkpoint-audit.py`.
+
+Sin cubrir: el script guardado en un fichero y corrido despues (`cat > x.py; python3 x.py`).
+
+## [2.129.0] - 2026-12-22
+`platforms` volvio a rojo en Windows al juntar 2.117.0 (#133) y 2.127.0 (#142): `test-scan-secrets-cache`
+exige que `scan-secrets.py` → `dir_estado()` sea la carpeta de `tomados.ruta_marcas()`, y ya no lo era.
+
+### Fixed
+- `dir_estado()` lee `HOME` primero, como `ruta_marcas()` y los hooks. En Windows `expanduser` ignora
+  `HOME` y toma `USERPROFILE`: las dos funciones daban carpetas distintas. En Linux y macOS nada cambia.
+- `test-scan-secrets-cache.sh` reproduce el caso en Linux: un `expanduser` que no lee `HOME`. Mutacion
+  `estado-sin-home`.
+
+## [2.128.0] - 2026-12-21
+Integra cuatro PR que solo chocaban con main en la version y el CHANGELOG: #129, #130 y #131
+(migrar-tier2), #132 (candado de run-tests) y #133 (test-step8-tomados en Windows). Cada uno conserva
+su entrada abajo, con la version que traia.
+
+### PR #129 (era 2.109.0)
+`/migrar-tier2-3t` mandaba texto de `_learnings.md` al fichero equivocado. `destino_de()` solo miraba
+`<!-- regla: -->` y el primer `[[learnings/x]]` de la linea, y nunca el enlace propio con que abre
+una linea de indice (`- [Titulo](learnings/x.md) — ...`). Medido en otro proyecto el 2026-12-09:
+14 de 63 lineas migrables iban a un tema ajeno (el citado de paso) y 153 de 156 lineas con solo
+enlace propio salian `no-migrable`, aunque su fichero existia.
+
+#### Fixed
+- `migrar-tier2.py`: el destino de una linea de `_learnings.md` es su enlace propio
+  `[T](learnings/x.md)`. Sin el, en un punto de lista manda el `[[...]]` final (donde lo ponen
+  `learning.add` y la orden de enlace) y en una fila de tabla la primera celda-enlace.
+  El enlace propio vale tambien con `./learnings/x.md` y con `learnings/x.md#ancla`.
+- `migrar-tier2.py` `titulo()`: no corta dentro de un enlace `[texto](ruta)`. Con un titulo de
+  enlace largo, el corte caia dentro y la linea acortada perdia su ruta; ahora el enlace queda
+  entero aunque la linea pase del limite. El defecto ya existia, pero el arreglo anterior hace
+  migrables muchas lineas que abren con enlace propio, y es ahi donde aparece.
+- `test-migrar-tier2.sh` seccion 11: enlace propio + `[[otro]]` de paso, solo enlace propio, punto
+  del Quick Reference que termina en `Ver [[tema]]`, una fila de tabla de control, `#ancla`, `./`
+  y un titulo de enlace largo. Cinco mutaciones nuevas en `m_migrar_tier2.py`.
+
+### PR #131 (era 2.112.0)
+#### Fixed
+- `migrar-tier2.py --aviso` ignoraba un `--destinos` mal formado y salia 0 sin decir nada
+  (p-d55711dd7d). Ahora valida la lista como el plan, tambien sin carpeta de memoria y con un
+  prefijo que casa con dos lineas largas de `_learnings.md`, y escribe el mismo error por stderr
+  (`migrar-tier2: --destinos: ...`). Sigue saliendo 0: un aviso no tumba el arranque, y el
+  arranque de sesion no pasa `--destinos`.
+
+### PR #130 (era 2.110.0, va dentro de #131)
+`migrar-tier2.py` dejaba lineas largas de `_learnings.md` sin ninguna via soportada, y al migrar
+filas de una tabla sin cabecera escribia etiquetas falsas en Tier 3. Medido el 2026-12-09 en un
+proyecto real: 59 lineas atrapadas (filas de tabla sin enlace y parrafos de secciones legacy
+fechadas) y unas 330 etiquetas falsas en unos 175 topics tras un solo `--apply` de 2.89.0.
+
+#### Fixed
+- `cabecera_de_tabla()` solo toma la primera fila del bloque `|` como cabecera si la sigue una fila
+  separadora (`|---|`). Antes, en la tabla de Topic Files (sin cabecera) la primera fila es una
+  regla, y cada celda movida se escribia como `> **<regla ajena entera>:** texto`. Sin cabecera, la
+  cita va sin etiqueta. Una tabla con `|---|` sigue llevando el nombre de su columna.
+- Un parrafo de prosa de una seccion `## ` (`**Titulo.** cuerpo`, sin vineta) ya es migrable, con
+  o sin enlace propio. No cuentan los encabezados (un `## ` largo es el ancla de
+  `learning.patch --seccion`), las tablas, citas, comentarios, lineas sangradas, bloques de codigo,
+  el preambulo antes del primer `## ` ni Quick Reference, Topic Files y Related. El aviso de
+  arranque cuenta lo mismo.
+- Si el corte del titulo deja fuera el enlace de la linea (un parrafo con `[[learnings/x]]` en el
+  caracter 1277), el enlace se anade al final de la linea corta, o de la ultima celda recortada:
+  la linea no pierde su destino.
+
+#### Added
+- `--destinos <tsv>`: filas `<prefijo><TAB><topic>` que dan destino a lineas largas sin enlace. La
+  linea acortada lleva `[[learnings/<topic>]]` en la misma escritura y con el mismo respaldo.
+  Sale 2 sin escribir con un TSV mal formado (sin TAB, `<topic>` sin cambiar, topic inexistente,
+  prefijo de menos de 8 caracteres o que casa con dos lineas largas). Un prefijo que ya no casa
+  solo avisa, asi que la misma lista se puede pasar otra vez.
+- El dry-run imprime, bajo cada fila de tabla o parrafo sin enlace, la fila lista para el TSV
+  (`    destino (fila para --destinos, cambia <topic>): ...`). `/migrar-tier2-3t` la ensena, pide el
+  topic a la persona y repite el dry-run con `--destinos` antes del si. Sus bloques de Step 1 y
+  Step 3 pasan la lista (`--destinos`) cuando existe, y Step 0 borra la de una corrida anterior.
+- Una linea con TAB: la fila propuesta usa solo el texto antes del primer TAB (un campo del TSV no
+  puede llevarlo); si ese trozo no da un prefijo unico, no hay fila.
+- `test-migrar-tier2.sh` secciones 11 y 12 (la 12 ejecuta los bloques de la plantilla) y un caso
+  de cabecera en la 9. Con el `migrar-tier2.py` de
+  2.89.0 (y su plantilla) fallan 30 comprobaciones.
+
+### PR #132 (era 2.114.0)
+El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas las suites.
+
+#### Fixed
+- `tools/run-tests.sh` ya no quita el candado de una corrida viva desde otro espacio de pids
+  (`p-d4a09292da`). Caso real, 2026-12-09: el sandbox de codex (bwrap `--unshare-pid`) comparte
+  `/tmp` con el anfitrion. Dentro, el pid de una corrida viva del anfitrion no existia: `kill -0` lo
+  dio por muerto, le quito el candado y dejo escrito su propio pid, 2, que en el anfitrion es
+  kthreadd; las corridas del anfitrion lo quitaban luego por «reusado». Dos suites a la vez y un
+  mutation-check de 7,6 h. Volvio a pasar el 2026-12-11, con la suite de otra rama. Ahora el
+  candado guarda tambien el espacio de pids de su dueno (`ns`), y el dueno toca un `latido` cada 2 s.
+  Si el dueno muere sin soltarlo (kill -9), su latido, que lo ve en su espacio, quita el candado. Al
+  salir, una corrida suelta el candado solo si es suyo por pid Y por espacio: en dos sandboxes el
+  mismo numero (2, el del bwrap) es de procesos distintos, y una corrida que esperaba borraba al
+  morir el candado vivo de la otra.
+  - Mismo espacio, o sin `/proc/self/ns` (macOS, Git Bash): como antes.
+  - Desde el espacio raiz, un candado de otro espacio: se busca en `/proc` el proceso de ese
+    espacio con ese pid de dentro (`NSpid`); si esta, se espera, sin comparar su hora (un dueno en un
+    sandbox con el `/proc` del anfitrion guarda la de otro proceso); si no, se quita. Un
+    candado sin `ns` cuyo pid y hora casan con un proceso anidado es de una corrida vieja dentro de
+    un sandbox: se espera.
+  - Desde dentro de un sandbox no se ven los demas espacios: un candado de otro espacio, o sin `ns`
+    (del anfitrion con una version vieja), se espera y nunca se quita, tampoco con el latido parado:
+    un dueno congelado (Ctrl-Z al grupo) y uno muerto con todo su sandbox se ven igual, y robar al
+    congelado dejaria dos corridas a la vez (decision del usuario, d214). El aviso dice como quitarlo
+    a mano si su dueno ya no existe.
+- `tools/test-run-tests.sh`: seccion nueva. Lector en un sandbox: dueno vivo con `ns`, dueno vivo
+  sin `ns`, latido viejo (espera y dice como quitarlo a mano), latido fresco (y al matar al lector,
+  con el mismo pid que el dueno, el candado ajeno sigue) y dueno muerto con kill -9 cuyo latido
+  quita el candado. Lector en el anfitrion (solo en el espacio raiz; si no,
+  SKIP): dueno vivo en un sandbox, ese dueno muerto, dueno viejo sin `ns` dentro de un sandbox, y
+  dueno vivo en un sandbox sin `/proc` propio.
+  Mas dos asertos: el dueno guarda su `ns` y su latido. Crea el otro espacio con `unshare -Urpf` o
+  con un bwrap (el del PATH o el que trae codex); sin ninguno, SKIP. Los candados de prueba que
+  imitan a una corrida de hoy llevan `ns`, asi la suite tambien pasa dentro de un sandbox. Contra el
+  `run-tests.sh` de 2.103.0 fallan 18 asertos.
+- `tools/mutation-check.sh`: once mutaciones nuevas del espacio de pids y del latido; las de
+  «candado muerto bloquea» y «pid reusado espera» apuntan a las lineas nuevas.
+
+#### Limites
+- Los turnos de la cola no guardan su espacio de pids: un sandbox puede borrar el turno vivo de
+  una corrida del anfitrion y desordenar la cola. El candado sigue dejando una corrida a la vez.
+- Un candado sin `ns` (de una version vieja) cuyo dueno murio no lo quita un lector dentro de un
+  sandbox: un sandbox no quita un candado que no ve como suyo (decision del usuario, d214). Lo
+  quita la siguiente corrida del anfitrion, o a mano: el aviso dice como.
+- Si muere el sandbox entero de un dueno (con su latido), un lector dentro de otro sandbox espera
+  hasta que una corrida del anfitrion lo quite (al momento) o alguien lo borre a mano; el aviso
+  dice como.
+
+### PR #133 (era 2.117.0)
+`test-step8-tomados.sh` en verde en Windows. Tras 2.104.0 (el aviso del Step 8), platforms en main
+(run 49135746772) daba 4 fallas de 15 en Windows: la prueba aislaba el home con `HOME`, pero
+`tomados.ruta_marcas` usaba `os.path.expanduser("~")`, que en Windows ignora `HOME` y toma
+`USERPROFILE`; y la prueba calculaba la ruta esperada en forma de Git Bash (`/tmp/...`) mientras
+Python la ve nativa (`C:\...`).
+
+#### Fixed
+- `tomados.ruta_marcas` y la carpeta de sesiones de `marcar-retomar.py` leen `HOME` si esta puesto,
+  como el hook `tomado-por.sh` (`$HOME/.claude/projects`), y normalizan la ruta con `abspath`.
+- `test-step8-tomados.sh` codifica el proyecto y compara las rutas de la seccion 8 en forma nativa
+  en Windows (`cygpath -w`), la misma que ve el hook con el cwd nativo de Claude Code.
+## [2.127.0] - 2026-12-21
+El arranque de sesion tardaba 7-9 s con memorias grandes y se cortaba a los 10 s: medido en uso real, el
+9,3 % de los arranques de 30 dias (90 de 969) empezo sin reglas ni avisos. El tiempo estaba en tres
+scripts que releian o recalculaban de mas. La salida no cambia.
+
+### Changed
+- `scan-secrets.py`: un prefiltro salta el texto que no puede contener ningun patron, y una cache salta
+  los archivos que ya salieron limpios. Un patron nuevo o editado sin literal declarado apaga el
+  prefiltro entero y se barre todo. La cache va por ruta, tamano, mtime, ctime e inodo, y se tira si
+  cambia el script.
+- `journal-compact.py`: al buscar un pendiente en los mensuales solo parsea las filas que citan su id.
+- `journal-compact.py` y `learnings-migracion.py`: el primer bloque de codigo se busca una vez por
+  archivo, no una vez por regla.
+
+### Added
+- `THREET_SCAN_CACHE=0` apaga la cache y el prefiltro de `scan-secrets.py`: el barrido de antes.
+- `tools/bench/`: compara dos versiones del plugin (misma salida, `ident.py`; tiempo, `hooks_paired.py`)
+  sobre memorias sinteticas (`mkfixture.py`). Comandos en `tools/bench/README.md`.
+- `test-scan-secrets-cache.sh`, `test-monthly-rows-solo.sh`, `test-regla-reescribible.sh` y 21 casos en
+  `mutation-check.sh`.
+
+### Notas
+- Cambia una garantia: `scan-secrets.py` escribe su cache aun con `--count` o en seco. Va en
+  `~/.claude/projects/<proyecto>/.scan-secrets-cache.json`, nunca en `memory/`, y no guarda texto ni
+  secretos. En Windows la cache va apagada a proposito: ahi Python da la fecha de creacion como ctime, y
+  una edicion con el mtime restaurado pasaria sin verse. El prefiltro si corre.
+- Arranque completo, mediana de 15 rondas intercaladas en una maquina Linux con carga, sobre copias de
+  memorias reales: 3,6 a 2,1 s (28 MB), 8,9 a 3,1 s (59 MB) y 9,6 a 2,7 s (95 MB). La de 95 MB no llega a
+  la meta de 2,5 s que nos pusimos. Una memoria pequena no cambia (1,5 s). El primer arranque tras
+  actualizar llena la cache: 8,5 a 4,1 s (59 MB, 5 rondas). macOS y Windows: sin medir.
+- Esas memorias y los registros de uso real son privados. Con memorias sinteticas, que cualquiera puede
+  generar (`mkfixture.py` y `hooks_paired.py --target session-start --reps 15`): L, 9,9 a 3,5 s; XL, 11,9
+  a 4,1 s.
+- Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`); 2.125.0 y
+  2.126.0 no tocan esos scripts. Los comparadores de hooks por evento y de `/checkpoint-3t` aun no estan en
+  `tools/bench/`.
+
+## [2.126.0] - 2026-12-21
+`hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
+plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 8
+de 19 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
+sesion habia leido el mensaje: el id iba en el tool_use (un `cat` por SSH), salia despues del
+frontmatter, sin `.md` (`=== <id>`) o en un listado `<id> | bandeja_tema: X`. Ademas tomaba el
+primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.
+
+### Fixed
+- `_tema_bandeja` vale, en este orden: el tema en la misma linea del id (una palabra); el de un
+  frontmatter, si la mencion es cabecera (`<ruta>/<id>.md`, `=== <id>`; no dentro de un campo
+  `bandeja_*:` de otro mensaje), entre las dos solo hay lineas `---`, `bandeja_*:` o vacias, y el
+  tool_use no nombra solo otros `<id>.md`; o, si el tool_use nombra N archivos `<id>.md` (o
+  `<id>*.md`) y la respuesta trae N temas al principio de linea, el del lugar del id. Lee tambien las lineas numeradas de Read. Si nada cuadra, no adivina.
+- Medido en 1392 lecturas (un id de bandeja en una transcripcion; 523 ids distintos) de 119
+  transcripciones de ese proyecto. Las 313 lecturas que salen con tema, con el codigo viejo o el
+  nuevo, se compararon con el `bandeja_tema` real: 257 bien y 0 mal (2.103.0: 107 bien y 39 mal).
+  De las primeras ordenes de bandeja, 19 de 19 con su tema (antes 11). 28 lecturas que el codigo
+  viejo acertaba sin evidencia quedan sin tema.
+
+### Added
+- `test-hilo-objetivo.sh` seccion 7b (19 casos; 11 caen sobre 2.103.0) y 16 mutaciones
+  `objetivo-bandeja-*` en `tools/mutaciones/m_hilo.py`.
+
+## [2.125.0] - 2026-12-20
+`snippet.tarea_principal` ya no frena un `Proximo paso` que cita el mismo pendiente que la `Tarea
+principal:` y, ademas, su plan. Medido en un proyecto del usuario (2026-12-07 a 2026-12-20): de 41
+cierres con el check en SALTADO, 4 eran este caso. El agente solo copio el plan a la linea, sin cambiar
+la tarea ni el estado.
+
+### Fixed
+- El plan del `Proximo paso` no cuenta como «otra cosa» si el paso cita un pendiente que la `Tarea
+  principal:` ya cita. Un paso que cita solo un plan, u otro pendiente, sigue frenando.
+
+Repetidos los 20 cierres reales de esa regla: dejan de frenar los 4 falsos y 2 mas en los que la regla
+disparo por el plan. En esos 2 el agente mejoro el estado al corregir, pero esta regla no es la que
+detecta ese defecto. Ningun otro bloqueo cambia.
+
+## [2.124.0] - 2026-12-19
+El hook de cierre callaba si no reconocia la ficha, y el snippet no se pegaba: la plantilla manda
+esperar a que el hook lo pida. El hueco es de 2.33.0, pero se noto a diario desde el 2026-12-18, cuando
+los agentes pasaron a escribir la ficha por Bash en vez de con Write. Medido en un proyecto del usuario:
+426 cierres desde el 2026-11-20, 31 sin snippet, 23 de ellos por este hueco (16 el 2026-12-19).
+
+### Fixed
+- `checkpoint-close-guard.sh` resuelve `$PWD`, `$(pwd)`, `$HOME` y `$CLAUDE_PROJECT_DIR` en la ruta de la
+  ficha (14 de los 23).
+- Con un `/checkpoint-3t` y sin ficha reconocida, la busca por el `session_id` de su frontmatter: el
+  script dentro de un bucle, o un segundo checkpoint que no lo vuelve a correr (9 de los 23). No la toma
+  si sigue con el placeholder de Step 8 o no cambio desde que empezo el checkpoint: va a la mitad.
+- Si Step 8b corrio y tampoco aparece, bloquea una vez y pide la ruta literal, en vez de callar.
+
+Repetidas 859 paradas reales: las 23 se detectan, y las que ya se revisaban no cambian.
+
+## [2.123.0] - 2026-12-19
+`_revisar` admite una hora (`_revisar: 2026-12-18 10:30_`) y la ficha guarda el `session_id` de la
+sesion que retoma. Los pide un servicio que cada 15 minutos despierta los pendientes que vencen.
+
+### Added
+- `pendiente.add`, `pendiente.window` y `pendiente.block` aceptan `--revisar "AAAA-MM-DD HH:MM"` (hora
+  local). El emisor y el compactador rechazan una hora irreal. `_creado` y `_retomar` siguen sin hora.
+- `marcar-retomar.py` la acepta en la linea de estado: `Esperando a <quien> (revisar AAAA-MM-DD HH:MM)`.
+- `stamp-hilo.py` escribe `retoma: <session_id>` junto a `hilo_retoma`, si la ficha anterior lo tiene.
+- `test-revisar-hora.sh`. Su caso 4 recorre las regex de `_revisar:` de bin/ y falla si una no ve la hora.
+
+### Fixed
+- Cinco lectores exigian `_` justo tras la fecha: con hora, el pendiente quedaba «sin fecha» en
+  silencio. Los que trabajan por dia ignoran la hora.
+
+Un compactador anterior a esta version manda a cuarentena un evento con hora: actualiza todas las
+instalaciones que escriben en la misma memoria antes de usarla.
+
+## [2.122.0] - 2026-12-19
+Lo que espera a otra persona queda con fecha en `_revisar` y sin `_retomar`. Antes, un pendiente
+marcado en un cierre y bloqueado despues conservaba la marca con la fecha de aquel dia, y quien lee
+solo los campos lo veia como «toca hoy» sin nada que hacer. Dos casos reales de otro proyecto: uno
+bloqueado una hora despues de marcarlo, y otro al dia siguiente que llevaba casi dos meses asi.
+
+### Changed
+- `pendiente.block` y `pendiente.window` quitan `_retomar` si la linea queda con un `_revisar`
+  posterior a la fecha del evento. Los eventos llevan `quita_retomar`; los anteriores, sin ese
+  campo, se aplican como antes.
+- `marcar-retomar.py` (Step 8a2) lee tambien la linea de estado: con `Esperando a <quien> (revisar
+  F) — …` bloquea el pendiente hasta F, y con `Aparcado hasta F — …` le pone esa ventana, si no lo
+  estaba ya (`⏳`). Si la fecha ya llego o el pendiente tiene otro `_revisar` futuro, solo avisa.
+- `marcar-retomar.py` no marca un paso `_bloqueado` cuya espera sigue viva. Con el `_revisar` ya
+  pasado si lo marca: el paso es mirar si llego lo que esperaba.
+
+Las marcas que ya existen en pendientes bloqueados no se limpian solas.
 
 ## [2.107.0] - 2026-12-10
 `test-checkpoint-close-guard.sh` fallaba en macOS desde 2.99.0 (platforms en main): el bash 3.2

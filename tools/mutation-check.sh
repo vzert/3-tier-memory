@@ -17,8 +17,12 @@
 #       (p-3a58571ac9). Sirve para ver caer los casos nuevos sin correr los 440; la corrida completa
 #       sigue siendo la que vale antes de un PR. Si no casa con ningun caso, sale con error: un
 #       "DISCRIMINAN (de 0)" pareceria verde sin haber probado nada.
+#       MUT_PARTE=i/M   solo la parte i (desde 0) de M: el CI reparte los casos entre maquinas.
+#       MUT_CLASE=plugin|tools   solo los caso() o solo los caso_tools().
+#       MUT_ENTERA=1    corre cada suite hasta el final aunque su aserto ya haya caido.
 # Entra en el runner, y un arnes que nadie corre se pudre. En serie tardaba 41 min en ubuntu con 236
-# casos (2026-10-14; ~2,5 min con 24 el 2026-09-29): el CI lo corre con MUT_JOBS=4. Si una mutacion deja de aplicarse porque el fuente cambio, esto se pone ROJO con
+# casos (2026-10-14; ~2,5 min con 24 el 2026-09-29): el CI lo reparte en varias maquinas
+# (MUT_PARTE) y cada suite para al caer su aserto (tools/corta-al-caer.py). Si una mutacion deja de aplicarse porque el fuente cambio, esto se pone ROJO con
 # "SIN PROBAR" y hay que actualizar el mutador — no es ruido, es que el arnes dejo de verificar lo
 # que dice verificar, que es el fallo que este fichero existe para evitar.
 #
@@ -65,6 +69,12 @@ fi
 [ -f tools/tmp-propio.sh ] && . tools/tmp-propio.sh && tmp_propio_avisos
 SRC="plugins/3-tier-memory/bin"
 MUT="tools/mutaciones"
+CORTA="${CORTA:-$PWD/tools/corta-al-caer.py}"   # para la suite al caer su aserto
+case "${MUT_CLASE:-}" in ''|plugin|tools) ;; *) echo "ERROR mutation-check: MUT_CLASE=$MUT_CLASE no es plugin ni tools" >&2; exit 2 ;; esac
+PARTE="${MUT_PARTE:-0/1}"
+if ! printf '%s' "$PARTE" | grep -qE '^[0-9]+/[1-9][0-9]*$' || [ "${PARTE%/*}" -ge "${PARTE#*/}" ]; then
+  echo "ERROR mutation-check: MUT_PARTE=$PARTE no es i/M con i < M" >&2; exit 2
+fi
 PEND=0; TOTAL=0
 
 # Tandas en paralelo (MUT_JOBS=N). Por que: con 227 casos en serie el arnes paso de ~2,5 min a 41 min
@@ -76,7 +86,8 @@ case "$JOBS" in ''|*[!0-9]*|0) JOBS=1 ;; esac
 if [ "$JOBS" -gt 1 ] && [ -z "${MUT_SHARD:-}" ]; then
   W=$(mktemp -d); k=0
   while [ "$k" -lt "$JOBS" ]; do
-    MUT_SHARD="$k/$JOBS" bash "$0" > "$W/$k" 2>&1 &
+    # Con MUT_PARTE=i/M, las tandas de esta maquina son las i, i+M, i+2M... de M*JOBS.
+    MUT_TANDA=1 MUT_SHARD="$(( k * ${PARTE#*/} + ${PARTE%/*} ))/$(( JOBS * ${PARTE#*/} ))" bash "$0" > "$W/$k" 2>&1 &
     k=$(( k + 1 ))
   done
   wait
@@ -100,9 +111,11 @@ if [ "$JOBS" -gt 1 ] && [ -z "${MUT_SHARD:-}" ]; then
   echo
   if [ "$MALAS" -gt 0 ]; then echo "TANDAS ROTAS: $MALAS de $JOBS"; exit 1; fi
   if [ "$T" -eq 0 ] && [ -n "${MUT_SOLO:-}" ]; then echo "MUT_SOLO NO CASA CON NINGUN CASO: «${MUT_SOLO}»"; exit 1; fi
+  if [ "$T" -eq 0 ]; then echo "NINGUN CASO QUE CORRER"; exit 1; fi
   if [ "$P" -eq 0 ]; then echo "LAS EVALUABLES DISCRIMINAN (de $T)"; else echo "SIN ACLARAR: $P de $T"; fi
   exit $(( P > 0 ))
 fi
+[ -z "${MUT_PARTE:-}" ] || MUT_SHARD="${MUT_SHARD:-$PARTE}"
 IDX=-1
 # Dentro de una tanda: 0 si este caso le toca, 1 si es de otra.
 mio() {
@@ -118,6 +131,7 @@ solo() {
 }
 
 caso() {  # etiqueta | fichero a mutar | mutador | suite | aserto que DEBE caer | [arg del mutador]
+  [ "${MUT_CLASE:-plugin}" = plugin ] || return 0
   mio || return 0
   solo "$1" || return 0
   local et="$1" f="$2" m="$3" suite="$4" espera="$5" arg="${6:-}"
@@ -135,7 +149,7 @@ caso() {  # etiqueta | fichero a mutar | mutador | suite | aserto que DEBE caer 
     0\ *) printf '  ?? %-30s LA MUTACION NO SE APLICO (%s) -> SIN PROBAR\n' "$et" "$n"
           PEND=$(( PEND + 1 )); rm -rf "$(dirname "$D")"; return ;;
   esac
-  local out rc; out=$(cd "$D" && bash "$D/$suite" 2>&1); rc=$?
+  local out rc; out=$(cd "$D" && python3 "$CORTA" "$espera" bash "$D/$suite" 2>&1); rc=$?
   # Un aserto SALTADO no es un aserto vacuo: no llego a correr. En Git Bash el caso "sin jq" se
   # salta porque un `bash.exe` con el PATH reducido no encuentra sus DLL, asi que ahi no hay nada
   # que mutar. Confundir "no evaluable aqui" con "no discrimina" seria acusar al aserto de algo
@@ -163,6 +177,7 @@ caso() {  # etiqueta | fichero a mutar | mutador | suite | aserto que DEBE caer 
 # Igual que caso(), pero para un script de tools/ (no de bin/): muta una copia de tools/<f> y corre
 # la suite de tools/ con RUN_TESTS (u otra variable, la 7a) apuntando a la copia.
 caso_tools() {  # etiqueta | fichero de tools/ | mutador | suite de tools/ | aserto | arg | [variable]
+  [ "${MUT_CLASE:-tools}" = tools ] || return 0
   mio || return 0
   solo "$1" || return 0
   local et="$1" f="$2" m="$3" suite="$4" espera="$5" arg="${6:-}" var="${7:-RUN_TESTS}"
@@ -173,7 +188,7 @@ caso_tools() {  # etiqueta | fichero de tools/ | mutador | suite de tools/ | ase
     0\ *) printf '  ?? %-30s LA MUTACION NO SE APLICO (%s) -> SIN PROBAR\n' "$et" "$n"
           PEND=$(( PEND + 1 )); rm -rf "$D"; return ;;
   esac
-  local out rc; out=$(env "$var=$D/$f" bash "tools/$suite" 2>&1); rc=$?
+  local out rc; out=$(env "$var=$D/$f" python3 "$CORTA" "$espera" bash "tools/$suite" 2>&1); rc=$?
   # Como en caso(): una linea `SKIP ... <aserto>` dice que ese aserto no se evalua aqui. Faltaba, y en
   # ubuntu la mutacion del TZ (la hora sale de /proc) salia como aserto vacuo (adversario, 2.63.6).
   # Mayusculas y al inicio de la linea: un "skip" dentro de otro aserto no cuenta. Y si el aserto
@@ -310,6 +325,22 @@ caso "objetivo: comando local se salta" pendientes_afines.py m_hilo.py $TO "un c
 caso "objetivo: el argumento" pendientes_afines.py m_hilo.py $TO "hilo_objetivo es el argumento del comando" objetivo-comando-entero
 caso "objetivo: comando sin texto se salta" pendientes_afines.py m_hilo.py $TO "otro comando sin texto se salta" objetivo-sin-saltar-comando
 caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "primera_orden tambien salta" objetivo-sin-proyecto
+caso "objetivo: tema en la respuesta del tool_use" pendientes_afines.py m_hilo.py $TO "id en el tool_use, tema en su tool_result" objetivo-bandeja-sin-uso
+caso "objetivo: tema de otra herramienta" pendientes_afines.py m_hilo.py $TO "el tema de otra herramienta no se presta" objetivo-bandeja-uso-ajeno
+caso "objetivo: tema del lugar del id" pendientes_afines.py m_hilo.py $TO "dos archivos: el tema del lugar del id" objetivo-bandeja-orden
+caso "objetivo: archivo sin tema no presta" pendientes_afines.py m_hilo.py $TO "el archivo del id sin tema" objetivo-bandeja-sin-cuadrar
+caso "objetivo: temas en linea no cuadran" pendientes_afines.py m_hilo.py $TO "temas dentro de una linea que no cuadran" objetivo-bandeja-sin-cuenta
+caso "objetivo: tema sin prosa en medio" pendientes_afines.py m_hilo.py $TO "prosa entre la cabecera del id" objetivo-bandeja-con-prosa
+caso "objetivo: mencion en un campo bandeja_*" pendientes_afines.py m_hilo.py $TO "id solo en el bandeja_responde_a de otro" objetivo-bandeja-en-campo
+caso "objetivo: mencion en prosa no es cabecera" pendientes_afines.py m_hilo.py $TO "id citado en una frase" objetivo-bandeja-mencion-prosa
+caso "objetivo: el id en el tool_use deja su frontmatter" pendientes_afines.py m_hilo.py $TO "nombre armado con variable" objetivo-bandeja-lo-nombra
+caso "objetivo: archivo con comodin" pendientes_afines.py m_hilo.py $TO "archivo nombrado con comodin" objetivo-bandeja-comodin
+caso "objetivo: tool_use que nombra otro archivo" pendientes_afines.py m_hilo.py $TO "el tool_use leyo otro archivo" objetivo-bandeja-nombrados
+caso "objetivo: tema en linea es una palabra" pendientes_afines.py m_hilo.py $TO "frontmatter aplanado" objetivo-bandeja-resto-linea
+caso "objetivo: listado id | tema" pendientes_afines.py m_hilo.py $TO "listado id . bandeja_tema" objetivo-bandeja-sin-linea
+caso "objetivo: tema tras === <id>" pendientes_afines.py m_hilo.py $TO "nombre armado con variable" objetivo-bandeja-solo-md
+caso "objetivo: separador corta el tema" pendientes_afines.py m_hilo.py $TO "separador === <otro id> en medio" objetivo-bandeja-separador
+caso "objetivo: tema leido con Read" pendientes_afines.py m_hilo.py $TO "lectura con Read" objetivo-bandeja-sin-read
 TH=test-hilo-hermanos.sh
 caso "sello: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TH "stamp-hilo sella con Proyecto: delante" sello-sin-proyecto
 caso "sello: desde Retomamos:" pendientes_afines.py m_hilo.py $TH "devuelve el snippet desde Retomamos:" sello-proyecto-entero
@@ -328,6 +359,8 @@ caso "principal: linea que no la nombra" pendientes_afines.py m_tarea_principal.
 caso "principal: hijo que vuelve antes" pendientes_afines.py m_tarea_principal.py $TT "estado de un hijo que vuelve despues" tp-hijo-antes
 caso "principal: empate aparcado/esperando" pendientes_afines.py m_tarea_principal.py $TT "empate: Esperando a con la fecha comun pasa" tp-empate-primero
 caso "principal: empate solo la misma fecha" pendientes_afines.py m_tarea_principal.py $TT "sin empate: Esperando a con la fecha del aparcado bloquea" tp-empate-cualquier-fecha
+caso "principal: plan del mismo pendiente" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con el mismo pendiente y su plan: pasa" tp-plan-mismo-id
+caso "principal: plan sin pendiente frena" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con solo un plan, sin pendiente: bloquea" tp-plan-siempre
 caso "principal: cerrada sin sigue" pendientes_afines.py m_tarea_principal.py $TT "cerrada sin sigue con otro hijo abierto: bloquea" tp-cerrada-sin-sigue
 caso "principal: cerrada con el recibido abierto" pendientes_afines.py m_tarea_principal.py $TT "abierta que menciona algo cerrado" tp-cerrada-rec-abierto
 caso "principal: cerrada con un plan recibido" pendientes_afines.py m_tarea_principal.py $TT "plan recibido abierto con una fase cerrada" tp-cerrada-plan
@@ -407,6 +440,18 @@ caso "extras: no ESPERA_AJENA" pendientes_afines.py m_hilo.py $T "lo ya verifica
 caso "extras: filtrados van a quedan" pendientes_afines.py m_hilo.py $T "las siete van a quedan" extras-filtra-quedan
 caso "hilo: Bash con barras invertidas" pendientes_afines.py m_hilo.py $T "Bash con barras invertidas escribe la ficha" bash-sin-barras
 caso "hilo: message no-objeto" pendientes_afines.py m_hilo.py $T "message no-objeto: stamp-hilo sella sin traceback" message-no-dict
+# 2.130.0 (p-35c3a70dee): la ficha escrita con la ruta en una variable o creada desde Python.
+caso "ruta en variable: sin variables" pendientes_afines.py m_escrituras_bash.py test-escrituras-bash.sh "sella la nueva" sin-variables
+caso "ruta en variable: rechazado" pendientes_afines.py m_escrituras_bash.py test-escrituras-bash.sh "el usuario lo rechazo" sin-resultado
+caso "ruta en variable: nombre partido" pendientes_afines.py m_escrituras_bash.py test-escrituras-bash.sh "el slug en variable, la ruta en el destino" filtro-nombre-entero
+caso "ruta en variable: leer con <" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "cat < .OLD" leer-es-escribir
+caso "ruta en variable: cuerpo de heredoc" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "el cuerpo de un heredoc no son comandos" heredoc-son-comandos
+caso "ruta en variable: condicional" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "reasignada con condicion: no se sabe" condicional-se-sabe
+caso "ruta en variable: subshell" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "la de un subshell no sale" subshell-comparte
+caso "ruta en variable: [[ > ]]" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "compara" corchetes-redirigen
+caso "ruta en variable: Python corrige" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "crea la nueva y corrige la anterior" python-corrige-cuenta
+caso "ruta en variable: sin export" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "sin export, Python no la ve" python-ve-lo-no-exportado
+caso "ruta en variable: parametro" escrituras_bash.py m_escrituras_bash.py test-escrituras-bash.sh "el parametro de una funcion no es la global" parametro-es-global
 caso "hilo: audit del caso 5 colapsado" checkpoint-audit.py m_hilo.py $T "colapsado con un heredado hacible: SALTADO snippet.hilo" audit-colapsado-sin-hilo
 caso "decision del usuario: aviso del audit" checkpoint-audit.py m_hilo.py test-ninguno-bloqueo.sh "POR-DISEÑO snippet.ninguno_bloqueo" audit-sin-ninguno-bloqueo
 caso "decision del usuario: origen en research" checkpoint-audit.py m_hilo.py test-ninguno-bloqueo.sh "POR-DISEÑO snippet.ninguno_bloqueo" ninguno-bloqueo-solo-sesion
@@ -510,6 +555,14 @@ caso "--hoy sin semana ISO"     marcar-retomar.py m_marcar_retomar.py $T "marcar
 caso "--hoy guiones sueltos"    marcar-retomar.py m_marcar_retomar.py $T "marcar-retomar --hoy 2026-1016 sale 2" guiones-sueltos
 caso "retomar consumido"        marcar-retomar.py m_marcar_retomar.py $T "A ya no tiene _retomar" sin-quitar
 caso "quitar sin guardia"       journal-compact.py m_marcar_retomar.py $T "un --quitar con otra ficha tampoco la toca" quitar-sin-guardia
+caso "block deja la marca"      journal-compact.py m_marcar_retomar.py $T "block .fecha por defecto.: sin _retomar" block-deja-marca
+caso "block pasado la quita"    journal-compact.py m_marcar_retomar.py $T "block con fecha pasada: la marca se queda" block-sin-fecha
+caso "block de evento viejo"    journal-compact.py m_marcar_retomar.py $T "un evento anterior .sin quita_retomar. no toca la marca" block-evento-viejo
+caso "window deja la marca"     journal-compact.py m_marcar_retomar.py $T "window futura: sin _retomar" window-deja-marca
+caso "estado no aparca"         marcar-retomar.py m_marcar_retomar.py $T "bloqueado por quien y con su fecha" estado-no-aparca
+caso "estado pisa _revisar"     marcar-retomar.py m_marcar_retomar.py $T "y lo conserva" estado-pisa-revisar
+caso "marca un bloqueado"       marcar-retomar.py m_marcar_retomar.py $T "sin _revisar: sin marca" marca-bloqueado
+caso "bloqueado vencido"        marcar-retomar.py m_marcar_retomar.py $T "_revisar pasado: se marca" bloqueado-vencido
 T=test-fecha-iso.sh
 caso "emisor sin regex de fecha" journal-emit.py m_fecha_iso.py $T "pendiente.add --creado 20261016: error" sin-regex
 caso "compactador sin regex"    journal-compact.py m_fecha_iso.py $T "creado ancho: la cuarentena es por la fecha, no error-interno" sin-regex
@@ -703,6 +756,11 @@ caso "migrar aviso sin destino"    migrar-tier2.py m_migrar_tier2.py test-migrar
 caso "migrar aviso padre sin id"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "aviso: calla con una sub-vineta cuyo padre no tiene _id" aviso-vineta-padre-sin-id
 caso "migrar enlace sin orden"     migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "sin enlace: dos ordenes, una por linea" enlace-sin-orden
 caso "migrar enlace sin seccion"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "la orden impresa la acepta el emisor" enlace-sin-seccion
+caso "migrar destino sin propio"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "solo enlace propio: se mueve a solo.md" destino-sin-propio
+caso "migrar destino primer enlace" migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "Quick Reference: manda el Ver \[\[tema\]\] final" destino-primer-enlace
+caso "migrar destino ultimo tabla"  migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "fila de tabla: manda la primera celda-enlace" destino-ultimo-en-tabla
+caso "migrar propio ancla punto"    migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "enlace propio con #ancla: va a ancla.md" propio-sin-ancla-ni-punto
+caso "migrar titulo parte enlace"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "el titulo largo no parte su enlace" titulo-parte-enlace
 caso "ninguno plan sin prefijo"  checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "ligado con plan-<nombre>" plan-sin-prefijo
 caso "ninguno plan enlace"       checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "forma \[\[\.\./plans" plan-enlace-estricto
 caso "ninguno plan sin corte"    checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "antes de 2.63.33" plan-sin-corte
@@ -882,12 +940,47 @@ caso "peer sin marca"          checkpoint-close-guard.sh $L test-checkpoint-clos
 caso "peer nombre sin dir"     checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "marca sin direccion" peer-nombre-sin-dir
 caso "peer marca rota vale"    checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "address que no es texto" peer-marca-rota-vale
 caso "peer marca null vale"    checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "address null" peer-marca-null-vale
+caso "ficha sin PWD"            checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha con PWD: bloquea" sin-pwd
+caso "ficha PWD es el cwd"      checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "PWD tras un cd" pwd-es-cwd
+caso "ficha sin pwd subshell"   checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha con pwd en subshell" sin-dolar-pwd
+caso "ficha sin sello"          checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "segundo checkpoint sin reimprimir" sin-sello
+caso "ficha sin mtime"          checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha sin cambios desde el checkpoint" sin-mtime
+caso "ficha con placeholder"    checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "placeholder de Step 8: calla" con-placeholder
+caso "ficha ausente calla"      checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "pide la ruta literal" calla-sin-ficha
+caso "ficha ausente a mitad"    checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "checkpoint a la mitad" bloquea-a-mitad
 
 # Filtro de ignoradas de checkpoint-commit.py (issue #11): cada pieza del arreglo con su aserto.
 I=m_commit_ignoradas.py; C=test-checkpoint-commit.sh
 caso "applied/ versionado aborta"  checkpoint-commit.py $I $C "commitea aunque applied/ tenga archivos versionados" sin-no-index
 caso "no-index pierde versionado"  checkpoint-commit.py $I $C "un archivo versionado que casa con un patron sigue entrando" sin-add-n
 caso "add -n sin esperar al lock"  checkpoint-commit.py $I $C "con index.lock ajeno: entra el versionado" sin-reintento
+
+# F1a, scan-secrets.py: cada caso rompe una pieza que evita que un secreto quede sin mirar.
+SC=m_scan_secrets_cache.py; SCT=test-scan-secrets-cache.sh
+caso "scan: sin literal ghr"      scan-secrets.py $SC $SCT "literal necesario: GitHub token" sin-literal-ghr
+caso "scan: sin literal slack"    scan-secrets.py $SC $SCT "literal necesario: Slack token" sin-literal-slack
+caso "scan: sin raros unicode"    scan-secrets.py $SC $SCT "los caracteres que IGNORECASE empareja con ASCII" sin-raros-unicode
+caso "scan: patron sin literal"   scan-secrets.py $SC $SCT "la copia con el patron nuevo" patron-sin-literal-no-apaga
+caso "scan: clave sin ctime"      scan-secrets.py $SC $SCT "la edicion con mtime restaurado se ve" sin-ctime
+caso "scan: cachea lo reciente"   scan-secrets.py $SC $SCT "reciente.md NO esta en la cache" sin-reciente
+caso "scan: firma sin codigo"     scan-secrets.py $SC $SCT "script con un patron mas" firma-sin-codigo
+caso "scan: cache otra version"   scan-secrets.py $SC $SCT "firma de otra version: se ignora" cache-otra-version
+caso "scan: cache otra memoria"   scan-secrets.py $SC $SCT "memoria distinta: se ignora" cache-otra-memoria
+caso "scan: cachea hallazgos"     scan-secrets.py $SC $SCT "NUNCA guarda el archivo con hallazgo" cachea-hallazgos
+caso "scan: interruptor ignorado" scan-secrets.py $SC $SCT "=off, =no y =false tambien la apagan" interruptor-ignorado
+caso "scan: estado sin HOME"     scan-secrets.py $SC $SCT "con expanduser distinto de HOME" estado-sin-home
+
+# F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
+caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
+caso "solo: exige _id: pid"     journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-exige-forma
+caso "find con otro id"         journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "find_monthly_row = referencia" find-solo-otro-id
+caso "cita con otro id"         journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "fila_mensual_que_cita = referencia" cita-solo-otro-id
+caso "colkey conserva marcas"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "_colkey = original para cada caracter" colkey-conserva-marcas
+caso "colkey cache por largo"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "_colkey = original" colkey-cache-por-largo
+caso "primer bloque: <= i"      journal-compact.py      m_compact_rapido.py  test-regla-reescribible.sh  "regla_reescribible = referencia" primer-bloque-igual
+caso "primer bloque: el ultimo" journal-compact.py      m_compact_rapido.py  test-regla-reescribible.sh  "primer_bloque_abierto" primer-bloque-ultimo
+caso "migracion: bloque en 0"   learnings-migracion.py  m_compact_rapido.py  test-regla-reescribible.sh  "stdout, stderr, rc y arbol" migracion-bloque-cero
+caso "migracion: bloque seccion" learnings-migracion.py m_compact_rapido.py  test-regla-reescribible.sh  "stdout, stderr, rc y arbol" migracion-bloque-de-seccion
 
 echo
 echo "run-tests.sh (p-46153b135b): una suite que sale 0 sin su linea de resumen es FALLA"
@@ -919,6 +1012,20 @@ caso_tools "sin hora es reusado"    run-tests.sh m_run_tests.py test-run-tests.s
 caso_tools "hora en el TZ del lector" run-tests.sh m_run_tests.py test-run-tests.sh "un lector con otro TZ que el dueno no le roba el candado" hora-con-tz-local
 caso_tools "no guarda la hora"      run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su hora" sin-escribir-hora
 caso_tools "sin --con-candado"     run-tests.sh m_run_tests.py test-run-tests.sh "los tres mutation-check corren su cuerpo" sin-con-candado
+# p-d4a09292da: dueno y lector en espacios de pids distintos. Sin un espacio de pids creable (macOS,
+# Windows, Linux sin unshare ni bwrap), o fuera del espacio raiz para los que miran desde el
+# anfitrion, la seccion imprime SKIP con su aserto.
+caso_tools "ns: pid de otro espacio"  run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-ignorado
+caso_tools "ns: sandbox roba"         run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-sin-raiz-muerto
+caso_tools "ns: sin ns como antes"    run-tests.sh m_run_tests.py test-run-tests.sh "desde un sandbox no se roba el candado sin ns" sin-ns-como-antes
+caso_tools "ns: dueno viejo anidado"  run-tests.sh m_run_tests.py test-run-tests.sh "el candado sin ns de un dueno vivo dentro de un sandbox se respeta" anidado-viejo-ignorado
+caso_tools "ns: muerto bloquea"       run-tests.sh m_run_tests.py test-run-tests.sh "el candado de un dueno muerto de otro espacio de pids no bloquea" ns-muerto-espera
+caso_tools "ns: no lo guarda"         run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su espacio de pids" ns-sin-escribir
+caso_tools "ns: sin /proc propio"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno vivo en un sandbox con el /proc del anfitrion se respeta" ns-compara-hora
+caso_tools "ns: latido no limpia"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno muerto con kill -9: su latido quita el candado" latido-no-limpia
+caso_tools "ns: sin aviso a mano"     run-tests.sh m_run_tests.py test-run-tests.sh "y dice como quitarlo a mano" sin-aviso-a-mano
+caso_tools "ns: suelta sin ns"        run-tests.sh m_run_tests.py test-run-tests.sh "al morir esperando, no borra el candado ajeno" suelta-sin-ns
+caso_tools "ns: sin latido"           run-tests.sh m_run_tests.py test-run-tests.sh "y su latido" sin-latido
 # 2026-10-28: la cola de turnos por orden de llegada y los avisos de quien espera.
 caso_tools "cola: sin cola"         run-tests.sh m_run_tests.py test-run-tests.sh "quien llego despues no toma el candado libre" sin-cola
 caso_tools "cola: muerto frena"     run-tests.sh m_run_tests.py test-run-tests.sh "el turno de una corrida muerta no frena la cola" turno-muerto-vivo
@@ -946,6 +1053,12 @@ caso_tools "SKIP tapa FALLA en caso" mutation-check.sh m_mutation_check.py test-
 caso_tools "SKIP tapa FALLA en tools" mutation-check.sh m_mutation_check.py test-mutation-filtro.sh "caso_tools: SKIP y FALLA del mismo aserto" skip-tapa-falla-tools MUTATION_CHECK
 caso_tools "se relanza sin fin"    mutation-check.sh m_mutation_check.py test-run-tests.sh "un relanzado que no ve el candado no se relanza sin fin" relanza-sin-fin MUTATION_CHECK
 # p-3a58571ac9: MUT_SOLO filtra por etiqueta.
+# 2026-12-22: el corte al caer el aserto y el reparto entre maquinas.
+caso_tools "no corta al caer"      corta-al-caer.py m_corta.py test-mutation-filtro.sh "corta: no corre lo que sigue al aserto" no-corta CORTA
+caso_tools "corta con otro aserto" corta-al-caer.py m_corta.py test-mutation-filtro.sh "corta: otro FALLA no la para" corta-con-cualquiera CORTA
+caso_tools "corta y da rc 0"       corta-al-caer.py m_corta.py test-mutation-filtro.sh "corta: sale 1 al cortar" corta-rc-cero CORTA
+caso_tools "TEST_JOBS pierde fallos" run-tests.sh m_run_tests.py test-run-tests.sh "TEST_JOBS: y el rc es 1" par-pierde-fallos
+caso_tools "parte ignorada"        mutation-check.sh m_mutation_check.py test-mutation-filtro.sh "MUT_PARTE: cada caso corre en una sola parte" parte-ignorada MUTATION_CHECK
 caso_tools "MUT_SOLO no filtra"    mutation-check.sh m_mutation_check.py test-mutation-filtro.sh "MUT_SOLO: un caso que no casa no corre" solo-no-filtra MUTATION_CHECK
 
 echo
@@ -953,5 +1066,7 @@ echo
 if [ "$TOTAL" -eq 0 ] && [ -n "${MUT_SOLO:-}" ] && [ -z "${MUT_SHARD:-}" ]; then
   echo "MUT_SOLO NO CASA CON NINGUN CASO: «${MUT_SOLO}»"; exit 1
 fi
+# Una tanda del agregador puede quedar vacia; una corrida suelta (o una parte en serie), no.
+if [ "$TOTAL" -eq 0 ] && [ -z "${MUT_TANDA:-}" ]; then echo "NINGUN CASO QUE CORRER"; exit 1; fi
 if [ "$PEND" -eq 0 ]; then echo "LAS EVALUABLES DISCRIMINAN (de $TOTAL)"; else echo "SIN ACLARAR: $PEND de $TOTAL"; fi
 exit $(( PEND > 0 ))

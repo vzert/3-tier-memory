@@ -41,7 +41,7 @@ pendientes_afines.py, "El hilo".
 Si la seccion esta vacia o dice solo el placeholder (`<filled in Step 8>`), no imprime nada y
 sale con codigo 1 — Step 8a todavia no corrio.
 
-Cabecera segun el modo (2.108.0). el usuario lee «🔁 Siguiente sesión — copia y pega» como «este
+Cabecera segun el modo (2.131.0). el usuario lee «🔁 Siguiente sesión — copia y pega» como «este
 agente termino, cierra la pestaña». En la sesion f4583cc3 (2026-12-09) un agente imprimio, solo
 para revisarla, la ficha de TRASPASO de otro hilo; el guardia de cierre le exigio pegarla al final
 y el usuario cerro el agente con su fase 5 abierta. Desde entonces:

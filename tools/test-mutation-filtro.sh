@@ -9,6 +9,8 @@
 # sella-huellas: no (trabaja en un temporal propio)
 set -u
 MC="${MUTATION_CHECK:-$(cd "$(dirname "$0")" && pwd)/mutation-check.sh}"
+CORTA="${CORTA:-$(cd "$(dirname "$0")" && pwd)/corta-al-caer.py}"; export CORTA
+unset MUT_SOLO MUT_CLASE MUT_PARTE MUT_SHARD MUT_ENTERA MUT_JOBS   # las de la corrida que lanza esta prueba
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 pass=0; fail=0
 chk() { if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok  $1"; else fail=$((fail+1)); echo "  FALLA $1: esperaba '$2', salio '$3'"; fi; }
@@ -67,6 +69,81 @@ while IFS= read -r l; do
   chk "aviso $n: con locale UTF-8 imprime el aviso" "MUT_SOLO NO CASA CON NINGUN CASO: «^no-existe\$»" "$out"
   chk "aviso $n: sale 1" "1" "$rc"
 done < "$T/aviso.sh"
+
+echo "== corta-al-caer.py: para la suite al caer su aserto (2026-12-22) =="
+# corta <aserto> <suite>: deja la salida en $T/c.out y el rc en CRC.
+corta() { python3 "$CORTA" "$1" bash "$2" > "$T/c.out" 2>&1; CRC=$?; }
+printf 'trap "echo limpio > %q" EXIT\necho "  ok  uno"\necho "  FALLA el aserto X: esperaba 1"\nsleep 3\necho siguiente\nexit 7\n' "$T/trap" > "$T/larga.sh"
+corta "el aserto X" "$T/larga.sh"
+chk "corta: no corre lo que sigue al aserto" "0" "$(grep -c siguiente "$T/c.out")"
+chk "corta: la linea FALLA sale" "1" "$(grep -c 'FALLA el aserto X' "$T/c.out")"
+chk "corta: sale 1 al cortar" "1" "$CRC"
+corta "el aserto Y" "$T/larga.sh"
+chk "corta: otro FALLA no la para" "1" "$(grep -c siguiente "$T/c.out")"
+chk "corta: sin cortar, el rc es el de la suite" "7" "$CRC"
+corta "uno" "$T/larga.sh"
+chk "corta: el aserto en una linea ok no la para" "1" "$(grep -c siguiente "$T/c.out")"
+MUT_ENTERA=1 corta "el aserto X" "$T/larga.sh"
+chk "corta: con MUT_ENTERA corre entera" "1" "$(grep -c siguiente "$T/c.out")"
+if [ "$(uname -s)" = Linux ] || [ "$(uname -s)" = Darwin ]; then
+  rm -f "$T/trap"; corta "el aserto X" "$T/larga.sh"
+  chk "corta: la suite cortada corre su trap" "limpio" "$(cat "$T/trap" 2>/dev/null)"
+fi
+
+echo "== MUT_PARTE y MUT_CLASE: el reparto entre maquinas =="
+# El arnes real sin su candado y con siete casos falsos del plugin y dos de tools.
+P="$T/mini"; mkdir -p "$P/tools/mutaciones" "$P/plugins/3-tier-memory/bin" "$P/plugins/3-tier-memory/templates" "$P/plugins/3-tier-memory/commands"
+cp "$T/mut/m.py" "$P/tools/mutaciones/"
+cp "$T/src/obj.sh" "$T/src/falla-solo.sh" "$P/plugins/3-tier-memory/bin/"; cp "$T/src/obj.sh" "$T/src/falla-solo.sh" "$P/tools/"
+{ echo 'set -u'; sed -n '/^# --- hasta aqui el candado/,/^echo "Cada comprobacion/p' "$MC"
+  for i in 1 2 3 4 5 6 7; do echo "caso c$i obj.sh m.py falla-solo.sh 'el aserto X'"; done
+  for i in 1 2; do echo "caso_tools t$i obj.sh m.py falla-solo.sh 'el aserto X'"; done
+  tail -8 "$MC"; } > "$P/mc.sh"
+mini() { ( cd "$P" && env "$@" bash mc.sh 2>&1 ); }
+casos() { awk '$1 == "ok" {print $2}' | sort | tr '\n' ' '; }
+TODOS="c1 c2 c3 c4 c5 c6 c7 t1 t2 "
+chk "sin MUT_PARTE corren todos" "$TODOS" "$(mini MUT_JOBS=2 | casos)"
+chk "MUT_PARTE: cada caso corre en una sola parte (2 tandas)" "$TODOS" \
+  "$(for i in 0 1 2; do mini MUT_JOBS=2 MUT_PARTE=$i/3; done | casos)"
+chk "MUT_PARTE: cada caso corre en una sola parte (en serie)" "$TODOS" \
+  "$(for i in 0 1 2; do mini MUT_PARTE=$i/3; done | casos)"
+chk "MUT_CLASE=plugin: solo los caso()" "c1 c2 c3 c4 c5 c6 c7 " "$(mini MUT_JOBS=2 MUT_CLASE=plugin | casos)"
+chk "MUT_CLASE=tools: solo los caso_tools()" "t1 t2 " "$(mini MUT_JOBS=2 MUT_CLASE=tools | casos)"
+for malo in 3/3 1 a/b 1/0; do
+  chk "MUT_PARTE=$malo sale con error" "2" "$(mini MUT_PARTE=$malo >/dev/null; echo $?)"
+done
+chk "MUT_CLASE desconocida sale con error" "2" "$(mini MUT_CLASE=otra >/dev/null; echo $?)"
+sed -i.bak '/^caso/d' "$P/mc.sh"
+chk "una corrida sin ningun caso no es verde" "1" "$(mini MUT_JOBS=2 >/dev/null; echo $?)"
+chk "una corrida sin ningun caso no es verde (en serie)" "1" "$(mini MUT_CLASE=tools >/dev/null; echo $?)"
+
+echo "== huella-ci.sh: que cambios obligan a repetir un trabajo =="
+HU="$(cd "$(dirname "$0")" && pwd)/huella-ci.sh"
+if [ -f "$HU" ]; then
+  H="$T/hu"; mkdir -p "$H/tools/mutaciones" "$H/plugins/3-tier-memory/bin" "$H/.github/workflows"
+  cp "$HU" "$H/tools/"; cp "$MC" "$H/tools/mutation-check.sh"; echo a > "$H/tools/run-tests.sh"
+  echo a > "$H/tools/mutaciones/m_run_tests.py"; echo a > "$H/tools/mutaciones/m_del_plugin.py"
+  echo a > "$H/plugins/3-tier-memory/bin/x.py"; echo a > "$H/README.md"; echo a > "$H/.github/workflows/tests.yml"
+  g() { git -C "$H" -c user.name=x -c user.email=x@x -c commit.gpgsign=false -c core.hooksPath=/dev/null -c core.autocrlf=false "$@" >/dev/null 2>&1; }
+  g init; g add -A; g commit -m a
+  huellas() { for c in suites plugin tools; do bash "$H/tools/huella-ci.sh" "$c"; done; }
+  huellas > "$T/h0"
+  # cambia <fichero> <linea>: que huellas cambian al anadir esa linea (y lo deshace).
+  cambia() {
+    echo "$2" >> "$H/$1"; g add -A; g commit -m b; huellas > "$T/h1"; g reset --hard HEAD~1
+    local i=0 c; for c in suites plugin tools; do i=$((i+1)); [ "$(sed -n ${i}p "$T/h0")" = "$(sed -n ${i}p "$T/h1")" ] || printf '%s ' "$c"; done
+  }
+  chk "las tres huellas salen, y son distintas" "3" "$(grep -E '^[0-9a-f]{40}' "$T/h0" | sort -u | wc -l | tr -d ' ')"
+  chk "huella: el README solo repite las suites" "suites " "$(cambia README.md b)"
+  chk "huella: un script del plugin no repite los casos de tools" "suites plugin " "$(cambia plugins/3-tier-memory/bin/x.py b)"
+  chk "huella: un mutador del plugin, tampoco" "suites plugin " "$(cambia tools/mutaciones/m_del_plugin.py b)"
+  chk "huella: un caso nuevo del plugin, tampoco" "suites plugin " "$(cambia tools/mutation-check.sh 'caso "x" a.py m_x.py test-x.sh "y"')"
+  chk "huella: un caso_tools nuevo repite todo" "suites plugin tools " "$(cambia tools/mutation-check.sh 'caso_tools "x" run-tests.sh m_run_tests.py test-x.sh "y"')"
+  chk "huella: el arnes repite todo" "suites plugin tools " "$(cambia tools/mutation-check.sh 'JOBS=9')"
+  chk "huella: el runner repite todo" "suites plugin tools " "$(cambia tools/run-tests.sh b)"
+  chk "huella: un mutador de tools repite todo" "suites plugin tools " "$(cambia tools/mutaciones/m_run_tests.py b)"
+  chk "huella: el workflow repite todo" "suites plugin tools " "$(cambia .github/workflows/tests.yml b)"
+fi
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

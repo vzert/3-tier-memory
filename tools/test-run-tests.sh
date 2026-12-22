@@ -124,6 +124,21 @@ for ult in "RESULT pass=1 fail=0 skip=3" "RESULT: pass=1 fail=0 skip=10" "PASS=5
 done
 chk "una suite roja sigue siendo FALLA" "FALLA" "$(veredicto "$T/roja.sh")"
 
+# 2026-12-22: TEST_JOBS=N corre N suites a la vez. Mismo veredicto y mismo orden que en serie, y una
+# suite que falla no se pierde. Una copia en un repo minimo con cuatro suites; las de tools/ no existen.
+echo "== TEST_JOBS: varias suites a la vez =="
+RP="$T/repo-par"; mkdir -p "$RP/tools" "$RP/plugins/3-tier-memory/bin" "$T/binp"; cp "$RT" "$RP/tools/run-tests.sh"
+printf '#!/bin/sh\nexit 1\n' > "$T/binp/claude"; chmod +x "$T/binp/claude"
+for s in a b c d; do printf 'sleep 0.5; echo "pass=1 fail=0"\n' > "$RP/plugins/3-tier-memory/bin/test-$s.sh"; done
+printf 'echo "se rompio aqui"; echo "pass=1 fail=1"; exit 1\n' > "$RP/plugins/3-tier-memory/bin/test-b.sh"
+printf 'echo "RESULT pass=1 fail=0 skip=3"\n' > "$RP/plugins/3-tier-memory/bin/test-c.sh"
+par() { TEST_JOBS="$1" RUN_MUTATION=0 PATH="$T/binp:$PATH" bash "$RP/tools/run-tests.sh" 2>/dev/null | sed -E 's/ +[0-9]+s / /; /^lentas/d; /^bash /d'; }
+par 1 > "$T/par1"; par 3 > "$T/par3"
+chk "con TEST_JOBS=3 sale lo mismo que en serie" "" "$(diff "$T/par1" "$T/par3")"
+chk "TEST_JOBS: la suite rota sale FALLA con su salida" "1" "$(grep -A1 'FALLA test-b' "$T/par3" | grep -c 'se rompio aqui')"
+chk "TEST_JOBS: y el resumen la nombra" "1" "$(grep '^HAY FALLOS' "$T/par3" | grep -c 'test-b')"
+chk "TEST_JOBS: y el rc es 1" "1" "$(TEST_JOBS=3 RUN_MUTATION=0 PATH="$T/binp:$PATH" bash "$RP/tools/run-tests.sh" >/dev/null 2>&1; echo $?)"
+
 # p-524e2a5bf7: dos corridas completas a la vez dejaban al Mac sin memoria. Una COPIA de run-tests.sh
 # en un repo minimo: su unica suite que corre (test-lenta) anota ini/fin en un registro; las demas
 # no existen y fallan al instante. RUN_TESTS_CANDADO propio: el candado de la corrida que lanzo esta
@@ -136,6 +151,12 @@ printf '[ -n "${QUIEN:-}" ] && echo "$QUIEN" >> "%s"; echo ini >> "%s"; sleep 1;
   > "$R/plugins/3-tier-memory/bin/test-lenta.sh"
 printf '#!/bin/sh\nexit 1\n' > "$T/bin/claude"; chmod +x "$T/bin/claude"   # sin el CLI real: no tarda
 CAND="$T/candado"
+# Espacio de pids de esta prueba (vacio sin /proc/self/ns). Un candado que dejo una corrida de hoy lo
+# lleva (2.114.0); nsdehoy lo pone en los candados de prueba que imitan a una corrida de esta
+# maquina. Sin el, desde dentro de un sandbox (donde corre el revisor externo) un candado no se
+# juzga: se espera, y los casos de pid muerto o reusado no se podrian probar ahi.
+MIO=$(readlink /proc/self/ns/pid 2>/dev/null)
+nsdehoy() { [ -z "$MIO" ] || echo "$MIO" > "$CAND/ns"; }
 # termina <pid> <segundos>: 0 si el proceso acaba a tiempo; si no, lo mata y devuelve 1.
 termina() {
   local i=0
@@ -176,7 +197,7 @@ chk "y suelta el candado al terminar" "no" "$([ -e "$CAND" ] && echo si || echo 
 
 # Un candado de una corrida muerta (kill -9) no bloquea para siempre.
 bash -c 'exit 0' & muerto=$!; wait "$muerto"
-mkdir "$CAND"; echo "$muerto" > "$CAND/pid"; : > "$T/registro"
+mkdir "$CAND"; echo "$muerto" > "$CAND/pid"; nsdehoy; : > "$T/registro"
 completa "$T/c"; c=$LANZADO
 chk "con el candado de un pid muerto, la corrida no se queda esperando" "0" "$(termina "$c" 30; echo $?)"
 chk "y corre su suite" "ini fin" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
@@ -190,7 +211,7 @@ if rm -f "$T/sonda/f" 2>/dev/null; then
   echo "  (sin probar aqui: chmod 555 no impide borrar; no cuenta) candado que no se puede quitar"
 else
   bash -c 'exit 0' & muerto=$!; wait "$muerto"
-  mkdir "$CAND"; echo "$muerto" > "$CAND/pid"; chmod 555 "$CAND"
+  mkdir "$CAND"; echo "$muerto" > "$CAND/pid"; nsdehoy; chmod 555 "$CAND"
   completa "$T/d"; d=$LANZADO
   chk "un candado abandonado que no se puede quitar no deja un bucle sin fin" "0" "$(termina "$d" 15; echo $?)"
   chk "y sale con error que lo dice" "1" "$(grep -c 'no puedo quitar el candado' "$T/d.err")"
@@ -220,7 +241,7 @@ RUN_TESTS_CANDADO="$T/no-existe/candado" RUN_TESTS_CANDADO_ESPERA=0.1 bash "$R/t
 TERMINA_RC=; termina "$h" 30; chk "y sale con rc 2" "0 2" "$? $TERMINA_RC"
 
 # Un pid 0 en el candado: kill -0 0 sale 0 y la corrida esperaba sin fin (adversario, ronda 5).
-mkdir "$CAND"; echo 0 > "$CAND/pid"; : > "$T/registro"
+mkdir "$CAND"; echo 0 > "$CAND/pid"; nsdehoy; : > "$T/registro"
 completa "$T/g"; g=$LANZADO
 chk "un candado con pid 0 cuenta como abandonado: no espera sin fin" "0" "$(termina "$g" 30; echo $?)"
 chk "y corre su suite" "ini fin" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
@@ -233,14 +254,14 @@ rm -rf "$CAND"
 sleep 60 & reusado=$!
 hora=$(bash "$R/tools/run-tests.sh" --hora-candado "$reusado")
 if [ -n "$hora" ]; then
-  mkdir "$CAND"; echo "$reusado" > "$CAND/pid"; echo "Thu Jan  1 00:00:00 1970" > "$CAND/arranque"
+  mkdir "$CAND"; echo "$reusado" > "$CAND/pid"; echo "Thu Jan  1 00:00:00 1970" > "$CAND/arranque"; nsdehoy
   : > "$T/registro"; TOPE=10; completa "$T/h"; h=$LANZADO; TOPE=
   chk "un pid reusado por otro proceso vivo (otra hora de arranque) no hace esperar sin fin" "0" "$(termina "$h" 30; echo $?)"
   chk "con el pid reusado, quita el candado y corre su suite" "ini fin" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
   chk "con el pid reusado, no se agota esperando y avisa que lo quita" "0 1" \
     "$(grep -c 'RUN_TESTS_CANDADO_TOPE' "$T/h.err") $(grep -c 'otro proceso reuso su pid' "$T/h.err")"
   rm -rf "$CAND"
-  mkdir "$CAND"; echo "$reusado" > "$CAND/pid"; echo "$hora" > "$CAND/arranque"; : > "$T/registro"
+  mkdir "$CAND"; echo "$reusado" > "$CAND/pid"; echo "$hora" > "$CAND/arranque"; nsdehoy; : > "$T/registro"
   completa "$T/i"; i=$LANZADO
   chk "un pid vivo con su misma hora de arranque es el dueno: espera" "1" "$(termina "$i" 4; echo $?)"
   chk "y no corre su suite con el dueno vivo" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
@@ -288,12 +309,185 @@ rm -rf "$CAND"
 # su hora de arranque: vive todo lo que haga falta y no corre nada.
 echo "== candado: cola de turnos por orden de llegada =="
 # duenofalso <pid>: deja el candado con ese pid y su hora, como lo deja una corrida que lo tomo.
-duenofalso() { mkdir -p "$CAND"; bash "$R/tools/run-tests.sh" --hora-candado "$1" > "$CAND/arranque"; echo "$1" > "$CAND/pid"; }
+duenofalso() { mkdir -p "$CAND"; bash "$R/tools/run-tests.sh" --hora-candado "$1" > "$CAND/arranque"; nsdehoy; echo "$1" > "$CAND/pid"; }
 # turnos: cuantos turnos hay en la cola. espera_turnos <n>: hasta que haya n (tope 10 s).
 turnos() { ls "$CAND.cola" 2>/dev/null | wc -l | tr -d ' '; }
 espera_turnos() { local i=0; while [ "$(turnos)" -lt "$1" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$(( i + 1 )); done; }
 # turno <pid> <segundos>: la ruta del turno que sacaria ese pid a esa hora (epoch).
 turno() { printf '%s/%010d-%010d' "$CAND.cola" "$2" "$1"; }
+# p-d4a09292da (2026-12-09): el sandbox de codex (bwrap --unshare-pid) comparte /tmp con el
+# anfitrion. Dentro, el pid de una corrida viva del anfitrion no existe: `kill -0` lo dio por muerto,
+# le quito el candado y dejo escrito su propio pid, 2, que en el anfitrion es kthreadd (vivo, otra
+# hora: "reusado"). Dos suites a la vez. Hace falta crear otro espacio de pids sin root: `unshare
+# -Urpf` o un bwrap (el del PATH o el que trae codex). Sin ninguno, no se prueba y no cuenta.
+echo "== candado: dueno y lector en espacios de pids distintos (p-d4a09292da) =="
+# La corrida que toma el candado guarda su espacio de pids: sin eso, lo de abajo no se activa nunca.
+if [ -n "$MIO" ]; then
+  : > "$T/registro"; completa "$T/ns0"; ns0=$LANZADO
+  n=0; while [ ! -s "$T/registro" ] && [ "$n" -lt 100 ]; do sleep 0.1; n=$(( n + 1 )); done
+  chk "la corrida que toma el candado guarda su espacio de pids" "$MIO" "$(cat "$CAND/ns" 2>/dev/null)"
+  chk "y su latido" "si" "$([ -f "$CAND/latido" ] && echo si || echo no)"
+  termina "$ns0" 30 >/dev/null
+  rm -rf "$CAND" "$CAND.cola"
+else
+  echo "  SKIP aqui no hay /proc/self/ns: la corrida que toma el candado guarda su espacio de pids"
+fi
+# ENPID_NP: igual, pero sin montar un /proc propio (dentro se ve el del anfitrion; codex lo permite).
+ENPID=""; ENPID_NP=""
+if [ "$(uname -s)" = Linux ]; then
+  if unshare -Urpf --kill-child --mount-proc true 2>/dev/null; then
+    ENPID="unshare -Urpf --kill-child --mount-proc"; ENPID_NP="unshare -Urpf --kill-child"
+  else
+    for b in "$(command -v bwrap 2>/dev/null)" \
+      "$(ls "$HOME"/.nvm/versions/node/*/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-*/vendor/*/codex-resources/bwrap 2>/dev/null | head -1)"; do
+      [ -n "$b" ] && [ -x "$b" ] && "$b" --unshare-pid --die-with-parent --dev-bind / / --proc /proc true 2>/dev/null \
+        && { ENPID="$b --unshare-pid --die-with-parent --dev-bind / / --proc /proc"
+             ENPID_NP="$b --unshare-pid --die-with-parent --dev-bind / /"; break; }
+    done
+  fi
+fi
+# SKIP con el texto de cada aserto: mutation-check los da por no evaluables aqui, no por vacuos.
+if [ -z "$ENPID" ]; then
+  echo "  SKIP aqui no puedo crear otro espacio de pids: desde otro espacio de pids no se roba el candado de un dueno vivo"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox no se roba el candado sin ns de un dueno vivo"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox, un latido viejo de otro espacio no quita el candado"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: un dueno muerto con kill -9: su latido quita el candado"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: una corrida de otro espacio con el mismo pid, al morir esperando, no borra el candado ajeno"
+fi
+# Los casos 2-4 miran desde el anfitrion: solo valen en el espacio raiz (no dentro del sandbox de un
+# revisor, donde la implementacion no ve los otros espacios y espera, que es lo que debe hacer).
+if [ -n "$ENPID" ] && [ "$MIO" != "pid:[4026531836]" ]; then
+  echo "  SKIP aqui no es el espacio de pids raiz: un dueno vivo dentro de otro espacio de pids se respeta desde el anfitrion"
+  echo "  SKIP aqui no es el espacio de pids raiz: el candado de un dueno muerto de otro espacio de pids no bloquea"
+  echo "  SKIP aqui no es el espacio de pids raiz: el candado sin ns de un dueno vivo dentro de un sandbox se respeta"
+  echo "  SKIP aqui no es el espacio de pids raiz: un dueno vivo en un sandbox con el /proc del anfitrion se respeta"
+fi
+if [ -n "$ENPID" ]; then
+  # El pid que tiene dentro una corrida lanzada detras de un bash intermedio (3 con bwrap, 2 con
+  # unshare -f). Nunca el 1: el init de un espacio no recibe SIGTERM de fuera sin manejador, y matar a
+  # quien espera (caso 1d) no probaria nada.
+  PIDDENTRO=$($ENPID bash -c 'bash -c "echo \$\$"; exit 0' 2>/dev/null)
+  # enpid <salida> <comando...>: el comando en un espacio de pids nuevo, en segundo plano, con la
+  # salida en <salida>.out/.err; su pid (el del lanzador, visto desde aqui) queda en LANZADO.
+  # Con setsid: su propio grupo de procesos. Matar solo al lanzador no siempre mata lo de dentro
+  # (medido con un bwrap dentro de otro: la corrida seguia y corria su suite despues).
+  enpid() {
+    local o="$1"; shift
+    # ENPID_ENV: variables de mas para esa corrida (VAR=valor, sin espacios).
+    RUN_TESTS_CANDADO="$CAND" RUN_TESTS_CANDADO_ESPERA=0.2 RUN_MUTATION=0 PATH="$T/bin:$PATH" \
+      env ${ENPID_ENV:-} setsid $ENPID "$@" >"$o.out" 2>"$o.err" &
+    LANZADO=$!
+  }
+  # termina_g <pid> <segundos>: como termina, pero si no acaba mata a todo su grupo.
+  termina_g() {
+    local i=0
+    while kill -0 "$1" 2>/dev/null; do
+      [ "$i" -ge $(( $2 * 5 )) ] && { kill -- "-$1" 2>/dev/null; wait "$1" 2>/dev/null; return 1; }
+      sleep 0.2; i=$(( i + 1 ))
+    done
+    wait "$1" 2>/dev/null; return 0
+  }
+  # 1. El caso real: el dueno vive fuera del sandbox; una corrida dentro no le roba.
+  sleep 120 & duenons=$!; duenofalso "$duenons"; echo "$MIO" > "$CAND/ns"
+  : > "$T/registro"
+  enpid "$T/n1" bash "$R/tools/run-tests.sh"; n1=$LANZADO
+  chk "desde otro espacio de pids no se roba el candado de un dueno vivo: espera" "1" "$(termina_g "$n1" 5; echo $?)"
+  chk "y no corre su suite con el dueno vivo" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+  chk "y no dice que lo quito" "0" "$(grep -c 'quito el candado' "$T/n1.err")"
+  chk "el candado sigue siendo del dueno" "$duenons" "$(cat "$CAND/pid" 2>/dev/null)"
+  # 1b. Igual, con un candado de antes de 2.114.0 (sin ns): la suite #123, robada desde codex el
+  # 2026-12-11 por la primera version de este arreglo.
+  rm -f "$CAND/ns"; : > "$T/registro"
+  enpid "$T/n1b" bash "$R/tools/run-tests.sh"; n1b=$LANZADO
+  chk "desde un sandbox no se roba el candado sin ns de un dueno vivo: espera" "1" "$(termina_g "$n1b" 5; echo $?)"
+  chk "y no corre su suite con ese candado sin ns" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+  kill "$duenons" 2>/dev/null; wait "$duenons" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
+  # 1c. Desde un sandbox no se ve a un dueno de otro espacio. Ni con su latido parado se quita: un
+  # dueno congelado (Ctrl-Z) y uno muerto se ven igual (decision del usuario, d214). Dice como
+  # quitarlo a mano. 20 s: la version anterior lo quitaba a los ~11 s (dos miradas de 5 s).
+  mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo 2 > "$CAND/pid"
+  touch -d "@$(( $(date +%s) - 600 ))" "$CAND/latido"; : > "$T/registro"
+  enpid "$T/n1c" bash "$R/tools/run-tests.sh"; n1c=$LANZADO
+  chk "desde un sandbox, un latido viejo de otro espacio no quita el candado: espera" "1" "$(termina_g "$n1c" 20; echo $?)"
+  chk "y no corre su suite con el latido viejo" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+  chk "y dice como quitarlo a mano" "1" "$(grep -c 'quitalo a mano: rm -rf' "$T/n1c.err")"
+  rm -rf "$CAND" "$CAND.cola"
+  mkdir "$CAND"; echo "pid:[1]" > "$CAND/ns"; echo "tics 1" > "$CAND/arranque"; echo "$PIDDENTRO" > "$CAND/pid"
+  touch "$CAND/latido"; : > "$T/registro"
+  enpid "$T/n1d" bash -c 'bash "$0"; exit $?' "$R/tools/run-tests.sh"; n1d=$LANZADO
+  # Lo matan mientras espera, a el solo (SIGTERM al bash de dentro: matar al grupo mata tambien al
+  # init del espacio y el kernel manda SIGKILL, sin trap). Su pid alli ($PIDDENTRO) es el del candado: al
+  # salir no lo borra, porque el candado es de otro espacio (revisor externo, ciclo 2).
+  sleep 3
+  chk "desde un sandbox, un latido fresco de otro espacio se respeta: espera" "si" "$(kill -0 "$n1d" 2>/dev/null && echo si || echo no)"
+  # El bash de dentro: del grupo de ese lanzador (setsid le dio grupo propio), el «bash» cuyo pid en su
+  # espacio es $PIDDENTRO, el del candado. Solo «bash» del grupo no basta: tambien lo son las subshells
+  # `$(...)` de la corrida, y matar una no corre el trap (dentro de un sandbox la mutacion salia vacua; revisor externo).
+  dentro=""
+  for p in $(grep -sH '' /proc/[0-9]*/stat | awk -v g="$n1d" '$2 == "(bash)" && $5 == g {sub(/.*:/, "", $1); print $1}'); do
+    [ "$(awk '/^NSpid:/ {print $NF}' "/proc/$p/status" 2>/dev/null)" = "$PIDDENTRO" ] && { dentro=$p; break; }
+  done
+  [ -n "$dentro" ] && kill -TERM "$dentro" 2>/dev/null
+  i=0; while [ -n "$dentro" ] && kill -0 "$dentro" 2>/dev/null && [ "$i" -lt 50 ]; do sleep 0.1; i=$(( i + 1 )); done
+  chk "una corrida de otro espacio con el mismo pid, al morir esperando, no borra el candado ajeno" "si" \
+    "$([ -n "$dentro" ] && [ -f "$CAND/pid" ] && [ "$(cat "$CAND/ns" 2>/dev/null)" = "pid:[1]" ] && echo si || echo no)"
+  termina_g "$n1d" 5 >/dev/null
+  rm -rf "$CAND" "$CAND.cola"
+  # 1e. El dueno muere con kill -9 (su trap no corre) y su latido sigue vivo: el latido lo ve morir y
+  # quita el candado, asi un lector dentro de un sandbox no espera a que envejezca (revisor externo,
+  # ronda 3 de 2.114.0). Sin esa limpieza, el lector esperaria siempre y aqui se agota a los 15.
+  ( RUN_TESTS_CANDADO="$CAND" exec bash "$R/tools/run-tests.sh" --con-candado \
+      bash -c 'echo $$ > "$0"; exec sleep 120' "$T/n1e.hijo" >/dev/null 2>&1 ) & n1edueno=$!
+  i=0; while { [ ! -s "$CAND/pid" ] || [ ! -f "$CAND/latido" ] || [ ! -s "$T/n1e.hijo" ]; } && [ "$i" -lt 100 ]; do sleep 0.1; i=$(( i + 1 )); done
+  kill -9 "$n1edueno" 2>/dev/null; wait "$n1edueno" 2>/dev/null
+  kill "$(cat "$T/n1e.hijo" 2>/dev/null)" 2>/dev/null
+  : > "$T/registro"
+  enpid "$T/n1e" bash "$R/tools/run-tests.sh"; n1e=$LANZADO
+  chk "un dueno muerto con kill -9: su latido quita el candado y el sandbox corre sin esperar a que envejezca" "0" "$(termina_g "$n1e" 15; echo $?)"
+  chk "y corre su suite tras la muerte del dueno" "ini fin" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+  rm -rf "$CAND" "$CAND.cola"
+  if [ "$MIO" = "pid:[4026531836]" ]; then
+    # 2. Al reves: el dueno vive dentro de un sandbox (su pid alli es pequeno); el anfitrion no lo
+    # confunde con el proceso que aqui tiene ese numero.
+    mkdir "$CAND"
+    enpid "$T/n2d" bash -c 'bash "$1" --hora-candado $$ > "$2/arranque"; readlink /proc/self/ns/pid > "$2/ns"; echo $$ > "$2/pid"; exec sleep 120' \
+      _ "$R/tools/run-tests.sh" "$CAND"; n2d=$LANZADO
+    i=0; while [ ! -s "$CAND/pid" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$(( i + 1 )); done
+    : > "$T/registro"; completa "$T/n2"; n2=$LANZADO
+    chk "un dueno vivo dentro de otro espacio de pids se respeta desde el anfitrion: espera" "1" "$(termina "$n2" 5; echo $?)"
+    chk "y no corre su suite con ese dueno vivo" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+    chk "y no dice que lo quito" "0" "$(grep -c 'quito el candado' "$T/n2.err")"
+    # 3. Ese dueno muere y deja el candado: el anfitrion lo quita, no espera para siempre.
+    kill -- "-$n2d" 2>/dev/null; wait "$n2d" 2>/dev/null
+    : > "$T/registro"; TOPE=15; completa "$T/n3"; n3=$LANZADO; TOPE=
+    chk "el candado de un dueno muerto de otro espacio de pids no bloquea: corre" "0 0" \
+      "$(termina "$n3" 30; echo $?) $(grep -c 'RUN_TESTS_CANDADO_TOPE' "$T/n3.err")"
+    chk "y corre su suite" "ini fin" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+    rm -rf "$CAND" "$CAND.cola"
+    # 4. Un dueno de antes de 2.114.0 dentro de un sandbox: candado sin ns, con su pid de dentro y su
+    # hora. El anfitrion lo reconoce por pid de dentro y hora, no por el numero.
+    mkdir "$CAND"
+    enpid "$T/n4d" bash -c 'bash "$1" --hora-candado $$ > "$2/arranque"; echo $$ > "$2/pid"; exec sleep 120' \
+      _ "$R/tools/run-tests.sh" "$CAND"; n4d=$LANZADO
+    i=0; while [ ! -s "$CAND/pid" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$(( i + 1 )); done
+    : > "$T/registro"; completa "$T/n4"; n4=$LANZADO
+    chk "el candado sin ns de un dueno vivo dentro de un sandbox se respeta desde el anfitrion: espera" "1" "$(termina "$n4" 5; echo $?)"
+    chk "y no corre su suite con ese dueno viejo vivo" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+    kill -- "-$n4d" 2>/dev/null; wait "$n4d" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
+    # 5. Un dueno de hoy en un sandbox SIN /proc propio: su `arranque` sale del /proc del anfitrion,
+    # el del proceso que aqui tiene su pid de dentro (kthreadd para el 2). Encontrado por su espacio
+    # y su pid de dentro, es el: no se compara la hora (adversario, ronda 3).
+    ENPID_G="$ENPID"; ENPID="$ENPID_NP"
+    enpid "$T/n5d" bash "$R/tools/run-tests.sh" --con-candado sleep 120; n5d=$LANZADO
+    ENPID="$ENPID_G"
+    i=0; while [ ! -s "$CAND/pid" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$(( i + 1 )); done
+    : > "$T/registro"; completa "$T/n5"; n5=$LANZADO
+    chk "un dueno vivo en un sandbox con el /proc del anfitrion se respeta desde el anfitrion: espera" "1" "$(termina "$n5" 5; echo $?)"
+    chk "y no corre su suite con ese dueno vivo sin /proc propio" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+    kill -- "-$n5d" 2>/dev/null; wait "$n5d" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
+  fi
+fi
+
 # Seis que llegan una por segundo con el candado tomado; el dueno suelta cuando la sexta ya tiene
 # turno. Sin cola gana la que despierta primero: el orden sale al azar (1 en 720).
 sleep 120 & dueno1=$!; duenofalso "$dueno1"
@@ -427,7 +621,7 @@ rm -rf "$CAND"
 
 # Un candado abandonado con el pid de una corrida muerta, y ese mismo pid heredado: no es de nadie.
 bash -c 'exit 0' & muerto=$!; wait "$muerto"
-mkdir "$CAND"; echo "$muerto" > "$CAND/pid"; : > "$T/registro"
+mkdir "$CAND"; echo "$muerto" > "$CAND/pid"; nsdehoy; : > "$T/registro"
 DUENO=$muerto; completa "$T/q" mutation-check.sh; q=$LANZADO; DUENO=
 chk "un dueno heredado que ya murio no vale: toma el candado" "0" "$(termina "$q" 30; echo $?)"
 chk "un dueno heredado que ya murio no vale: quita el abandonado y corre" "1 mc-ini mc-fin" \
