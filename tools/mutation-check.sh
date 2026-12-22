@@ -17,8 +17,12 @@
 #       (p-3a58571ac9). Sirve para ver caer los casos nuevos sin correr los 440; la corrida completa
 #       sigue siendo la que vale antes de un PR. Si no casa con ningun caso, sale con error: un
 #       "DISCRIMINAN (de 0)" pareceria verde sin haber probado nada.
+#       MUT_PARTE=i/M   solo la parte i (desde 0) de M: el CI reparte los casos entre maquinas.
+#       MUT_CLASE=plugin|tools   solo los caso() o solo los caso_tools().
+#       MUT_ENTERA=1    corre cada suite hasta el final aunque su aserto ya haya caido.
 # Entra en el runner, y un arnes que nadie corre se pudre. En serie tardaba 41 min en ubuntu con 236
-# casos (2026-10-14; ~2,5 min con 24 el 2026-09-29): el CI lo corre con MUT_JOBS=4. Si una mutacion deja de aplicarse porque el fuente cambio, esto se pone ROJO con
+# casos (2026-10-14; ~2,5 min con 24 el 2026-09-29): el CI lo reparte en varias maquinas
+# (MUT_PARTE) y cada suite para al caer su aserto (tools/corta-al-caer.py). Si una mutacion deja de aplicarse porque el fuente cambio, esto se pone ROJO con
 # "SIN PROBAR" y hay que actualizar el mutador — no es ruido, es que el arnes dejo de verificar lo
 # que dice verificar, que es el fallo que este fichero existe para evitar.
 #
@@ -65,6 +69,12 @@ fi
 [ -f tools/tmp-propio.sh ] && . tools/tmp-propio.sh && tmp_propio_avisos
 SRC="plugins/3-tier-memory/bin"
 MUT="tools/mutaciones"
+CORTA="${CORTA:-$PWD/tools/corta-al-caer.py}"   # para la suite al caer su aserto
+case "${MUT_CLASE:-}" in ''|plugin|tools) ;; *) echo "ERROR mutation-check: MUT_CLASE=$MUT_CLASE no es plugin ni tools" >&2; exit 2 ;; esac
+PARTE="${MUT_PARTE:-0/1}"
+if ! printf '%s' "$PARTE" | grep -qE '^[0-9]+/[1-9][0-9]*$' || [ "${PARTE%/*}" -ge "${PARTE#*/}" ]; then
+  echo "ERROR mutation-check: MUT_PARTE=$PARTE no es i/M con i < M" >&2; exit 2
+fi
 PEND=0; TOTAL=0
 
 # Tandas en paralelo (MUT_JOBS=N). Por que: con 227 casos en serie el arnes paso de ~2,5 min a 41 min
@@ -76,7 +86,8 @@ case "$JOBS" in ''|*[!0-9]*|0) JOBS=1 ;; esac
 if [ "$JOBS" -gt 1 ] && [ -z "${MUT_SHARD:-}" ]; then
   W=$(mktemp -d); k=0
   while [ "$k" -lt "$JOBS" ]; do
-    MUT_SHARD="$k/$JOBS" bash "$0" > "$W/$k" 2>&1 &
+    # Con MUT_PARTE=i/M, las tandas de esta maquina son las i, i+M, i+2M... de M*JOBS.
+    MUT_TANDA=1 MUT_SHARD="$(( k * ${PARTE#*/} + ${PARTE%/*} ))/$(( JOBS * ${PARTE#*/} ))" bash "$0" > "$W/$k" 2>&1 &
     k=$(( k + 1 ))
   done
   wait
@@ -100,9 +111,11 @@ if [ "$JOBS" -gt 1 ] && [ -z "${MUT_SHARD:-}" ]; then
   echo
   if [ "$MALAS" -gt 0 ]; then echo "TANDAS ROTAS: $MALAS de $JOBS"; exit 1; fi
   if [ "$T" -eq 0 ] && [ -n "${MUT_SOLO:-}" ]; then echo "MUT_SOLO NO CASA CON NINGUN CASO: «${MUT_SOLO}»"; exit 1; fi
+  if [ "$T" -eq 0 ]; then echo "NINGUN CASO QUE CORRER"; exit 1; fi
   if [ "$P" -eq 0 ]; then echo "LAS EVALUABLES DISCRIMINAN (de $T)"; else echo "SIN ACLARAR: $P de $T"; fi
   exit $(( P > 0 ))
 fi
+[ -z "${MUT_PARTE:-}" ] || MUT_SHARD="${MUT_SHARD:-$PARTE}"
 IDX=-1
 # Dentro de una tanda: 0 si este caso le toca, 1 si es de otra.
 mio() {
@@ -118,6 +131,7 @@ solo() {
 }
 
 caso() {  # etiqueta | fichero a mutar | mutador | suite | aserto que DEBE caer | [arg del mutador]
+  [ "${MUT_CLASE:-plugin}" = plugin ] || return 0
   mio || return 0
   solo "$1" || return 0
   local et="$1" f="$2" m="$3" suite="$4" espera="$5" arg="${6:-}"
@@ -135,7 +149,7 @@ caso() {  # etiqueta | fichero a mutar | mutador | suite | aserto que DEBE caer 
     0\ *) printf '  ?? %-30s LA MUTACION NO SE APLICO (%s) -> SIN PROBAR\n' "$et" "$n"
           PEND=$(( PEND + 1 )); rm -rf "$(dirname "$D")"; return ;;
   esac
-  local out rc; out=$(cd "$D" && bash "$D/$suite" 2>&1); rc=$?
+  local out rc; out=$(cd "$D" && python3 "$CORTA" "$espera" bash "$D/$suite" 2>&1); rc=$?
   # Un aserto SALTADO no es un aserto vacuo: no llego a correr. En Git Bash el caso "sin jq" se
   # salta porque un `bash.exe` con el PATH reducido no encuentra sus DLL, asi que ahi no hay nada
   # que mutar. Confundir "no evaluable aqui" con "no discrimina" seria acusar al aserto de algo
@@ -163,6 +177,7 @@ caso() {  # etiqueta | fichero a mutar | mutador | suite | aserto que DEBE caer 
 # Igual que caso(), pero para un script de tools/ (no de bin/): muta una copia de tools/<f> y corre
 # la suite de tools/ con RUN_TESTS (u otra variable, la 7a) apuntando a la copia.
 caso_tools() {  # etiqueta | fichero de tools/ | mutador | suite de tools/ | aserto | arg | [variable]
+  [ "${MUT_CLASE:-tools}" = tools ] || return 0
   mio || return 0
   solo "$1" || return 0
   local et="$1" f="$2" m="$3" suite="$4" espera="$5" arg="${6:-}" var="${7:-RUN_TESTS}"
@@ -173,7 +188,7 @@ caso_tools() {  # etiqueta | fichero de tools/ | mutador | suite de tools/ | ase
     0\ *) printf '  ?? %-30s LA MUTACION NO SE APLICO (%s) -> SIN PROBAR\n' "$et" "$n"
           PEND=$(( PEND + 1 )); rm -rf "$D"; return ;;
   esac
-  local out rc; out=$(env "$var=$D/$f" bash "tools/$suite" 2>&1); rc=$?
+  local out rc; out=$(env "$var=$D/$f" python3 "$CORTA" "$espera" bash "tools/$suite" 2>&1); rc=$?
   # Como en caso(): una linea `SKIP ... <aserto>` dice que ese aserto no se evalua aqui. Faltaba, y en
   # ubuntu la mutacion del TZ (la hora sale de /proc) salia como aserto vacuo (adversario, 2.63.6).
   # Mayusculas y al inicio de la linea: un "skip" dentro de otro aserto no cuenta. Y si el aserto
@@ -1022,6 +1037,12 @@ caso_tools "SKIP tapa FALLA en caso" mutation-check.sh m_mutation_check.py test-
 caso_tools "SKIP tapa FALLA en tools" mutation-check.sh m_mutation_check.py test-mutation-filtro.sh "caso_tools: SKIP y FALLA del mismo aserto" skip-tapa-falla-tools MUTATION_CHECK
 caso_tools "se relanza sin fin"    mutation-check.sh m_mutation_check.py test-run-tests.sh "un relanzado que no ve el candado no se relanza sin fin" relanza-sin-fin MUTATION_CHECK
 # p-3a58571ac9: MUT_SOLO filtra por etiqueta.
+# 2026-12-22: el corte al caer el aserto y el reparto entre maquinas.
+caso_tools "no corta al caer"      corta-al-caer.py m_corta.py test-mutation-filtro.sh "corta: no corre lo que sigue al aserto" no-corta CORTA
+caso_tools "corta con otro aserto" corta-al-caer.py m_corta.py test-mutation-filtro.sh "corta: otro FALLA no la para" corta-con-cualquiera CORTA
+caso_tools "corta y da rc 0"       corta-al-caer.py m_corta.py test-mutation-filtro.sh "corta: sale 1 al cortar" corta-rc-cero CORTA
+caso_tools "TEST_JOBS pierde fallos" run-tests.sh m_run_tests.py test-run-tests.sh "TEST_JOBS: y el rc es 1" par-pierde-fallos
+caso_tools "parte ignorada"        mutation-check.sh m_mutation_check.py test-mutation-filtro.sh "MUT_PARTE: cada caso corre en una sola parte" parte-ignorada MUTATION_CHECK
 caso_tools "MUT_SOLO no filtra"    mutation-check.sh m_mutation_check.py test-mutation-filtro.sh "MUT_SOLO: un caso que no casa no corre" solo-no-filtra MUTATION_CHECK
 
 echo
@@ -1029,5 +1050,7 @@ echo
 if [ "$TOTAL" -eq 0 ] && [ -n "${MUT_SOLO:-}" ] && [ -z "${MUT_SHARD:-}" ]; then
   echo "MUT_SOLO NO CASA CON NINGUN CASO: «${MUT_SOLO}»"; exit 1
 fi
+# Una tanda del agregador puede quedar vacia; una corrida suelta (o una parte en serie), no.
+if [ "$TOTAL" -eq 0 ] && [ -z "${MUT_TANDA:-}" ]; then echo "NINGUN CASO QUE CORRER"; exit 1; fi
 if [ "$PEND" -eq 0 ]; then echo "LAS EVALUABLES DISCRIMINAN (de $TOTAL)"; else echo "SIN ACLARAR: $PEND de $TOTAL"; fi
 exit $(( PEND > 0 ))
