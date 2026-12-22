@@ -19,7 +19,7 @@
 #       "DISCRIMINAN (de 0)" pareceria verde sin haber probado nada.
 #       MUT_PARTE=i/M   solo la parte i (desde 0) de M: el CI reparte los casos entre maquinas.
 #       MUT_CLASE=plugin|tools   solo los caso() o solo los caso_tools().
-#       MUT_ENTERA=1    corre cada suite hasta el final aunque su aserto ya haya caido.
+#       MUT_ENTERA=1    corre cada suite entera: ni para al caer su aserto ni usa copias recortadas.
 # Entra en el runner, y un arnes que nadie corre se pudre. En serie tardaba 41 min en ubuntu con 236
 # casos (2026-10-14; ~2,5 min con 24 el 2026-09-29): el CI lo reparte en varias maquinas
 # (MUT_PARTE) y cada suite para al caer su aserto (tools/corta-al-caer.py). Si una mutacion deja de aplicarse porque el fuente cambio, esto se pone ROJO con
@@ -68,6 +68,10 @@ fi
 # sistema (p-292d06c4c0). Dentro de run-tests ya va anidado y no hace nada.
 [ -f tools/tmp-propio.sh ] && . tools/tmp-propio.sh && tmp_propio_avisos
 SRC="plugins/3-tier-memory/bin"
+# Suites largas que se corren recortadas a la seccion de su aserto (tools/recorta-suite.py). La carpeta
+# es de toda la corrida: las tandas la heredan y comparten los recortes.
+RECORTA="test-checkpoint-close-guard.sh"
+[ -n "${RECORTES:-}" ] || { RECORTES=$(mktemp -d); export RECORTES; }
 MUT="tools/mutaciones"
 CORTA="${CORTA:-$PWD/tools/corta-al-caer.py}"   # para la suite al caer su aserto
 case "${MUT_CLASE:-}" in ''|plugin|tools) ;; *) echo "ERROR mutation-check: MUT_CLASE=$MUT_CLASE no es plugin ni tools" >&2; exit 2 ;; esac
@@ -149,7 +153,19 @@ caso() {  # etiqueta | fichero a mutar | mutador | suite | aserto que DEBE caer 
     0\ *) printf '  ?? %-30s LA MUTACION NO SE APLICO (%s) -> SIN PROBAR\n' "$et" "$n"
           PEND=$(( PEND + 1 )); rm -rf "$(dirname "$D")"; return ;;
   esac
-  local out rc; out=$(cd "$D" && python3 "$CORTA" "$espera" bash "$D/$suite" 2>&1); rc=$?
+  local out rc rec=""
+  # Primero la copia corta. Solo se le cree un «cae»: si no cae en ella, decide la suite entera.
+  if [ -z "${MUT_ENTERA:-}" ] && [ "$f" != "$suite" ]; then
+    case " ${RECORTA:-} " in *" $suite "*)
+      rec=$(python3 tools/recorta-suite.py "$SRC/.." "$suite" "$espera" "$RECORTES") ;;
+    esac
+  fi
+  if [ -n "$rec" ] && cp "$rec" "$D/recorte-$suite"; then
+    out=$(cd "$D" && python3 "$CORTA" "$espera" bash "$D/recorte-$suite" 2>&1); rc=$?
+    rm -f "$D/recorte-$suite"
+    printf '%s' "$out" | grep -qiE "(FAIL|FALLA).*${espera}" && [ "$rc" -ne 0 ] || rec=""
+  fi
+  [ -n "$rec" ] || { out=$(cd "$D" && python3 "$CORTA" "$espera" bash "$D/$suite" 2>&1); rc=$?; }
   # Un aserto SALTADO no es un aserto vacuo: no llego a correr. En Git Bash el caso "sin jq" se
   # salta porque un `bash.exe` con el PATH reducido no encuentra sus DLL, asi que ahi no hay nada
   # que mutar. Confundir "no evaluable aqui" con "no discrimina" seria acusar al aserto de algo
@@ -165,7 +181,7 @@ caso() {  # etiqueta | fichero a mutar | mutador | suite | aserto que DEBE caer 
   if [ "$rc" -eq 0 ]; then
     printf '  NO %-30s la suite NO cae (%s) -> el aserto es vacuo\n' "$et" "$n"; PEND=$(( PEND + 1 ))
   elif printf '%s' "$out" | grep -qiE "(FAIL|FALLA).*${espera}"; then
-    printf '  ok %-30s cae por «%s» (%s)\n' "$et" "$espera" "$n"
+    printf '  ok %-30s cae por «%s» (%s)%s\n' "$et" "$espera" "$n" "${rec:+ [recorte]}"
   else
     printf '  ~~ %-30s cae, pero NO por «%s» (%s)\n' "$et" "$espera" "$n"
     printf '%s' "$out" | grep -iE '^\s*(FAIL|FALLA)' | head -2 | sed 's/^/        /'
@@ -1054,6 +1070,8 @@ caso_tools "no corta al caer"      corta-al-caer.py m_corta.py test-mutation-fil
 caso_tools "corta con otro aserto" corta-al-caer.py m_corta.py test-mutation-filtro.sh "corta: otro FALLA no la para" corta-con-cualquiera CORTA
 caso_tools "corta y da rc 0"       corta-al-caer.py m_corta.py test-mutation-filtro.sh "corta: sale 1 al cortar" corta-rc-cero CORTA
 caso_tools "TEST_JOBS pierde fallos" run-tests.sh m_run_tests.py test-run-tests.sh "TEST_JOBS: y el rc es 1" par-pierde-fallos
+caso_tools "recorte creido al no caer" mutation-check.sh m_mutation_check.py test-mutation-filtro.sh "recorte: si no cae en la copia, decide la suite entera" recorte-decide MUTATION_CHECK
+caso_tools "recorte sin control"   recorta-suite.py m_recorta.py test-mutation-filtro.sh "recorte: una seccion que sola no sale verde no vale" sin-control RECORTADOR
 caso_tools "parte ignorada"        mutation-check.sh m_mutation_check.py test-mutation-filtro.sh "MUT_PARTE: cada caso corre en una sola parte" parte-ignorada MUTATION_CHECK
 caso_tools "MUT_SOLO no filtra"    mutation-check.sh m_mutation_check.py test-mutation-filtro.sh "MUT_SOLO: un caso que no casa no corre" solo-no-filtra MUTATION_CHECK
 

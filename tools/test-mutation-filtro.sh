@@ -90,6 +90,53 @@ if [ "$(uname -s)" = Linux ] || [ "$(uname -s)" = Darwin ]; then
   chk "corta: la suite cortada corre su trap" "limpio" "$(cat "$T/trap" 2>/dev/null)"
 fi
 
+echo "== recorta-suite.py: solo la seccion del aserto (2026-12-22) =="
+RECORTADOR="${RECORTADOR:-$(cd "$(dirname "$0")" && pwd)/recorta-suite.py}"
+Q="$T/rec"; mkdir -p "$Q/plugin/bin" "$Q/tools/mutaciones"
+cat > "$Q/plugin/bin/test-larga.sh" <<'EOF'
+set -e
+B="$(cd "$(dirname "$0")" && pwd)"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+pass=0; fail=0
+chk() { if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok  $1"; else fail=$((fail+1)); echo "  FALLA $1"; fi; }
+echo "== una =="
+lee() {
+  cat <<X
+$(cat "$B/$1")
+X
+}
+echo corrio-la-una
+chk "aserto uno" "bien" "$(lee dato)"
+echo "== dos =="
+echo hola > "$T/f"
+chk "aserto dos" "bien" "$(lee dato)"
+echo "== tres =="
+chk "aserto tres" "hola" "$(cat "$T/f")"
+echo "== cuatro =="
+[ "$pass" -ge 3 ] || exit 1
+chk "aserto cuatro" "bien" "$(lee dato)"
+echo "pass=$pass fail=$fail"
+[ "$fail" -eq 0 ]
+EOF
+echo bien > "$Q/plugin/bin/dato"
+# recorta <aserto>: el nombre de la copia (vacio = la suite entera).
+recorta() { local r; r=$(python3 "$RECORTADOR" "$Q/plugin" test-larga.sh "$1" "$Q/cache" | tr -d '\r'); [ -z "$r" ] || basename "$r"; }
+chk "recorte: la seccion sola, con la funcion definida antes" "1-0-test-larga.sh" "$(recorta 'aserto dos')"
+chk "recorte: la copia no corre las secciones de antes" "0" "$(grep -c corrio-la-una "$Q/cache/1-0-test-larga.sh")"
+chk "recorte: con la seccion anterior si la necesita" "2-1-test-larga.sh" "$(recorta 'aserto tres')"
+chk "recorte: un aserto que no se encuentra va a la suite entera" "" "$(recorta 'aserto que no existe')"
+sed -i.bak 's/"\$pass" -ge 3/"$pass" -ge 9/' "$Q/plugin/bin/test-larga.sh"; rm -rf "$Q/cache" "$Q/plugin/bin/test-larga.sh.bak"
+chk "recorte: una seccion que sola no sale verde no vale" "" "$(recorta 'aserto cuatro')"
+# caso() con una copia corta: si cae en ella, vale; si no, manda la suite entera.
+printf 'import sys\nprint(sys.argv[0].replace("tools/recorta-suite.py", "corta.sh"))\n' > "$Q/tools/recorta-suite.py"
+cp "$T/funciones.sh" "$Q/"; cp "$T/mut/m.py" "$Q/tools/mutaciones/"; mkdir -p "$Q/src"; cp "$T"/src/*.sh "$Q/src/"
+rcaso() { ( cd "$Q" && bash -c '. ./funciones.sh; mio() { return 0; }; SRC=src; MUT=tools/mutaciones; PEND=0; TOTAL=0
+  RECORTA=$1.sh; RECORTES=x; caso et obj.sh m.py "$1.sh" "el aserto X"' _ "$1" 2>&1 ) | awk 'NF {print $1, $NF; exit}'; }
+printf 'echo "  FALLA el aserto X"; exit 1\n' > "$Q/corta.sh"
+chk "recorte: si cae en la copia, vale" "ok [recorte]" "$(rcaso nada)"
+chk "recorte: MUT_ENTERA no lo usa" "NO vacuo" "$(MUT_ENTERA=1 rcaso nada)"
+printf 'echo "  ok  el aserto X"; exit 0\n' > "$Q/corta.sh"
+chk "recorte: si no cae en la copia, decide la suite entera" "ok sust)" "$(rcaso falla-solo)"
+
 echo "== MUT_PARTE y MUT_CLASE: el reparto entre maquinas =="
 # El arnes real sin su candado y con siete casos falsos del plugin y dos de tools.
 P="$T/mini"; mkdir -p "$P/tools/mutaciones" "$P/plugins/3-tier-memory/bin" "$P/plugins/3-tier-memory/templates" "$P/plugins/3-tier-memory/commands"
