@@ -5,6 +5,8 @@ import io, sys
 # Uso: m_scan_secrets_cache.py <fichero> <mutacion>
 # Cada sustitucion tiene que calzar EXACTAMENTE una vez; si no, imprime 0 -> SIN PROBAR.
 M = {
+    # 2.129.0: dir_estado lee HOME primero, como tomados.ruta_marcas (Windows: expanduser ignora HOME)
+    "estado-sin-home": [('    home = os.environ.get("HOME") or os.path.expanduser("~")', '    home = os.path.expanduser("~")')],
     # Un literal necesario de menos en un patron: una coincidencia (ghr_...) se salta el prefiltro.
     "sin-literal-ghr": [
         ('("ghp_", "gho_", "ghu_", "ghs_", "ghr_"),', '("ghp_", "gho_", "ghu_", "ghs_"),')],

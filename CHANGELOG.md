@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.129.0] - 2026-12-22
+`platforms` volvio a rojo en Windows al juntar 2.117.0 (#133) y 2.127.0 (#142): `test-scan-secrets-cache`
+exige que `scan-secrets.py` → `dir_estado()` sea la carpeta de `tomados.ruta_marcas()`, y ya no lo era.
+
+### Fixed
+- `dir_estado()` lee `HOME` primero, como `ruta_marcas()` y los hooks. En Windows `expanduser` ignora
+  `HOME` y toma `USERPROFILE`: las dos funciones daban carpetas distintas. En Linux y macOS nada cambia.
+- `test-scan-secrets-cache.sh` reproduce el caso en Linux: un `expanduser` que no lee `HOME`. Mutacion
+  `estado-sin-home`.
+
 ## [2.128.0] - 2026-12-21
 Integra cuatro PR que solo chocaban con main en la version y el CHANGELOG: #129, #130 y #131
 (migrar-tier2), #132 (candado de run-tests) y #133 (test-step8-tomados en Windows). Cada uno conserva

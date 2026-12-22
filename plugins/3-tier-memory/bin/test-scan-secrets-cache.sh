@@ -81,6 +81,18 @@ PY
 )
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) CACHE=0 ;; *) CACHE=1 ;; esac
 chk "dir_estado() == dirname(tomados.ruta_marcas()), modelo B y modelo A" "True True" "$IGUALES"
+# 2.129.0: en Windows `expanduser` ignora HOME y toma USERPROFILE; ruta_marcas lee HOME primero
+# (2.117.0) y dir_estado no (platforms rojo sobre 1ef7acb). Aqui se simula: expanduser da otra carpeta.
+IGUALES_W=$(python3 - "$BIN" "$SS" "$M0" "$M0A" <<'PY'
+import importlib.util, os, sys
+os.path.expanduser = lambda p: p.replace("~", "/otra-carpeta-como-userprofile", 1) if p.startswith("~") else p
+sys.path.insert(0, sys.argv[1])
+import tomados
+sps = importlib.util.spec_from_file_location("ss", sys.argv[2]); ss = importlib.util.module_from_spec(sps); sps.loader.exec_module(ss)
+print(" ".join(str(ss.dir_estado(m) == os.path.dirname(tomados.ruta_marcas(m))) for m in sys.argv[3:]))
+PY
+)
+chk "con expanduser distinto de HOME (Windows): dir_estado() sigue a ruta_marcas()" "True True" "$IGUALES_W"
 if [ "$CACHE" = 0 ]; then
   # Python nativo responde C:\... y aqui la ruta es /tmp/...: no se pueden comparar, y sin cache no se usa.
   echo "  SKIP modelo B: la carpeta es la que usan los hooks (Windows: sin cache a proposito)"
