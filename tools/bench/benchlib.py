@@ -201,10 +201,40 @@ def run_proc(argv, env, cwd, stdin=b""):
     return (t1 - t0) * 1000, cpu * 1000, p.returncode, out, err
 
 
-def session_payload(proj, home, source="startup", sid="11111111-2222-4333-8444-555555555555"):
+SID = "11111111-2222-4333-8444-555555555555"
+
+
+def session_payload(proj, home, source="startup", sid=SID):
+    """Payload del hook. `source` texto = SessionStart con esa fuente. `source` dict = otro evento (casos F2):
+    ev (hook_event_name), extra (claves tras las comunes), sid (None = sin session_id), antes (claves que van
+    ANTES de session_id, para probar otro orden). Orden por defecto MEDIDO con `claude -p` (2026-12-21):
+    session_id primero, JSON compacto, en UserPromptSubmit, PreToolUse y PostToolUse."""
+    if isinstance(source, dict):
+        sid = source.get("sid", sid)
+        d = dict(source.get("antes", {}))
+        if sid is not None:
+            d["session_id"] = sid
+        d.update({"transcript_path": os.path.join(state_dir(home, proj), "%s.jsonl" % sid), "cwd": proj,
+                  "permission_mode": "default", "hook_event_name": source.get("ev", "UserPromptSubmit")})
+        d.update(source.get("extra", {}))
+        return json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     d = {"session_id": sid, "transcript_path": os.path.join(state_dir(home, proj), sid + ".jsonl"), "cwd": proj,
          "hook_event_name": "SessionStart", "source": source}
     return json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def preparar_hook(home, proj, source):
+    """Estado previo de un caso de hook: `estado` = contenido de .rule-reinject-<sid> (contador y entregas)."""
+    if isinstance(source, dict) and source.get("estado") is not None:
+        sid = source.get("sid", SID) or ""
+        safe = re.sub(rb"[^A-Za-z0-9_-]", b"-", sid.encode("utf-8")).decode("ascii")   # como `tr -c`: por byte
+        write_text(os.path.join(state_dir(home, proj), ".rule-reinject-" + safe), source["estado"])
+
+
+_SENUELO = '{"session_id":"senuelo-no-es-la-sesion"}'
+_POST = {"ev": "PostToolUse", "extra": {"tool_name": "Bash", "tool_input": {"command": "echo " + _SENUELO},
+                                         "tool_response": {"stdout": _SENUELO * 40, "stderr": ""}, "tool_use_id": "toolu_1"}}
+_UPS = {"ev": "UserPromptSubmit", "extra": {"prompt": "revisa el compactador del journal y el indice de recall"}}
 
 
 # Casos: nombre -> (tipo, script, argumentos con {MEM}, eventos sinteticos por defecto, fuente del hook).
@@ -223,6 +253,15 @@ CASES = {
     "session-start-clear": ("hook", "session-start.sh", [], 0, "clear"),
     "session-start-resume": ("hook", "session-start.sh", [], 0, "resume"),
     "session-start-eventos": ("hook", "session-start.sh", [], 6, "startup"),
+    # F2a: contador y entrega de reglas. Cada paso de --warm/--twice cuenta otra vez sobre el mismo estado.
+    "reinject-count": ("hook", "rule-reinject-count.sh", [], 0, _POST),
+    "reinject-count-sin-id": ("hook", "rule-reinject-count.sh", [], 0, dict(_POST, sid=None)),
+    "reinject-count-raro": ("hook", "rule-reinject-count.sh", [], 0, dict(_POST, sid="sesión/1 x\\y")),
+    "reinject-count-orden": ("hook", "rule-reinject-count.sh", [], 0, dict(_POST, antes={"senuelo": _SENUELO, "a": {"session_id": "otra"}})),
+    "reinject-nudge": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, estado="130 0\n")),
+    "reinject-nudge-nada": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, estado="10 0\n")),
+    "reinject-nudge-orden": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, antes={"senuelo": _SENUELO, "a": {"session_id": "otra"}}, estado="80 1\n")),
+    "reinject-nudge-raro": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, sid="sesión/1", estado="60 1\n")),
 }
 CASE_ORDER = list(CASES)
 

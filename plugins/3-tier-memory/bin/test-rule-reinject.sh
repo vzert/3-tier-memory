@@ -152,6 +152,55 @@ else
   chk "sin permiso: nudge no escribe en stderr" "" "$(cat "$T/nudge.err")"
 fi
 
+echo "== F2a: session_id sin python, camino rapido y caida al python =="
+# Orden REAL de Claude Code (medido con claude -p, 2026-12-21): session_id es la primera clave. Los
+# payloads de arriba los arma json.dumps con hook_event_name primero: prueban la caida al python.
+export THREET_RULE_REINJECT_INTERVAL=5
+SENUELO='{"session_id":"senuelo"}'
+post_real() {   # $1 = sid; JSON compacto con session_id primero y senuelos en tool_input y tool_response
+  python3 -c "import json,sys;s=sys.argv[3];print(json.dumps({'session_id':sys.argv[2],'transcript_path':'/x.jsonl','cwd':sys.argv[1],'hook_event_name':'PostToolUse','tool_name':'Bash','tool_input':{'command':'echo '+s},'tool_response':{'stdout':s*200}},separators=(',',':')))" "$P" "$1" "$SENUELO"
+}
+for i in 1 2 3; do post_real sesF | CLAUDE_PROJECT_DIR="$P" bash "$BIN/rule-reinject-count.sh" >/dev/null 2>&1; done
+chk "orden real: cuenta en la sesion de verdad" "3 0" "$(cat "$STATE_DIR/.rule-reinject-sesF" 2>/dev/null)"
+chk "orden real: el senuelo de tool_response no crea estado" "0" "$(ls "$STATE_DIR" | grep -c senuelo)"
+# Objeto anidado con session_id ANTES de la clave de verdad: la expresion anclada no lo toma, el python si acierta.
+J=$(python3 -c "import json,sys;print(json.dumps({'a':{'session_id':'otra'},'session_id':'sesG','cwd':sys.argv[1]},separators=(',',':')))" "$P")
+printf '%s' "$J" | CLAUDE_PROJECT_DIR="$P" bash "$BIN/rule-reinject-count.sh" >/dev/null 2>&1
+chk "anidado antes: cuenta en sesG por la caida al python" "1 0" "$(cat "$STATE_DIR/.rule-reinject-sesG" 2>/dev/null)"
+chk "anidado antes: la clave anidada no crea estado" "0" "$(ls "$STATE_DIR" | grep -c -- '-otra$')"
+# Sin session_id: no cuenta nada (ni con el camino rapido ni con el python).
+antes=$(ls -A "$STATE_DIR" | wc -l | tr -d ' ')
+printf '{"cwd":"%s","hook_event_name":"PostToolUse"}' "$P" | CLAUDE_PROJECT_DIR="$P" bash "$BIN/rule-reinject-count.sh" >/dev/null 2>&1
+chk "sin session_id: no crea estado" "$antes" "$(ls -A "$STATE_DIR" | wc -l | tr -d ' ')"
+# Id con escape JSON (\u00f3): la expresion no lo toma (sin barras), el python lo decodifica y tr lo normaliza.
+printf '{"session_id":"ses\\u00f3n","cwd":"%s"}' "$P" | CLAUDE_PROJECT_DIR="$P" bash "$BIN/rule-reinject-count.sh" >/dev/null 2>&1
+chk "id con escape: mismo archivo que antes, tr por bytes" "1 0" "$(cat "$STATE_DIR/.rule-reinject-ses--n" 2>/dev/null)"
+# Id con caracteres raros sin escape: camino rapido, y el nombre lo sigue dando tr.
+post_real 'a/b c' | CLAUDE_PROJECT_DIR="$P" bash "$BIN/rule-reinject-count.sh" >/dev/null 2>&1
+chk "id raro: normalizado como antes" "1 0" "$(cat "$STATE_DIR/.rule-reinject-a-b-c" 2>/dev/null)"
+# La entrega lee el mismo estado por el camino rapido.
+printf '5 0\n' > "$STATE_DIR/.rule-reinject-sesH"
+O=$(python3 -c "import json,sys;print(json.dumps({'session_id':'sesH','cwd':sys.argv[1],'hook_event_name':'UserPromptSubmit','prompt':sys.argv[2]},separators=(',',':')))" "$P" "$SENUELO" | CLAUDE_PROJECT_DIR="$P" bash "$BIN/rule-reinject-nudge.sh" 2>/dev/null)
+chk "nudge por el camino rapido: entrega" "1" "$(printf '%s' "$O" | grep -c 'RECORDATORIO')"
+chk "nudge por el camino rapido: avanza su estado" "5 1" "$(cat "$STATE_DIR/.rule-reinject-sesH" 2>/dev/null)"
+printf '5 0\n' > "$STATE_DIR/.rule-reinject-sesK"
+O=$(python3 -c "import json,sys;print(json.dumps({'a':{'session_id':'otra'},'session_id':'sesK','cwd':sys.argv[1],'prompt':'hola'},separators=(',',':')))" "$P" | CLAUDE_PROJECT_DIR="$P" bash "$BIN/rule-reinject-nudge.sh" 2>/dev/null)
+chk "nudge con anidado antes: entrega a la sesion de verdad" "1" "$(printf '%s' "$O" | grep -c 'RECORDATORIO')"
+# Ruta con acentos: la carpeta de estado es la del sed de antes, en el locale de la prueba.
+PA="$T/proyecto-año ñandú"; mkdir -p "$PA/memory"; cp "$P/memory/_pendientes.md" "$PA/memory/"
+post_real sesI | sed "s|$P|$PA|" | CLAUDE_PROJECT_DIR="$PA" bash "$BIN/rule-reinject-count.sh" >/dev/null 2>&1
+chk "ruta con acentos: carpeta = sed de antes" "1 0" "$(cat "$(STATE_DIR_FOR "$PA")/.rule-reinject-sesI" 2>/dev/null)"
+for L in C en_US.UTF-8; do
+  if LC_ALL=$L bash -c 'true' 2>/dev/null && [ -z "$(LC_ALL=$L bash -c 'true' 2>&1)" ]; then
+    post_real "sesJ$L" | sed "s|$P|$PA|" | LC_ALL=$L CLAUDE_PROJECT_DIR="$PA" bash "$BIN/rule-reinject-count.sh" >/dev/null 2>&1
+    D=$(LC_ALL=$L bash -c 'echo "$1" | sed "s/[^A-Za-z0-9]/-/g"' _ "$PA")
+    chk "ruta con acentos, LC_ALL=$L: carpeta = sed de ese locale" "1 0" "$(cat "$HOME/.claude/projects/$D/.rule-reinject-sesJ${L//./-}" 2>/dev/null)"
+  else
+    echo "  SKIP ruta con acentos, LC_ALL=$L: carpeta = sed de ese locale: locale no instalado aqui"
+  fi
+done
+unset THREET_RULE_REINJECT_INTERVAL
+
 echo "== sin sistema de memoria: no revienta =="
 Z="$T/vacio"; mkdir -p "$Z"
 set +e

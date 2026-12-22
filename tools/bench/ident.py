@@ -163,6 +163,8 @@ def correr_variante(env, tag, plugin, case, args, ignore, extra_env):
     e = bl.clean_env(env.home, plugin, env.proj, env.tmp, extra_env)
     argv = bl.case_argv(case, plugin, env.mem)
     stdin = bl.session_payload(env.proj, env.home, fuente) if tipo == "hook" else b""
+    if tipo == "hook":
+        bl.preparar_hook(env.home, env.proj, fuente)
     dig0, ign, st0 = bl.tree_digest(env.roots(), ignore, with_stat=True)
     res = {"steps": [], "ign": list(ign), "ini": dig0}
     prev_dig, prev_st = dig0, st0
@@ -273,7 +275,7 @@ def main():
     if args.list:
         for c in bl.CASE_ORDER:
             t, s, a, ev, src = bl.CASES[c]
-            print("%-24s %s %s %s%s" % (c, s, " ".join(a), "(eventos %d)" % ev if ev else "", " fuente=" + src if src else ""))
+            print("%-24s %s %s %s%s" % (c, s, " ".join(a), "(eventos %d)" % ev if ev else "", " fuente=" + (src if isinstance(src, str) else src.get("ev", "?")) if src else ""))
         return 0
     if not (args.orig and args.new and args.mem):
         ap.error("--orig, --new y --mem son obligatorios")

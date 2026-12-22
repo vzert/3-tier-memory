@@ -937,6 +937,14 @@ caso "scan: cache otra version"   scan-secrets.py $SC $SCT "firma de otra versio
 caso "scan: cache otra memoria"   scan-secrets.py $SC $SCT "memoria distinta: se ignora" cache-otra-memoria
 caso "scan: cachea hallazgos"     scan-secrets.py $SC $SCT "NUNCA guarda el archivo con hallazgo" cachea-hallazgos
 caso "scan: interruptor ignorado" scan-secrets.py $SC $SCT "=off, =no y =false tambien la apagan" interruptor-ignorado
+# F2a, rule-reinject-count.sh y rule-reinject-nudge.sh: session_id sin python y carpeta sin sed.
+RF=m_reinject_f2a.py; RT=test-rule-reinject.sh
+caso "reinject: count sin ancla"   rule-reinject-count.sh $RF $RT "anidado antes: cuenta en sesG por la caida al python" sin-ancla
+caso "reinject: count sin caida"   rule-reinject-count.sh $RF $RT "5a tool call, intervalo 5: SI entrega" sin-caida
+caso "reinject: count enc bash"    rule-reinject-count.sh $RF $RT "ruta con acentos, LC_ALL=en_US.UTF-8: carpeta = sed de ese locale" enc-siempre-bash
+caso "reinject: count id crudo"    rule-reinject-count.sh $RF $RT "id raro: normalizado como antes" safe-crudo
+caso "reinject: nudge sin caida"   rule-reinject-nudge.sh $RF $RT "5a tool call, intervalo 5: SI entrega" sin-caida
+caso "reinject: nudge sin ancla"   rule-reinject-nudge.sh $RF $RT "nudge con anidado antes: entrega a la sesion de verdad" sin-ancla
 
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
