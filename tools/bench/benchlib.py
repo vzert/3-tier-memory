@@ -35,7 +35,7 @@ _BENCH_DIR = None
 
 # Cachés que los cambios declaran nuevas (nombres de archivo o globs). Es lo unico que ident.py deja fuera de la
 # comparacion y lo que hooks_paired.py --cold borra antes de cada pasada de la variante nueva.
-CACHES_DECLARADAS = (".3t-cache", ".scan-secrets-cache*", ".scan-cache*", ".arranque-cache*")
+CACHES_DECLARADAS = (".3t-cache", ".scan-secrets-cache*", ".scan-cache*", ".arranque-cache*", "*.jsonl.cache.json")
 
 
 def bench_dir(keep=False):
@@ -243,6 +243,9 @@ def preparar_hook(home, proj, source):
                     p = os.path.join(raiz, n)
                     if os.stat(p).st_mtime >= base:
                         os.utime(p, (base - 60, base - 60))
+        elif op[0] == "toca":
+            # como tras un checkpoint: un indice recien escrito obliga a recall.sh a reconstruir
+            append_text(os.path.join(mem, op[1]), "\n")
         elif op[0] == "viejo":
             p = os.path.join(mem, op[1])
             write_text(p, op[2])
@@ -267,6 +270,58 @@ def preparar_hook(home, proj, source):
         sid = source.get("sid", SID) or ""
         safe = re.sub(rb"[^A-Za-z0-9_-]", b"-", sid.encode("utf-8")).decode("ascii")   # como `tr -c`: por byte
         write_text(os.path.join(state_dir(home, proj), ".rule-reinject-" + safe), source["estado"])
+
+
+def _flip(c):
+    if "a" <= c <= "z":
+        return chr(ord("a") + (ord(c) - ord("a") + 1) % 26)
+    if "A" <= c <= "Z":
+        return chr(ord("A") + (ord(c) - ord("A") + 1) % 26)
+    return None
+
+
+def _en_sitio(path, desde):
+    """Cambia UNA letra tras `desde` (mismo tamano, mismo inodo) y restaura el mtime: solo ctime lo delata."""
+    st = os.stat(path)
+    with open(path, "rb") as fh:
+        b = bytearray(fh.read())
+    i = b.find(desde.encode("utf-8"))
+    if i < 0:
+        return False
+    i += len(desde)
+    while i < len(b):
+        n = _flip(chr(b[i])) if b[i] < 128 else None
+        if n:
+            b[i] = ord(n)
+            break
+        i += 1
+    else:
+        return False
+    with open(path, "r+b") as fh:
+        fh.write(bytes(b))
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+    return True
+
+
+def mutar_extra(mem, source):
+    """Cambio extra entre pasadas de un caso (F2c): `en_sitio` edita en sitio la 2.a ficha con Contexto y la
+    primera regla numerada del 2.o topic (mismo tamano, mtime restaurado). Una cache por mtime+tamano no lo ve."""
+    if not (isinstance(source, dict) and source.get("en_sitio")):
+        return
+    hechos = 0
+    ses = sorted(f for f in os.listdir(mem + "/sessions") if f.endswith(".md"))
+    con = [f for f in ses if "## Contexto" in open(os.path.join(mem, "sessions", f), encoding="utf-8", errors="replace").read()]
+    if len(con) > 1 and _en_sitio(os.path.join(mem, "sessions", con[1]), "## Contexto\n"):
+        hechos += 1
+    tops = sorted(f for f in os.listdir(mem + "/learnings") if f.endswith(".md")) if os.path.isdir(mem + "/learnings") else []
+    for tp in tops[1:]:
+        txt = open(os.path.join(mem, "learnings", tp), encoding="utf-8", errors="replace").read()
+        m = re.search(r"(?m)^\d+\. \*\*", txt)
+        if m and _en_sitio(os.path.join(mem, "learnings", tp), m.group(0)):
+            hechos += 1
+            break
+    if hechos != 2:
+        sys.exit("bench: la edicion en sitio no se aplico (%d de 2); la prueba de la cache no valdria" % hechos)
 
 
 _SENUELO = '{"session_id":"senuelo-no-es-la-sesion"}'
@@ -313,6 +368,12 @@ CASES = {
     # final. La compuerta de 2.128 no los veia (el conteo cuadraba) y la nueva si: DIFIEREN por diseno (cierra
     # p-a81f782ab4). Los prueba test-drift-nudge.sh. ("fp-basura",) y ("fp-trunc", -1) siguen disponibles.
     "drift-fp-crlf": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp-crlf",)])),
+    # F2c: recall con reconstruccion del indice. --twice cambia memoria (reconstruye con la cache llena);
+    # `en_sitio` ademas edita en sitio una ficha y un topic con el mtime restaurado.
+    "recall": ("hook", "recall.sh", [], 0, dict(_UPS, en_sitio=True)),
+    "recall-rebuild": ("hook", "recall.sh", [], 0, dict(_UPS, mem=[("toca", "_pendientes.md")])),
+    "recall-build": ("py", "build-recall-index.py", ["{MEM}", "{MEM}/../.recall-prueba/indice.jsonl",
+                     "{MEM}/../.recall-prueba/accion.json"], 0, {"en_sitio": True}),
     "reinject-nudge-raro": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, sid="sesión/1", estado="60 1\n")),
 }
 CASE_ORDER = list(CASES)

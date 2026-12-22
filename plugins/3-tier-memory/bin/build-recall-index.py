@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import time
 
 # UTF-8 en stdout Y EN STDERR. La guarda anterior solo cubria stdout, asi que un mensaje de error
 # con un caracter no-ASCII —el nombre de un directorio, por ejemplo— seguia saliendo mutilado:
@@ -127,17 +128,117 @@ def truncate(text, n=240):
     return text if len(text) <= n else text[: n - 1].rstrip() + "…"
 
 
+# ---- Cache incremental (2.129.0, F2c del plan de rendimiento) ---------------------------------
+# Reconstruir el indice pasa en el primer prompt tras CADA escritura de memoria (cada checkpoint) y
+# en L costaba 1,28 s: casi todo era volver a leer y partir fichas y topics que no cambiaron.
+# MEDIDO en el prototipo p4: L 1,28 a 0,49 s, M 0,41 a 0,18, XL 0,54 a 0,28. Salida identica byte a
+# byte (tools/bench/ident.py, casos recall-*).
+#
+# Un fichero junto al indice (estado por maquina, nunca en memory/), con cuatro capas:
+#   "u": memo de la funcion PURA (texto crudo, regla) -> [texto truncado, palabras, palabras extra de
+#        disparadores]. Sin fechas ni stats: no puede quedar vieja mientras no cambie el codigo.
+#   "s": por ficha de sessions/, "l": por topic (reglas y fallback), "a": por topic (reglas de
+#        accion). Clave = la del archivo: tamano, mtime_ns, ctime_ns e inodo, como la cache de
+#        scan-secrets (2.127.0). ctime delata una edicion del mismo tamano con el mtime restaurado.
+# Reglas que comparte con scan-secrets: un archivo tocado hace menos de CACHE_RECIENTE_S no se guarda
+# (el reloj del disco es grueso); en Windows no hay capas por archivo (alli st_ctime es la fecha de
+# creacion), solo "u"; la cache entera se descarta si cambia el codigo (sha256 de este fichero, de
+# learning_marks.py y de recall_rank.py, y la version de Python) o la memoria. THREET_RECALL_CACHE=0
+# la apaga: el calculo completo de antes.
+CACHE_RECIENTE_S = 2.0
+_CACHE = {"u": {}, "s": {}, "l": {}, "a": {}}
+_USADO = {"u": {}, "s": {}, "l": {}, "a": {}}
+_CARGADA = [False]       # la cache del disco se leyo entera y valida (si no, siempre se escribe)
+_POR_ARCHIVO = os.name != "nt"
+_AHORA = time.time()
+
+
+def cache_activa():
+    return os.environ.get("THREET_RECALL_CACHE", "").strip().lower() not in ("0", "off", "no", "false")
+
+
+def _firma_constructor():
+    import hashlib
+    aqui = os.path.dirname(os.path.abspath(__file__))
+    h = hashlib.sha256(repr(("recall-cache", 1, sys.version_info[:2])).encode("utf-8"))
+    for f in ("build-recall-index.py", "learning_marks.py", "recall_rank.py"):
+        try:
+            with open(os.path.join(aqui, f), "rb") as fh:
+                h.update(f.encode("utf-8") + b"\0" + fh.read())
+        except OSError:
+            return None
+    return h.hexdigest()
+
+
+def firma_archivo(st):
+    return [st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino]
+
+
+def es_reciente(st):
+    """Cierto tambien si la fecha esta en el futuro (reloj raro): esos no se guardan."""
+    return _AHORA - max(st.st_mtime, st.st_ctime) < CACHE_RECIENTE_S
+
+
+def cache_cargar(ruta, memoria, firma):
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            d = json.load(fh)
+        if d.get("v") == 1 and d.get("firma") == firma and d.get("mem") == memoria \
+                and all(isinstance(d.get(k), dict) for k in ("u", "s", "l", "a")):
+            for k in ("u", "s", "l", "a"):
+                _CACHE[k] = d[k]
+            _CARGADA[0] = True
+    except Exception:
+        pass
+
+
+def cache_guardar(ruta, memoria, firma):
+    # Nada nuevo que guardar (lo comun tras un cambio pequeno): no se reescribe.
+    if _CARGADA[0] and _USADO == _CACHE:
+        return
+    tmp = "%s.%d.tmp" % (ruta, os.getpid())
+    try:
+        # json.dumps y UNA escritura: json.dump sobre el fichero usa el codificador en Python puro y en L
+        # se comia 0,40 s de 0,67 (MEDIDO con cProfile, 2026-12-21); dumps usa el de C.
+        txt = json.dumps({"v": 1, "firma": firma, "mem": memoria, "u": _USADO["u"], "s": _USADO["s"],
+                          "l": _USADO["l"], "a": _USADO["a"]}, ensure_ascii=False, separators=(",", ":"))
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(txt)
+        os.replace(tmp, ruta)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except Exception:
+            pass
+
+
+def _calcular_unidad(texto, regla):
+    """[texto mostrado, palabras, palabras extra de disparadores], o [] si la unidad no se indexa."""
+    disp = learning_marks.disparadores_de(texto) if regla else None
+    t = truncate(learning_marks.sin_disparadores(texto) if regla else texto)
+    if not t:
+        return []
+    kws = tokenize(t)
+    if not kws:
+        return []
+    extra = []
+    if disp and disp["frases"]:
+        extra = [w for w in tokenize(" ".join(disp["frases"])) if w not in set(kws)]
+    return [t, kws, extra]
+
+
 def add_unit(units, tipo, texto, path, fecha, importance, regla=False):
     # Los disparadores (F4) se leen de la linea ENTERA, antes de truncar: van al final y truncate
     # los cortaria en cualquier regla de mas de 240 caracteres. El texto que se muestra va sin el
     # comentario.
-    disp = learning_marks.disparadores_de(texto) if regla else None
-    texto = truncate(learning_marks.sin_disparadores(texto) if regla else texto)
-    if not texto:
+    clave = ("1" if regla else "0") + texto
+    hit = _CACHE["u"].get(clave)
+    if hit is None:
+        hit = _calcular_unidad(texto, regla)
+    _USADO["u"][clave] = hit
+    if not hit:
         return
-    kws = tokenize(texto)
-    if not kws:
-        return
+    texto, kws, extra = hit
     u = {
         "id": f"{tipo}:{len(units)}",
         "tipo": tipo,
@@ -151,12 +252,8 @@ def add_unit(units, tipo, texto, path, fecha, importance, regla=False):
         # Una regla numerada de un topic file (no el fichero entero ni el Quick Reference): es lo
         # unico que learning.retire puede anclar, y recall_rank.py solo le pone pie a esas.
         u["regla"] = True
-    if disp and disp["frases"]:
-        # Palabras de las frases de disparo que la regla no dice ya: recall_rank.py les da peso
-        # propio (PESO_DISPARADORES). Las que ya estan en keywords no se duplican.
-        extra = [w for w in tokenize(" ".join(disp["frases"])) if w not in set(kws)]
-        if extra:
-            u["kw_disparadores"] = extra
+    if extra:
+        u["kw_disparadores"] = extra
     units.append(u)
 
 
@@ -166,6 +263,48 @@ def titulo_norm(texto):
     m = re.match(r"^\*\*(.+?)\*\*", t)
     t = m.group(1) if m else t
     return " ".join(re.sub(r"[*_`]", "", t).lower().split())
+
+
+def _topic_cacheado(path, fn, capa, calcular):
+    """Resultado de `calcular()` para un topic file, reutilizado si (mtime_ns, tamano) no cambio."""
+    if not _POR_ARCHIVO:
+        return calcular()
+    try:
+        st = os.stat(path)
+    except OSError:
+        return calcular()
+    sig = firma_archivo(st)
+    ent = _CACHE[capa].get(fn)
+    if isinstance(ent, dict) and ent.get("sig") == sig:
+        c = ent
+    else:
+        c = calcular()
+        c["sig"] = sig
+    if not es_reciente(st):
+        _USADO[capa][fn] = c
+    return c
+
+
+def _analizar_topic(path, rule_re, bullet_re):
+    content = read(path)
+    if learning_marks.topic_retirado(content):
+        return {"ret": True, "imp": 0, "titulos": [], "adds": [], "fallback": None}
+    imp = frontmatter_importance(content)
+    titulos, adds, found = [], [], False
+    for line in content.splitlines():
+        m = rule_re.match(line)
+        if m:
+            found = True       # aunque este retirada: el fichero SI tiene reglas numeradas
+            titulos.append(titulo_norm(m.group(1)))
+            if not learning_marks.regla_retirada(m.group(1)):
+                adds.append(m.group(1))
+    fallback = None
+    if not found:
+        # whole-file fallback (strip frontmatter + headers), sin las vinetas retiradas
+        body = re.sub(r"^---.*?---", "", content, count=1, flags=re.DOTALL)
+        fallback = "\n".join(l for l in body.splitlines()
+                             if not (bullet_re.match(l) and learning_marks.regla_retirada(l)))
+    return {"ret": False, "imp": imp, "titulos": titulos, "adds": adds, "fallback": fallback}
 
 
 def parse_learnings(memory_dir, units):
@@ -184,25 +323,16 @@ def parse_learnings(memory_dir, units):
             if not fn.endswith(".md") or is_excluded(fn):
                 continue
             path = os.path.join(ldir, fn)
-            content = read(path)
-            if learning_marks.topic_retirado(content):
+            c = _topic_cacheado(path, fn, "l", lambda p=path: _analizar_topic(p, rule_re, bullet_re))
+            if c["ret"]:
                 continue
-            imp = frontmatter_importance(content)
+            imp = c["imp"]
             rel = os.path.join("memory", "learnings", fn)
-            found = False
-            for line in content.splitlines():
-                m = rule_re.match(line)
-                if m:
-                    found = True       # aunque este retirada: el fichero SI tiene reglas numeradas
-                    titulos.add(titulo_norm(m.group(1)))
-                    if not learning_marks.regla_retirada(m.group(1)):
-                        add_unit(units, "learning", m.group(1), rel, "", imp, regla=True)
-            if not found:
-                # whole-file fallback (strip frontmatter + headers), sin las vinetas retiradas
-                body = re.sub(r"^---.*?---", "", content, count=1, flags=re.DOTALL)
-                body = "\n".join(l for l in body.splitlines()
-                                 if not (bullet_re.match(l) and learning_marks.regla_retirada(l)))
-                add_unit(units, "learning", body, rel, "", imp)
+            titulos.update(c["titulos"])
+            for texto in c["adds"]:
+                add_unit(units, "learning", texto, rel, "", imp, regla=True)
+            if c["fallback"] is not None:
+                add_unit(units, "learning", c["fallback"], rel, "", imp)
 
     # Quick Reference de _learnings.md (critical rules, may overlap). Acepta `- ` y, desde F4 (H5),
     # `N. `: el Quick Reference se escribe numerado (learning.add --quickref) y hasta 2.47 no entraba
@@ -246,15 +376,29 @@ def parse_sessions(memory_dir, units):
         for fn in sorted(os.listdir(sdir)):
             if not fn.endswith(".md") or is_excluded(fn):
                 continue
-            content = read(os.path.join(sdir, fn))
-            md = DATE_RE.search(fn)
-            d = md.group(1) if md else ""
-            imp = frontmatter_importance(content)
-            ctx = re.search(r"## Contexto(.*?)(\n## |\Z)", content, re.DOTALL)
-            title = re.search(r"^#\s+(.*)", content, re.MULTILINE)
-            text = (title.group(1) + ". " if title else "") + (
-                ctx.group(1).strip() if ctx else ""
-            )
+            ruta_f = os.path.join(sdir, fn)
+            st = None
+            if _POR_ARCHIVO:
+                try:
+                    st = os.stat(ruta_f)
+                except OSError:
+                    st = None
+            sig = firma_archivo(st) if st is not None else None
+            ent = _CACHE["s"].get(fn)
+            if sig is not None and isinstance(ent, list) and len(ent) == 7 and ent[:4] == sig:
+                text, d, imp = ent[4], ent[5], ent[6]
+            else:
+                content = read(ruta_f)
+                md = DATE_RE.search(fn)
+                d = md.group(1) if md else ""
+                imp = frontmatter_importance(content)
+                ctx = re.search(r"## Contexto(.*?)(\n## |\Z)", content, re.DOTALL)
+                title = re.search(r"^#\s+(.*)", content, re.MULTILINE)
+                text = (title.group(1) + ". " if title else "") + (
+                    ctx.group(1).strip() if ctx else ""
+                )
+            if sig is not None and not es_reciente(st):
+                _USADO["s"][fn] = sig + [text, d, imp]
             add_unit(units, "session", text, os.path.join("memory", "sessions", fn), d, imp)
 
 
@@ -297,6 +441,28 @@ def parse_index_rows(memory_dir, fname, tipo, units):
             add_unit(units, tipo, text, rel, d, 5)
 
 
+def _reglas_accion_topic(ruta, fn, num_re, recall_rank):
+    content = read(ruta)
+    out = []
+    if learning_marks.topic_retirado(content):
+        return out
+    topic = fn[:-3]
+    for line in content.splitlines():
+        m = num_re.match(line)
+        if not m or learning_marks.regla_retirada(m.group(2)):
+            continue
+        d = learning_marks.disparadores_de(m.group(2))
+        if not d or not (d["cmd"] or d["path"]):
+            continue
+        texto = truncate(learning_marks.sin_disparadores(m.group(2)))
+        u = {"regla": True, "texto": texto, "path": os.path.join("memory", "learnings", fn)}
+        ancla = recall_rank.ancla_retiro(u)
+        out.append({"id": f"{topic}#{m.group(1)}", "topic": topic, "n": int(m.group(1)),
+                    "texto": texto, "cmd": d["cmd"], "path": d["path"],
+                    "freno": bool(d["freno"]), "ancla": ancla[1] if ancla else ""})
+    return out
+
+
 def indice_accion(memory_dir):
     """Reglas vivas con `cmd` o `path` en sus disparadores, para el hook PreToolUse
     action-recall.sh (F5): un fichero pequeno, asi el hook no carga el indice completo en cada
@@ -311,23 +477,9 @@ def indice_accion(memory_dir):
     for fn in sorted(os.listdir(ldir)):
         if not fn.endswith(".md") or is_excluded(fn):
             continue
-        content = read(os.path.join(ldir, fn))
-        if learning_marks.topic_retirado(content):
-            continue
-        topic = fn[:-3]
-        for line in content.splitlines():
-            m = num_re.match(line)
-            if not m or learning_marks.regla_retirada(m.group(2)):
-                continue
-            d = learning_marks.disparadores_de(m.group(2))
-            if not d or not (d["cmd"] or d["path"]):
-                continue
-            texto = truncate(learning_marks.sin_disparadores(m.group(2)))
-            u = {"regla": True, "texto": texto, "path": os.path.join("memory", "learnings", fn)}
-            ancla = recall_rank.ancla_retiro(u)
-            reglas.append({"id": f"{topic}#{m.group(1)}", "topic": topic, "n": int(m.group(1)),
-                           "texto": texto, "cmd": d["cmd"], "path": d["path"],
-                           "freno": bool(d["freno"]), "ancla": ancla[1] if ancla else ""})
+        ruta = os.path.join(ldir, fn)
+        c = _topic_cacheado(ruta, fn, "a", lambda r=ruta, f=fn: {"reglas": _reglas_accion_topic(r, f, num_re, recall_rank)})
+        reglas.extend(c["reglas"])
     return reglas
 
 
@@ -342,6 +494,11 @@ def main():
     if not os.path.isdir(memory_dir):
         sys.exit(0)
 
+    cache_ruta = out_path + ".cache.json"
+    memoria = os.path.abspath(memory_dir)
+    firma = _firma_constructor() if cache_activa() else None
+    if firma:
+        cache_cargar(cache_ruta, memoria, firma)
     units = []
     parse_learnings(memory_dir, units)
     parse_sessions(memory_dir, units)
@@ -365,6 +522,8 @@ def main():
         f.write(json.dumps({"frenos": sum(1 for r in acc if r["freno"]), "reglas": acc},
                            ensure_ascii=False) + "\n")
     os.replace(action_path + ".tmp", action_path)
+    if firma:
+        cache_guardar(cache_ruta, memoria, firma)
     print(len(units))
 
 

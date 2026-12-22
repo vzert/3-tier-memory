@@ -956,6 +956,16 @@ caso "drift: acepta basura"     drift-gate.sh $DF $DT "huellas con una linea bas
 caso "drift: sin cierre"        drift-gate.sh $DF $DT "huellas sin la llave de cierre: mira" sin-cierre
 caso "drift: hash cualquiera"   drift-gate.sh $DF $DT "huella que no es sha256: mira" hash-cualquiera
 caso "drift: arreglo crudo"     drift-gate.sh $DF $DT "la compuerta se puede sourcear bajo set -u, con y sin indices" arreglo-crudo
+# F2c, build-recall-index.py: cache incremental.
+RC=m_recall_cache_f2c.py; RCT=test-recall-cache.sh
+caso "recall: sin ctime"         build-recall-index.py $RC $RCT "ficha y topic editados en sitio: igual" sin-ctime
+caso "recall: ficha sin clave"   build-recall-index.py $RC $RCT "y el texto nuevo de la ficha llega al indice" ficha-sin-clave
+caso "recall: topic sin clave"   build-recall-index.py $RC $RCT "topic con regla agregada: igual" topic-sin-clave
+caso "recall: memo sin regla"    build-recall-index.py $RC $RCT "segunda pasada .cache llena.: igual" memo-sin-regla
+caso "recall: firma sin codigo"  build-recall-index.py $RC $RCT "codigo cambiado .learning_marks.py.: la cache no se usa" firma-sin-codigo
+caso "recall: sin memoria"       build-recall-index.py $RC $RCT "otra memoria con el mismo indice: la cache no se usa" sin-memoria
+caso "recall: sin interruptor"   build-recall-index.py $RC $RCT "THREET_RECALL_CACHE=0: la cache no se usa" sin-interruptor
+caso "recall: guarda recientes"  build-recall-index.py $RC $RCT "la ficha recien tocada no entra en la cache" guarda-recientes
 
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
