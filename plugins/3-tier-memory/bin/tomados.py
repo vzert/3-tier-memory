@@ -278,8 +278,11 @@ def ruta_marcas(memory_dir, home=None):
     `~/.claude/projects/<proyecto codificado>/.tomados.json`. En el modelo A la memoria ya vive en
     esa carpeta (su padre es la carpeta del proyecto en ~/.claude/projects); en el modelo B el
     proyecto es el padre de memory/ y se codifica como lo hace el hook (`sed 's/[^A-Za-z0-9]/-/g'`)."""
-    home = home or os.path.expanduser("~")
-    proyectos = os.path.join(home, ".claude", "projects")
+    # HOME primero, como el hook (`$HOME/.claude/projects`): en Windows `expanduser` lo ignora y toma
+    # USERPROFILE (2.117.0, test-step8-tomados rojo en Windows). abspath deja las barras de Windows
+    # iguales a las de `padre` (Git Bash pasa HOME como C:/... y abspath da C:\...).
+    home = home or os.environ.get("HOME") or os.path.expanduser("~")
+    proyectos = os.path.abspath(os.path.join(home, ".claude", "projects"))
     padre = os.path.dirname(os.path.abspath(memory_dir))
     if os.path.dirname(padre) == proyectos:
         return os.path.join(padre, ".tomados.json")

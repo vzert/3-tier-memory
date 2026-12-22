@@ -725,6 +725,11 @@ caso "migrar aviso sin destino"    migrar-tier2.py m_migrar_tier2.py test-migrar
 caso "migrar aviso padre sin id"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "aviso: calla con una sub-vineta cuyo padre no tiene _id" aviso-vineta-padre-sin-id
 caso "migrar enlace sin orden"     migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "sin enlace: dos ordenes, una por linea" enlace-sin-orden
 caso "migrar enlace sin seccion"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "la orden impresa la acepta el emisor" enlace-sin-seccion
+caso "migrar destino sin propio"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "solo enlace propio: se mueve a solo.md" destino-sin-propio
+caso "migrar destino primer enlace" migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "Quick Reference: manda el Ver \[\[tema\]\] final" destino-primer-enlace
+caso "migrar destino ultimo tabla"  migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "fila de tabla: manda la primera celda-enlace" destino-ultimo-en-tabla
+caso "migrar propio ancla punto"    migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "enlace propio con #ancla: va a ancla.md" propio-sin-ancla-ni-punto
+caso "migrar titulo parte enlace"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "el titulo largo no parte su enlace" titulo-parte-enlace
 caso "ninguno plan sin prefijo"  checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "ligado con plan-<nombre>" plan-sin-prefijo
 caso "ninguno plan enlace"       checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "forma \[\[\.\./plans" plan-enlace-estricto
 caso "ninguno plan sin corte"    checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "antes de 2.63.33" plan-sin-corte
@@ -975,6 +980,20 @@ caso_tools "sin hora es reusado"    run-tests.sh m_run_tests.py test-run-tests.s
 caso_tools "hora en el TZ del lector" run-tests.sh m_run_tests.py test-run-tests.sh "un lector con otro TZ que el dueno no le roba el candado" hora-con-tz-local
 caso_tools "no guarda la hora"      run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su hora" sin-escribir-hora
 caso_tools "sin --con-candado"     run-tests.sh m_run_tests.py test-run-tests.sh "los tres mutation-check corren su cuerpo" sin-con-candado
+# p-d4a09292da: dueno y lector en espacios de pids distintos. Sin un espacio de pids creable (macOS,
+# Windows, Linux sin unshare ni bwrap), o fuera del espacio raiz para los que miran desde el
+# anfitrion, la seccion imprime SKIP con su aserto.
+caso_tools "ns: pid de otro espacio"  run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-ignorado
+caso_tools "ns: sandbox roba"         run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-sin-raiz-muerto
+caso_tools "ns: sin ns como antes"    run-tests.sh m_run_tests.py test-run-tests.sh "desde un sandbox no se roba el candado sin ns" sin-ns-como-antes
+caso_tools "ns: dueno viejo anidado"  run-tests.sh m_run_tests.py test-run-tests.sh "el candado sin ns de un dueno vivo dentro de un sandbox se respeta" anidado-viejo-ignorado
+caso_tools "ns: muerto bloquea"       run-tests.sh m_run_tests.py test-run-tests.sh "el candado de un dueno muerto de otro espacio de pids no bloquea" ns-muerto-espera
+caso_tools "ns: no lo guarda"         run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su espacio de pids" ns-sin-escribir
+caso_tools "ns: sin /proc propio"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno vivo en un sandbox con el /proc del anfitrion se respeta" ns-compara-hora
+caso_tools "ns: latido no limpia"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno muerto con kill -9: su latido quita el candado" latido-no-limpia
+caso_tools "ns: sin aviso a mano"     run-tests.sh m_run_tests.py test-run-tests.sh "y dice como quitarlo a mano" sin-aviso-a-mano
+caso_tools "ns: suelta sin ns"        run-tests.sh m_run_tests.py test-run-tests.sh "al morir esperando, no borra el candado ajeno" suelta-sin-ns
+caso_tools "ns: sin latido"           run-tests.sh m_run_tests.py test-run-tests.sh "y su latido" sin-latido
 # 2026-10-28: la cola de turnos por orden de llegada y los avisos de quien espera.
 caso_tools "cola: sin cola"         run-tests.sh m_run_tests.py test-run-tests.sh "quien llego despues no toma el candado libre" sin-cola
 caso_tools "cola: muerto frena"     run-tests.sh m_run_tests.py test-run-tests.sh "el turno de una corrida muerta no frena la cola" turno-muerto-vivo
