@@ -187,9 +187,8 @@ class _Lector:
                 out.append(self._dobles())
             elif c == "\\":
                 sig = t[self.i + 1:self.i + 2]
-                # Una ruta de Windows sin comillas (`memory\sessions\x.md`) vale como con `/`.
                 if sig != "\n":
-                    out.append("/" + sig if sig.isalnum() else sig)
+                    out.append(sig)
                 self.i += 2
             elif c == "$":
                 out.append(self._dolar())
