@@ -937,6 +937,7 @@ caso "scan: cache otra version"   scan-secrets.py $SC $SCT "firma de otra versio
 caso "scan: cache otra memoria"   scan-secrets.py $SC $SCT "memoria distinta: se ignora" cache-otra-memoria
 caso "scan: cachea hallazgos"     scan-secrets.py $SC $SCT "NUNCA guarda el archivo con hallazgo" cachea-hallazgos
 caso "scan: interruptor ignorado" scan-secrets.py $SC $SCT "=off, =no y =false tambien la apagan" interruptor-ignorado
+caso "scan: estado sin HOME"     scan-secrets.py $SC $SCT "con expanduser distinto de HOME" estado-sin-home
 
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo

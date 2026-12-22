@@ -230,7 +230,10 @@ def dir_estado(memory_dir):
     """El directorio de estado del proyecto: el mismo calculo que `tomados.ruta_marcas` y los hooks
     (`sed 's/[^A-Za-z0-9]/-/g'` sobre la carpeta del proyecto). Nunca memory/. No se crea aqui:
     lo crea recall.sh en el primer prompt, y asi una memoria suelta no deja carpetas de mas."""
-    proyectos = os.path.join(os.path.expanduser("~"), ".claude", "projects")
+    # HOME primero, como `tomados.ruta_marcas` (2.117.0) y los hooks: en Windows `expanduser` ignora
+    # HOME y toma USERPROFILE, y las dos rutas no coincidian (2.129.0, platforms rojo sobre 1ef7acb).
+    home = os.environ.get("HOME") or os.path.expanduser("~")
+    proyectos = os.path.abspath(os.path.join(home, ".claude", "projects"))
     padre = os.path.dirname(os.path.abspath(memory_dir))
     if os.path.dirname(padre) == proyectos:
         return padre
