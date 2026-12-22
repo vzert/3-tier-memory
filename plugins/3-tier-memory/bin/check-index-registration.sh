@@ -3,8 +3,17 @@
 # 3-tier-memory plugin: PostToolUse hook (Write|Edit)
 # Detects files written to memory/ subdirectories that aren't registered in their index
 
-source "$(dirname "$0")/resolve-project-dir.sh"
+# Carpeta del script sin fork de dirname (2.129.0, F2f). Sin barra en $0 es ".", como dirname.
+case "$0" in */*) _BIN="${0%/*}"; _BIN="${_BIN:-/}" ;; *) _BIN=. ;; esac
+source "$_BIN/resolve-project-dir.sh"
 INPUT="$_HOOK_INPUT"
+# F2f (2.129.0): sin `memory` en el JSON crudo, la ruta no puede caer en memory/ y jq sobra (+7 ms
+# en cada Write/Edit). Un `\u` en el JSON puede esconder letras escapadas: entonces se decide con jq,
+# como antes. `\/` no esconde nada: la palabra `memory` sigue a la vista.
+case "$INPUT" in
+  *memory*|*'\u'*) ;;
+  *) exit 0 ;;
+esac
 FILE_PATH=$(echo "$INPUT" | jq -r '.tool_input.file_path // empty')
 
 # Exit if no file path or not in a memory directory

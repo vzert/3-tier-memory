@@ -217,7 +217,8 @@ def session_payload(proj, home, source="startup", sid=SID):
         d.update({"transcript_path": os.path.join(state_dir(home, proj), "%s.jsonl" % sid), "cwd": proj,
                   "permission_mode": "default", "hook_event_name": source.get("ev", "UserPromptSubmit")})
         d.update(source.get("extra", {}))
-        return json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        # {PROJ} en un valor = la carpeta del proyecto de esta corrida (rutas de tool_input)
+        return json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("{PROJ}", proj).replace("{ESC_M}", "\\u006d").encode("utf-8")   # {ESC_M}: una "m" escapada en el JSON
     d = {"session_id": sid, "transcript_path": os.path.join(state_dir(home, proj), sid + ".jsonl"), "cwd": proj,
          "hook_event_name": "SessionStart", "source": source}
     return json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -374,6 +375,13 @@ CASES = {
     "recall-rebuild": ("hook", "recall.sh", [], 0, dict(_UPS, mem=[("toca", "_pendientes.md")])),
     "recall-build": ("py", "build-recall-index.py", ["{MEM}", "{MEM}/../.recall-prueba/indice.jsonl",
                      "{MEM}/../.recall-prueba/accion.json"], 0, {"en_sitio": True}),
+    # F2f: check-index-registration.sh (PostToolUse Write|Edit).
+    "index-reg-fuera": ("hook", "check-index-registration.sh", [], 0, {"ev": "PostToolUse", "extra": {
+        "tool_name": "Write", "tool_input": {"file_path": "{PROJ}/src/app.py", "content": "x"}}}),
+    "index-reg-ficha": ("hook", "check-index-registration.sh", [], 0, {"ev": "PostToolUse", "extra": {
+        "tool_name": "Write", "tool_input": {"file_path": "{PROJ}/memory/sessions/9999-12-31-sin-registrar.md", "content": "x"}}}),
+    "index-reg-escape": ("hook", "check-index-registration.sh", [], 0, {"ev": "PostToolUse", "extra": {
+        "tool_name": "Write", "tool_input": {"file_path": "{PROJ}/{ESC_M}emory/sessions/9999-12-31-escapada.md", "content": "x"}}}),
     "reinject-nudge-raro": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, sid="sesión/1", estado="60 1\n")),
 }
 CASE_ORDER = list(CASES)
