@@ -16,8 +16,8 @@ M = {
     "memo-sin-regla": [('    clave = ("1" if regla else "0") + texto', "    clave = texto")],
     # Firma sin el codigo: un learning_marks.py nuevo reutiliza lo que calculo el viejo.
     "firma-sin-codigo": [("                h.update(f.encode(\"utf-8\") + b\"\\0\" + fh.read())", "                pass")],
-    "sin-memoria": [('        if d.get("v") == 1 and d.get("firma") == firma and d.get("mem") == memoria:',
-                     '        if d.get("v") == 1 and d.get("firma") == firma:')],
+    "sin-memoria": [('        if d.get("v") == 1 and d.get("firma") == firma and d.get("mem") == memoria \\',
+                     '        if d.get("v") == 1 and d.get("firma") == firma \\')],
     "sin-interruptor": [('    return os.environ.get("THREET_RECALL_CACHE", "").strip().lower() not in ("0", "off", "no", "false")',
                          "    return True")],
     "guarda-recientes": [("    return _AHORA - max(st.st_mtime, st.st_ctime) < CACHE_RECIENTE_S", "    return False")],

@@ -13,7 +13,7 @@ import io, sys
 M = {
     # build-recall-index.py
     "recall-sin-filtro": [
-        ("                    if not learning_marks.regla_retirada(m.group(1)):", "                    if True:")],
+        ("            if not learning_marks.regla_retirada(m.group(1)):", "            if True:")],
     # journal-compact.py
     "por-sin-validar": [
         ("            comprobar_por(lines, start, related, por, n, donde)", "            pass")],

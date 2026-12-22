@@ -32,7 +32,7 @@ deduplicacion de recall, que viene APAGADA (F2d). Tiempos: mediana de 15-25 rond
   cuenta). `THREET_RECALL_DEDUP=1` (ventana de 20 turnos) o `=2` (sin ventana) quita del top-4 lo
   ya mostrado en la sesion, sin poner otra linea en su lugar: simulado con prompts reales, con
   reposicion los bytes SUBIAN 1-3 %; sin ella bajan 60 % (este repo, 864 prompts) y 33 %
-  (cloudflare-expert, 444 prompts) con la ventana. Estado `.3t-sess-<sesion>` fuera de memory/:
+  (otro proyecto, 444 prompts) con la ventana. Estado `.3t-sess-<sesion>` fuera de memory/:
   se reinicia en SessionStart y PreCompact y se borra en SessionEnd (o a los 7 dias).
 - `tools/bench`: casos `reinject-*`, `drift-*`, `recall*`, `index-reg-*`; payloads de cualquier
   evento (`session_payload` con dict), estado previo (`preparar_hook`) y edicion en sitio entre
