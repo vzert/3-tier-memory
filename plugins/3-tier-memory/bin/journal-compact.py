@@ -38,12 +38,15 @@ Fase 2 (sesiones, reglas, planes, research) — mismo principio, anclas de tabla
                    Idempotente por texto normalizado. --supersedes N (2.45.0) retira N en el
                    MISMO escrito del topic file (`superada por #M`, M el numero nuevo): o las
                    dos cosas o ninguna.
-  learning.retire  (2.45.0) anade `— ⊘ RETIRADA (FECHA, motivo[ por #N]): nota` al final de la
-                   regla anclada por prefijo, conservando su numero (I1); --quickref-prefix quita
-                   esa linea del Quick Reference sin renumerar. --por N tiene que ser una regla
-                   viva del mismo topic; un ciclo va a cuarentena. Replay = noop. Una regla que
-                   rewrite_rule no puede reescribir (2.69.0) recibe la marca solo en su PRIMERA
-                   linea, con las guardias de learning.patch.
+  learning.retire  (2.45.0) anade `— ⊘ RETIRADA (FECHA, motivo[ por #N| por «P»]): nota` al
+                   final de la regla anclada por prefijo, conservando su numero (I1);
+                   --quickref-prefix quita esa linea del Quick Reference sin renumerar. --por N
+                   tiene que ser una regla viva del mismo topic; un ciclo va a cuarentena.
+                   --por-prefijo P (2.91.0) la nombra por el inicio de su texto, para una vineta
+                   sin numero: una sola regla, distinta y viva; la marca dice `por #N` si es
+                   numerada con numero unico y si no `por «P»`, con P limpio (ref_por_prefijo).
+                   Replay = noop. Una regla que rewrite_rule no puede reescribir (2.69.0) recibe
+                   la marca solo en su PRIMERA linea, con las guardias de learning.patch.
   learning.patch   (2.69.0) cambia un trozo literal `viejo` por `nuevo` en la PRIMERA linea de la
                    regla anclada por prefijo (--match-prefix en el topic, o --quickref-prefix en el
                    Quick Reference). No pasa por regla_reescribible: es la via para las reglas que
@@ -164,6 +167,20 @@ def fecha_iso(v):
     if not (isinstance(v, str) and FECHA_ISO_RE.fullmatch(v)):
         raise ValueError(f"no es AAAA-MM-DD: {v!r}")
     return date.fromisoformat(v)
+
+
+VENTANA_RE = re.compile(r"(\d{4}-\d{2}-\d{2})(?: (?:[01]\d|2[0-3]):[0-5]\d)?")
+
+
+def ventana(v):
+    """`_revisar` de un evento: AAAA-MM-DD con hora opcional ` HH:MM` (2.123.0), o ValueError. La
+    misma forma que journal-emit.ventana_real."""
+    m = VENTANA_RE.fullmatch(v) if isinstance(v, str) else None
+    if not m:
+        raise ValueError(f"no es AAAA-MM-DD[ HH:MM]: {v!r}")
+    return fecha_iso(m.group(1))
+
+
 CELL_SPLIT = re.compile(r"(?<!\\)\|")   # un `\|` dentro de una celda (alias de wikilink) no separa
 MAX_SESSIONS = 10
 MAX_PLANS_DONE = 5
@@ -848,11 +865,22 @@ _COL_ALIAS = {"#": 0, "n": 0, "num": 0, "pendiente": 1, "item": 1, "prioridad": 
               "creado": 3, "origen": 4, "resuelto": 5, "sesion resolucion": 6, "sesion": 6}
 
 
+_COLKEY_CACHE = {}
+_NO_ASCII = re.compile(r"[^\x00-\x7f]+")
+
+
 def _colkey(cell):
     """Nombre de columna comparable: minusculas, sin tildes, espacios colapsados."""
+    r = _COLKEY_CACHE.get(cell)
+    if r is not None:
+        return r
     t = unicodedata.normalize("NFD", (cell or "").strip().lower())
-    t = "".join(c for c in t if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", t).strip()
+    if not t.isascii():           # un caracter ASCII nunca es combinante: solo se miran los tramos no ASCII
+        t = _NO_ASCII.sub(lambda m: "".join(c for c in m.group() if not unicodedata.combining(c)), t)
+    r = re.sub(r"\s+", " ", t).strip()
+    if len(_COLKEY_CACHE) < 50000:
+        _COLKEY_CACHE[cell] = r
+    return r
 
 
 def header_map(lines):
@@ -949,7 +977,7 @@ def render_row(cells7, cmap):
                   "| " + " | ".join(cells7[c] for c in cmap) + " |")
 
 
-def monthly_rows(lines):
+def monthly_rows(lines, solo=None):
     r"""[(indice, cells7, colmap)] de cada fila alineable del mensual, CON o SIN numero.
 
     La version anterior filtraba por `^\|\s*\d+\s*\|`, asi que una fila sin la columna `#` no
@@ -960,11 +988,13 @@ def monthly_rows(lines):
     hmap = header_map(lines)
     out = []
     for i, line in enumerate(lines):
+        if solo is not None and solo not in line:
+            continue                      # el llamante solo quiere filas que citan `solo`
         s = line.strip()
         if not s.startswith("|") or is_separator(line):
             continue
-        keys = [_colkey(c) for c in split_cells(line)]
-        if keys and all(k in _COL_ALIAS for k in keys):
+        cs = split_cells(line)
+        if cs and all(_colkey(c) in _COL_ALIAS for c in cs):   # perezoso: la 1.a celda de un dato ya no es alias
             continue                      # una fila cuyas celdas son TODAS nombres de columna
                                           # es la cabecera, no un pendiente
         cells, cmap = align_row(line, hmap)
@@ -1385,8 +1415,10 @@ def apply_window(mem, p):
     if i is None:
         log(f"WARN window: no hay linea abierta con id {p['id']}")
         return False
-    nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", lines[i].rstrip("\n"))
+    nueva = REVISAR_CAMPO_RE.sub("", lines[i].rstrip("\n"))
     nueva = f"{nueva} — _revisar: {p['revisar']}_"
+    if p.get("quita_retomar") and str(p["revisar"]) > str(p.get("fecha") or "9999-12-31"):
+        nueva = RETOMAR_RE.sub("", nueva)   # aparcado: ver apply_block
     if nueva == lines[i]:
         return False                      # idempotente: ya tiene esa ventana
     lines[i] = nueva
@@ -1398,6 +1430,9 @@ BLOQUEADO_RE = re.compile(r"\s*—\s*_bloqueado:[^—]*?(?=\s*—|$)")
 # Se para antes del espacio de la raya siguiente, como BLOQUEADO_RE: con `[^—]*` se comia ese
 # espacio y dejaba `_id: p-X_— _actualizado` (p-2c810e5d71).
 RETOMAR_RE = re.compile(r"\s*—\s*_retomar:[^—]*?(?=\s*—|$)")
+# Hora opcional (2.123.0). Se captura con la fecha: como texto, "2026-12-18 10:30" > "2026-12-18".
+REVISAR_LINEA_RE = re.compile(r"_revisar: (\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)_")
+REVISAR_CAMPO_RE = re.compile(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?_")
 # La misma expresion que journal-emit.py: sessions/<slug> sin espacios, `—` ni `_` final.
 FICHA_RETOMAR_RE = re.compile(r"^sessions/[A-Za-z0-9][A-Za-z0-9._-]*(?<!_)$")
 
@@ -1449,7 +1484,7 @@ def apply_block(mem, p):
     if not p.get("bloqueado") and p.get("quita_revisar"):
         # 2.63.32: desbloquear quita la fecha de mirar si llego la espera; un `revisar` dado queda
         # como la ventana nueva. Un desbloqueo anterior (sin `quita_revisar`) no toca la ventana.
-        nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", nueva)
+        nueva = REVISAR_CAMPO_RE.sub("", nueva)
         if p.get("revisar"):
             nueva = f"{nueva} — _revisar: {p['revisar']}_"
     if p.get("bloqueado"):
@@ -1459,11 +1494,18 @@ def apply_block(mem, p):
         # la linea ya tenga y no haya vencido el dia del evento; una fecha dada si lo reemplaza.
         rev = p.get("revisar")
         if rev:
-            m = re.search(r"_revisar: (\d{4}-\d{2}-\d{2})_", nueva)
+            m = REVISAR_LINEA_RE.search(nueva)
             vigente = m and m.group(1) > str(p.get("fecha") or "")
             if not (p.get("revisar_defecto") and vigente):
-                nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", nueva)
+                nueva = REVISAR_CAMPO_RE.sub("", nueva)
                 nueva = f"{nueva} — _revisar: {rev}_"
+        # Aparcado: la marca `_retomar` de antes ya no dice la verdad (p-b6bde73d40 y p-54f8fec0dc de
+        # otro proyecto: marcados en un cierre y bloqueados despues, quedaron como «toca hoy» sin nada
+        # que hacer). `futuro` se mide contra la fecha del evento, no la de hoy, para que un replay de
+        # otro dia de la misma linea. Un evento anterior, sin `quita_retomar`, no la toca.
+        m = REVISAR_LINEA_RE.search(nueva)
+        if p.get("quita_retomar") and m and m.group(1) > str(p.get("fecha") or "9999-12-31"):
+            nueva = RETOMAR_RE.sub("", nueva)
     if nueva == lines[i]:
         return False                      # idempotente
     lines[i] = nueva
@@ -1983,7 +2025,7 @@ def find_monthly_row(mem, pid):
             continue
         path = os.path.join(d, fn)
         lines = read_lines(path)
-        for i, cells, cmap in monthly_rows(lines):
+        for i, cells, cmap in monthly_rows(lines, solo=pid):
             ids = MID_RE.findall(cells[COL_TEXT])
             if ids and ids[-1] == pid:
                 return path, lines, i, cells, cmap
@@ -1997,7 +2039,7 @@ def fila_mensual_que_cita(mem, pid):
         return None
     for fn in sorted(os.listdir(d)):
         if re.match(r"^\d{4}-\d{2}\.md$", fn):
-            for _i, cells, _c in monthly_rows(read_lines(os.path.join(d, fn))):
+            for _i, cells, _c in monthly_rows(read_lines(os.path.join(d, fn)), solo=pid):
                 if pid in MID_RE.findall(cells[COL_TEXT]):
                     return fn
     return None
@@ -2192,7 +2234,7 @@ def find_tables(lines):
 def orphan_pipe_rows(lines):
     """Cuenta lineas que empiezan por `|` y NO pertenecen a NINGUNA tabla que `find_tables`
     reconozca (necesita cabecera + fila separadora encima). Medido en 4 instalaciones reales
-    (2026-09-14, revision adversarial): 98 filas asi, la mayoria en `paperclip` — filas de tabla
+    (2026-09-14, revision adversarial): 98 filas asi, la mayoria en `proyecto-agentes` — filas de tabla
     sueltas de una version anterior a este formato, sin cabecera ni separador. Son invisibles
     para `find_row_anywhere`, asi que `need_table` las trata como una señal de dano previo, no
     como algo que auto-crear o adoptar pueda ver de forma segura.
@@ -2231,12 +2273,12 @@ def need_table(lines, header, fname):
         # Filas de tabla HUERFANAS (dano previo, no causado por este anexo): lineas que empiezan
         # por `|` pero no pertenecen a NINGUNA tabla que `find_tables` reconozca, porque no tienen
         # cabecera ni separador encima (medido en 4 instalaciones reales: 98 filas asi, la mayoria
-        # en paperclip). Ni adoptar ni crear vacio es seguro aqui: esas filas son INVISIBLES para
+        # en proyecto-agentes). Ni adoptar ni crear vacio es seguro aqui: esas filas son INVISIBLES para
         # `find_row_anywhere`, asi que un upsert futuro para una de ellas las duplicaria en
         # silencio. Antes de 2.24.0 esta instalacion no podia recibir NADA sin ancla — el evento
         # se cuarentenaba, visible y recuperable — asi que crear la tabla aqui seria PEOR que antes
         # para un archivo que ya esta danado. Se preserva esa misma seguridad: cuarentena, no
-        # adivinar. Hallazgo adversarial, 2026-09-14 (ronda 4, sobre datos reales de paperclip).
+        # adivinar. Hallazgo adversarial, 2026-09-14 (ronda 4, sobre datos reales de proyecto-agentes).
         huerfanas = orphan_pipe_rows(lines)
         if huerfanas:
             raise Quarantine(
@@ -2324,7 +2366,7 @@ def find_row_anywhere(lines, ncols, key_re, cell=None):
     mismo ancho (ambiguo), `need_table` crea una tabla vacia nueva en vez de adivinar cual de las
     viejas adoptar — correcto, no se puede saber cual es sin ambiguedad. Pero la busqueda de
     duplicados de `apply_session_add`/`apply_plan_upsert` solo miraba las filas de ESA tabla
-    (vacia), asi que una fila que ya vivia en una de las tablas viejas (paperclip: 70 planes bajo
+    (vacia), asi que una fila que ya vivia en una de las tablas viejas (proyecto-agentes: 70 planes bajo
     '## Active Plans'; proyecto-docs: bajo '## Active/Completed Plans') quedaba invisible y se
     insertaba OTRA VEZ en la nueva — la misma duplicacion silenciosa que el ancla-adopcion (2.24.0,
     misma noche) ya arreglo para el caso de UNA sola candidata. Aqui se cierra para N candidatas:
@@ -2645,6 +2687,47 @@ def comprobar_por(lines, start, end, por, propio, donde):
         raise Quarantine(f"no-anchor: en {donde}, #{por} ya esta retirada — --por tiene que nombrar "
                          f"la regla que hoy vale")
     return hits[0]
+
+
+def ref_por_prefijo(pp):
+    """El texto de `por «...»` en la marca de una regla retirada en favor de una vineta (2.91.0).
+
+    Es el prefijo con el que se nombro la regla que queda, sin enfasis ni los caracteres que
+    cerrarian la marca o abririan un code span (`*_` y comillas invertidas, parentesis, comillas
+    angulares, corchetes) y con 80 caracteres como mucho: la marca es `(FECHA, motivo por «...»)` y
+    learning_marks la lee hasta el primer `)`."""
+    t = normalize_text(re.sub(r"[*_`()«»\[\]]", "", pp or ""))
+    return t[:80].rstrip()
+
+
+def comprobar_por_prefijo(lines, start, end, pp, propio, donde):
+    """(indice, numero|None) de la regla viva que nombra --por-prefijo; si no vale, Quarantine.
+
+    La busca como find_rule_anchored busca --match-prefix (plain(): sin enfasis y en minusculas),
+    entre las reglas numeradas y las vinetas del mismo topic. Es la via de una regla escrita como
+    vineta, que no tiene numero que dar a --por (p-38dff6817d). Tiene que casar una sola regla,
+    distinta de la que se retira (`propio` es su indice) y viva."""
+    q = plain(pp)
+    casan = []
+    for i in range(start, end):
+        _n, t = rule_text(lines[i])
+        if t and q and plain(t).startswith(q):
+            casan.append(i)
+    if not casan:
+        raise Quarantine(f"no-anchor: en {donde} ninguna regla empieza por {pp!r} — --por-prefijo "
+                         f"tiene que nombrar una regla viva del mismo topic")
+    if casan == [propio]:
+        raise Quarantine(f"ciclo: en {donde}, --por-prefijo {pp!r} nombra la misma regla que se "
+                         f"retira; una regla no puede retirarse en favor de si misma")
+    if len(casan) > 1:
+        raise Quarantine(f"ambiguous: en {donde} hay {len(casan)} reglas que empiezan por {pp!r} — "
+                         f"--por-prefijo no sabe cual es; alargalo")
+    n, t = rule_text(lines[casan[0]])
+    viva = not learning_marks.regla_retirada(t)
+    if not viva:
+        raise Quarantine(f"no-anchor: en {donde}, la regla que empieza por {pp!r} ya esta retirada "
+                         f"— --por-prefijo tiene que nombrar la regla que hoy vale")
+    return casan[0], n
 
 
 def quickref_a_quitar(ilines, qp, retirada_ya):
@@ -2975,7 +3058,16 @@ def en_blanco(linea):
     return linea.strip(" \t") == ""
 
 
-def regla_reescribible(lines, i, end):
+def primer_bloque_abierto(lines):
+    """Indice de la primera linea que abre una valla o bloque HTML, o len(lines). Se calcula una
+    vez por fichero: `regla_reescribible` solo compara `< i` (por regla seria O(n^2))."""
+    for k, x in enumerate(lines):
+        if ABRE_BLOQUE.search(CODIGO_EN_LINEA.sub("c", x)):
+            return k
+    return len(lines)
+
+
+def regla_reescribible(lines, i, end, primer_bloque=None):
     """None si la linea `i` es, con certeza, un item de lista de UNA linea; si no, el motivo."""
     f = familia(lines[i])
     if not f:
@@ -3008,7 +3100,9 @@ def regla_reescribible(lines, i, end):
     # Quitarlo nunca esconde una valla: una valla empieza la linea, y un tramo que la contenga
     # empieza con comillas antes que ella o es la propia valla con comillas detras, que
     # CommonMark (4.5) no deja abrir.
-    if any(ABRE_BLOQUE.search(CODIGO_EN_LINEA.sub("c", x)) for x in lines[:i]):
+    if primer_bloque is None:
+        primer_bloque = primer_bloque_abierto(lines[:i])
+    if primer_bloque < i:
         return "codigo-antes"
     return None
 
@@ -3090,7 +3184,7 @@ def rewrite_rule(lines, i, end, nuevo, donde):
 # dentro de un bloque de codigo, se cambia texto de ese bloque, que sigue siendo el mismo bloque.
 # Lo que se rechaza es el caso que rompe el fichero: un salto de linea, una valla, un comentario
 # HTML o el simbolo de la marca dentro del trozo. Un parser de markdown (vendorizado) queda para
-# cuando esto no baste (decision de Victor, 2026-10-28, d488).
+# cuando esto no baste (decision del usuario, 2026-10-28, d488).
 
 PROHIBIDO_EN_TROZO = ("\n", "\r", "```", "~~~", "<!--", "-->", "⊘")
 # Lo que, al principio del texto de un item, abre otro bloque DENTRO de el (CommonMark 5.2: el
@@ -3108,6 +3202,20 @@ def problema_trozo(s, que):
     if malo is not None:
         return (f"{que} lleva {malo!r}: un salto de linea, una valla, un comentario HTML o la marca "
                 f"de retirada cambian la estructura del fichero, no solo su texto")
+    return None
+
+
+# El marcador que imprime migrar-tier2 en su orden de enlace (`[[learnings/<topic>]]`, 2.78.0): si
+# la orden se corre sin cambiar `<topic>`, el indice queda con un enlace roto (p-ea6b380abe). Se
+# mira solo en 'nuevo': un 'viejo' con el marcador es justo lo que arregla un enlace ya roto.
+MARCADOR_TOPIC = "[[learnings/<topic>"
+
+
+def problema_nuevo(s, que):
+    """Texto del problema de un 'nuevo' de learning.patch que trae el marcador sin cambiar, o None."""
+    if isinstance(s, str) and MARCADOR_TOPIC in s:
+        return (f"{que} lleva '[[learnings/<topic>]]' sin cambiar: pon el topic de verdad (el "
+                f"nombre de learnings/<topic>.md), o el indice queda con un enlace roto")
     return None
 
 
@@ -3161,6 +3269,52 @@ def comprobar_primera_linea(vieja, nueva, donde, retira):
         raise Quarantine(f"primera-linea: en {donde}, {fallo}. No se escribe nada.")
 
 
+# learning.patch --seccion (2.78.0, hueco #2 de otra sesion, p-f559de70c1): las secciones legacy de
+# _learnings.md ('## <tema>' + vinetas) no tenian evento, y para que migrar-tier2 moviera una linea
+# sin enlace hubo que editar el indice a mano y resellar. Estas tres secciones tienen su propia via
+# o no llevan reglas: el titulo que EMPIECE por una de ellas se rechaza (section_bounds las busca
+# por prefijo, asi que '## Quick Reference (top)' tambien es el Quick Reference).
+SECCIONES_SIN_PARCHE = (("quick reference", "es el Quick Reference: va con --quickref-prefix"),
+                        ("topic files", "es la tabla de topics, no lleva lineas de regla"),
+                        ("related", "solo lleva enlaces, no reglas"))
+
+
+def titulo_seccion(s):
+    """El titulo de `seccion` sin el '## ' de delante ni espacios en los bordes."""
+    t = s.strip()
+    return t[3:].strip() if t.startswith("## ") else t
+
+
+def problema_seccion(s):
+    """Texto del problema de la `seccion` de learning.patch, o None."""
+    if not isinstance(s, str) or not titulo_seccion(s):
+        return "'seccion' vacia o no es texto"
+    t = titulo_seccion(s)
+    if "\n" in t or "\r" in t:
+        return "'seccion' lleva un salto de linea"
+    for pre, por_que in SECCIONES_SIN_PARCHE:
+        if t.lower().startswith(pre):
+            return f"la seccion '## {t}' {por_que}"
+    return None
+
+
+def seccion_indice(lines, seccion):
+    """(start, end) de la seccion '## <seccion>' de _learnings.md: start = su cabecera, end = la
+    siguiente '## ' (o len). El titulo casa ENTERO (sin mayusculas): '## Despliegue' no es
+    '## Despliegue avanzado'. Dos cabeceras con el mismo titulo = ambiguous; ninguna = no-anchor."""
+    t = titulo_seccion(seccion)
+    heads = [i for i, l in enumerate(lines)
+             if l.startswith("## ") and l[3:].strip().lower() == t.lower()]
+    if not heads:
+        raise Quarantine(f"no-anchor: no hay '## {t}' en _learnings.md")
+    if len(heads) > 1:
+        raise Quarantine(f"ambiguous: {len(heads)} secciones '## {t}' en _learnings.md — no se sabe "
+                         f"cual; renombra una o junta las dos antes de parchear")
+    s = heads[0]
+    e = next((j for j in range(s + 1, len(lines)) if lines[j].startswith("## ")), len(lines))
+    return s, e
+
+
 def localizar_parche(lines, start, end, prefix, viejo, nuevo, donde):
     """(indice, ya_aplicado) de la regla de learning.patch en lines[start:end].
 
@@ -3205,7 +3359,8 @@ def apply_learning_patch(mem, p):
     """Cambia el trozo literal `viejo` por `nuevo` en la primera linea de UNA regla (2.69.0).
 
     Con `match_prefix`, en learnings/<topic>.md; con `quickref_prefix`, en el '## Quick Reference'
-    de _learnings.md. Ver el comentario de PROHIBIDO_EN_TROZO."""
+    de _learnings.md; con `seccion` + `match_prefix` (2.78.0), en otra seccion '## <titulo>' de
+    _learnings.md (las legacy de vinetas). Ver el comentario de PROHIBIDO_EN_TROZO."""
     viejo, nuevo = p["viejo"], p["nuevo"]
     if p.get("quickref_prefix"):
         path = os.path.join(mem, "_learnings.md")
@@ -3217,6 +3372,13 @@ def apply_learning_patch(mem, p):
             raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md")
         start, end = sec
         prefix, donde = p["quickref_prefix"], "'## Quick Reference'"
+    elif p.get("seccion"):
+        path = os.path.join(mem, "_learnings.md")
+        if not os.path.isfile(path):
+            raise Quarantine("no-index: _learnings.md no existe")
+        lines = read_lines(path)
+        start, end = seccion_indice(lines, p["seccion"])
+        prefix, donde = p["match_prefix"], f"'## {titulo_seccion(p['seccion'])}'"
     else:
         topic = check_slug(p["topic"], "topic")
         path = os.path.join(mem, "learnings", topic + ".md")
@@ -3478,12 +3640,24 @@ def apply_learning_retire(mem, p):
                          f"y reemite")
     ya = learning_marks.regla_retirada(t)
     por = p.get("por")
+    por_prefijo = normalize_text(p.get("por_prefijo") or "")
+    ref = ""
     nuevo = None
     if not ya:
         if por:
             comprobar_por(lines, start, related, por, n, donde)
+        elif por_prefijo:
+            # 2.91.0: la regla que queda, por el inicio de su texto. Si es numerada y su numero es
+            # unico, la marca dice `por #N` como con --por (y retirada_por la lee); si es vineta, o
+            # su numero se repite en el topic, la marca nombra el prefijo.
+            j, nj = comprobar_por_prefijo(lines, start, related, por_prefijo, i, donde)
+            if nj is not None and len(reglas_numero(lines, start, related, nj)) == 1:
+                por = nj
+            else:
+                ref = ref_por_prefijo(por_prefijo)
         nuevo = learning_marks.con_marca(t, learning_marks.marca_canonica(
-            p.get("fecha") or date.today().isoformat(), p["motivo"], por, p.get("nota") or ""))
+            p.get("fecha") or date.today().isoformat(), p["motivo"], por, p.get("nota") or "",
+            ref=ref))
         # 2.69.0: una regla que rewrite_rule no puede reescribir se marca igual, solo en su PRIMERA
         # linea y con las guardias de learning.patch (ver PROHIBIDO_EN_TROZO). Hasta 2.67 iba a
         # cuarentena y la persona tenia que marcarla a mano. Se comprueba antes de escribir nada.
@@ -4548,7 +4722,7 @@ def validate(ev):
             if not v:
                 continue
             try:
-                fecha_iso(str(v))
+                (ventana if campo == "revisar" else fecha_iso)(str(v))
             except (ValueError, TypeError):
                 raise Quarantine(f"malformed: pendiente.add con '{campo}' irreal: {v!r}")
         if "—" in str(p.get("bloqueado", "")) or "\n" in str(p.get("bloqueado", "")):
@@ -4607,7 +4781,7 @@ def validate(ev):
             raise Quarantine("malformed: pendiente.window sin 'id'")
         # DATE_RE solo valida la forma: `2026-99-99` la pasa y luego revienta a los consumidores.
         try:
-            fecha_iso(str(p.get("revisar", "")))
+            ventana(str(p.get("revisar", "")))
         except (ValueError, TypeError):
             raise Quarantine("malformed: pendiente.window sin 'revisar' con fecha real")
     elif t == "pendiente.retomar":
@@ -4629,7 +4803,7 @@ def validate(ev):
             raise Quarantine("malformed: pendiente.block con '—' o salto de linea en 'bloqueado'")
         if p.get("revisar"):
             try:
-                fecha_iso(str(p["revisar"]))
+                ventana(str(p["revisar"]))
             except (ValueError, TypeError):
                 raise Quarantine("malformed: pendiente.block con 'revisar' sin fecha real")
     elif t == "pendiente.relate":
@@ -4739,32 +4913,52 @@ def validate(ev):
         num = p.get("numero")
         if num not in (None, "", 0) and (not isinstance(num, int) or isinstance(num, bool) or num < 1):
             raise Quarantine(f"malformed: learning.retire con 'numero' {num!r} — tiene que ser un numero")
-        if p["motivo"] == "obsoleta" and por:
-            raise Quarantine("malformed: learning.retire 'obsoleta' no lleva 'por' (nada la reemplaza)")
-        if p["motivo"] != "obsoleta" and not por:
-            raise Quarantine(f"malformed: learning.retire '{p['motivo']}' necesita 'por' (la regla "
-                             f"que la reemplaza)")
+        pp = p.get("por_prefijo")
+        if pp not in (None, "") and not isinstance(pp, str):
+            raise Quarantine(f"malformed: learning.retire con 'por_prefijo' {pp!r} — tiene que ser texto")
+        if por and pp:
+            raise Quarantine("malformed: learning.retire con 'por' y 'por_prefijo' a la vez")
+        if p["motivo"] == "obsoleta" and (por or pp):
+            raise Quarantine("malformed: learning.retire 'obsoleta' no lleva 'por' ni 'por_prefijo' "
+                             "(nada la reemplaza)")
+        if p["motivo"] != "obsoleta" and not (por or pp):
+            raise Quarantine(f"malformed: learning.retire '{p['motivo']}' necesita 'por' o "
+                             f"'por_prefijo' (la regla que la reemplaza)")
         validar_fecha_evento(p, "learning.retire")
         check_slug(p["topic"], "topic")
         return t, p
     elif t == "learning.patch":
         # Frontera de confianza propia (learning 106): lo mismo que exige journal-emit.
-        mp, qp = p.get("match_prefix"), p.get("quickref_prefix")
-        if bool(mp) == bool(qp):
-            raise Quarantine("malformed: learning.patch necesita 'match_prefix' (regla del topic) o "
-                             "'quickref_prefix' (linea del Quick Reference), uno de los dos")
-        if mp and not p.get("topic"):
-            raise Quarantine("malformed: learning.patch con 'match_prefix' sin 'topic'")
+        mp, qp, sc = p.get("match_prefix"), p.get("quickref_prefix"), p.get("seccion")
+        if sc not in (None, ""):
+            # --seccion (2.78.0): una linea legacy de _learnings.md, anclada por match_prefix.
+            mal = problema_seccion(sc)
+            if mal:
+                raise Quarantine(f"malformed: learning.patch: {mal}")
+            if qp or p.get("topic"):
+                raise Quarantine("malformed: learning.patch con 'seccion' y 'topic' o 'quickref_prefix' "
+                                 "— 'seccion' busca en _learnings.md, va sola con 'match_prefix'")
+            if not mp:
+                raise Quarantine("malformed: learning.patch con 'seccion' sin 'match_prefix'")
+        else:
+            if bool(mp) == bool(qp):
+                raise Quarantine("malformed: learning.patch necesita 'match_prefix' (regla del topic) o "
+                                 "'quickref_prefix' (linea del Quick Reference), uno de los dos")
+            if mp and not p.get("topic"):
+                raise Quarantine("malformed: learning.patch con 'match_prefix' sin 'topic'")
         for k in ("viejo", "nuevo"):
             mal = problema_trozo(p.get(k), f"'{k}'")
             if mal:
                 raise Quarantine(f"malformed: learning.patch: {mal}")
         if not p["viejo"].strip() or not p["nuevo"].strip():
             raise Quarantine("malformed: learning.patch con 'viejo' o 'nuevo' vacio")
+        mal = problema_nuevo(p["nuevo"], "'nuevo'")
+        if mal:
+            raise Quarantine(f"malformed: learning.patch: {mal}")
         if p["nuevo"] in p["viejo"]:
             raise Quarantine("malformed: learning.patch con 'nuevo' dentro de 'viejo' — no se "
                              "distinguiria el replay del primer cambio; alarga 'nuevo' con texto vecino")
-        if mp:
+        if mp and not sc:
             check_slug(p["topic"], "topic")
         return t, p
     elif t == "learning.update":

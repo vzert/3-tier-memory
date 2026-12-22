@@ -170,7 +170,29 @@ miles de caracteres cada uno.
 If the user provided arguments after /checkpoint-3t, use that as the slug.
 Otherwise generate one from the session's main work (lowercase, hyphens, max 40 chars).
 
-Set: DATE = today (YYYY-MM-DD), SESSION_FILE = memory/sessions/DATE-SLUG.md
+**DATE la calcula un comando, no tu (2.72.0).** Corre este bloque con el slug en lugar de `SLUG`:
+
+```bash
+# Cada bloque define lo que usa: el shell no conserva variables entre llamadas.
+_FF=""
+for _c in "${CLAUDE_PLUGIN_ROOT:-}/bin/fecha-ficha.py" "$PWD/plugins/3-tier-memory/bin/fecha-ficha.py" \
+          "$(find "$HOME/.claude/plugins" -name fecha-ficha.py -path '*/3-tier-memory/*' 2>/dev/null | sort -V | tail -1)"; do
+  [ -n "$_c" ] && [ -f "$_c" ] && { _FF="$_c"; break; }
+done
+{ [ -n "$_FF" ] && python3 "$_FF" --slug "SLUG"; } || echo "DATE=$(date +%Y-%m-%d)"   # sin el script, o si falla: la fecha local del sistema
+```
+
+Imprime `DATE=YYYY-MM-DD`: la fecha **local** de esta maquina, la misma con la que Step 5c-bis
+compara al sellar. Usa esa. No uses la fecha de un `date -u`, de un log o de un timestamp UTC que
+hayas visto en la sesion: entre las 18:00 y las 24:00 de un huso al oeste de Greenwich esa fecha ya
+es la del dia siguiente (medido: 8 de 71 checkpoints de esas horas nombraron la ficha con la fecha
+UTC y ninguna quedo sellada). Si el slug traia una fecha delante, el script la separa (`SLUG=`,
+`SLUG_FECHA=`) y avisa cuando no es DATE (sin el script solo sale `DATE=`: separala tu): usa DATE, **salvo** que esta sesion ya haya emitido un
+evento que cita `[[sessions/<esa fecha>-SLUG]]` (un `--origen` o `--sesion` de antes del
+checkpoint). Ese enlace no se puede renombrar: conserva ese nombre y escribe la ficha con la
+herramienta Write; si esa fecha es la UTC de la sesion, Step 5c-bis la sella por esa evidencia.
+
+Set: DATE = la que imprimio el bloque, SESSION_FILE = memory/sessions/DATE-SLUG.md
 
 ## Step 2: Session — DUAL WRITE (always)
 
@@ -759,9 +781,10 @@ sin preguntar al usuario (es un dato, no una decision):
   `active` va siempre así; ver Step 5, "Cada fase abierta");
 - el pendiente continua uno que ya existe (otra sesion): `--relacionado <su id>`.
 **La liga al paso recibido la pone `journal-emit.py` solo (2.57.0, p-b282a8cfc4)**: si esta sesion
-arranco con un snippet `Retomamos:`, todo `pendiente.add` queda ligado a los ids de su `Proximo
-paso`, y lo avisa por stderr (`ligado al paso recibido: …`). No lo pases tu ni lo quites: es la
-decision de Victor del 2026-10-13 (sin ella, `_relacionado` estaba en 3 de 617 pendientes). Lo lee
+arranco con un snippet `Retomamos:`, todo `pendiente.add` queda ligado a los ids de su tarea
+principal (la linea `Tarea principal:` si la trae, desde F5 del plan de hilos; si no, su `Proximo
+paso`), y lo avisa por stderr (`ligado al paso recibido: …`). No lo pases tu ni lo quites: es la
+decision del usuario del 2026-10-13 (sin ella, `_relacionado` estaba en 3 de 617 pendientes). Lo lee
 del sello de la ficha (5c-bis) o, antes de sellar, de la transcripcion de `CLAUDE_CODE_SESSION_ID`.
 Los `--relacionado` de abajo se suman a esa liga.
 El compactador anade `— _relacionado: X, Y_` a la linea de Tier 2 (no a la fila mensual, igual que
@@ -786,8 +809,8 @@ inmediato, sin esperar a nadie?". **Una decision del usuario NUNCA es bloqueo** 
 usuario la toma en la sesion siguiente, con el agente al lado, asi que el pendiente se queda sin
 `--bloqueado-por` y el snippet de Step 8 lo pone delante con `Proximo paso: decidir con el usuario
 <que decisiones, donde estan> (p-…)`. Caso real (proyecto-vps, 2026-10-16): `p-9a2f3e5c68` nacio
-con `--bloqueado-por "decisiones de Victor"`, el snippet salio `Ninguno` y las decisiones quedaron
-escondidas; Victor lo senalo: "si no me muestras las decisiones pendientes, ¿como se supone que las
+con `--bloqueado-por "decisiones del usuario"`, el snippet salio `Ninguno` y las decisiones quedaron
+escondidas; el usuario lo senalo: "si no me muestras las decisiones pendientes, ¿como se supone que las
 tome?". Desde 2.62.11 `checkpoint-audit.py` avisa (`snippet.ninguno_bloqueo`, POR-DISEÑO) cuando el
 snippet dice `ninguno` y la ficha deja un pendiente `_bloqueado`, y el hook de cierre pregunta en la
 revision si ese bloqueo espera a alguien que no es el usuario. El compactador anade `— _bloqueado: <que>_` a la linea de Tier 2. Ese campo tiene un
@@ -797,7 +820,7 @@ existe: `journal-emit.py --type pendiente.block --id p-… --bloqueado-por "…"
 `--desbloquear` cuando ya no espera). Caso real (2026-09-22, sesion 5790b9f2): `p-a4439fa8fd`
 ("verificar... una vez esa instalacion actualice a 2.32.0") llego a `Proximo paso` porque nada
 lo marcaba. La regla en prosa de Step 8 ya lo prohibia y no bastaba. Desde 2.60.0 un `Proximo
-paso:` que escribe la espera en el texto sin el campo ("si Victor lo decide", "pedir permiso")
+paso:` que escribe la espera en el texto sin el campo ("si el usuario lo decide", "pedir permiso")
 sale como aviso `POR-DISEÑO` en `snippet.marco`. Es una red de formato que no bloquea. El campo
 sigue siendo la via que el audit hace cumplir. `decidir con el usuario` dejo de ser senal en
 2.62.11: es la forma del paso que pone delante una decision del usuario (`decidir con <otro>`
@@ -855,7 +878,8 @@ misma fecha), y una sola salida sin fecha — la fecha ya vencida o de hoy, dent
    `/goalspec:adversary`, 2026-09-16).
 
 Convierte el resultado a `--revisar YYYY-MM-DD`, la misma disciplina que ya aplicas para "T+7" —
-salvo la fecha ya vencida o de hoy de la regla 1, que va sin `--revisar`. Un pendiente que SI espera
+salvo la fecha ya vencida o de hoy de la regla 1, que va sin `--revisar`. Si la espera tiene una hora
+concreta, va detras: `--revisar "YYYY-MM-DD HH:MM"` (2.123.0, hora local). Solo `_revisar` la admite. Un pendiente que SI espera
 tiempo y queda sin `--revisar` no cae en la exclusion de Step 8 (2.25.7) — se
 queda flotando indefinidamente como candidato de `<next-step>` por pura prioridad,
 sin importar que tan pronto sea razonable revisarlo. Caso real (2026-09-16, proyecto
@@ -864,7 +888,13 @@ sin importar que tan pronto sea razonable revisarlo. Caso real (2026-09-16, proy
 actividad de push acumulada todavia el chequeo no tenia con que fallar de verdad — y siguio
 reapareciendo dateless en `Sigue abierto` de una sesion posterior
 (`2026-09-16-verificar-backfill-tier3-no-aplicado`) sin que nada lo corrigiera; el usuario eligio 5
-dias (`_revisar: 2026-09-21`) al fecharlo a mano. Si el pendiente de verdad no depende del tiempo
+dias (`_revisar: 2026-09-21`) al fecharlo a mano. **Medir u observar en uso real la version que
+esta sesion publico es de este tipo** (hacen falta sesiones que arranquen con ella instalada), y
+tambien lo es un texto con "los proximos dias" o "cuando haya cierres". Segundo caso real (este
+plugin, 2026-11-11): `p-fdfc2fa06c` ("medir antes cuantos choques quedan con 2.70.0") nacio sin
+`--revisar`, quedo de `Proximo paso` y la sesion siguiente no tenia ningun cierre con 2.70.0. Desde
+2.71.0 `journal-emit.py` avisa al crearlo sin `--revisar` y `checkpoint-audit.py` marca SALTADO ese
+paso (`snippet.proximo_paso`). Si el pendiente de verdad no depende del tiempo
 sino de una condicion o decision, no le pongas `--revisar` — esta regla es solo para el que su
 unico bloqueo real es "que pase tiempo o actividad". Un pendiente que espera a un tercero lleva
 `--bloqueado-por` y tambien su `_revisar` (2.63.32, parrafo "Todo bloqueado lleva fecha"): la
@@ -993,7 +1023,8 @@ python3 "$JBIN/journal-emit.py" --type learning.retire --topic <topic-slug> \
 ```
 
 `--motivo duplicada --por M` si otra regla viva M ya dice lo mismo; `superada --por M` si M la
-contradice y vale. El numero de N se conserva. Anotalo en la ficha igual que un candidato.
+contradice y vale. Si M es una viñeta sin número, nómbrala con `--por-prefijo "<primeras palabras de
+M>"` en lugar de `--por M`. El numero de N se conserva. Anotalo en la ficha igual que un candidato.
 
 For EACH learning decided `nueva` (or the new half of `reemplaza #N`), emit one `learning.add`
 event with its decision; the compactor writes both tiers in Step 5a:
@@ -1067,7 +1098,8 @@ python3 "$JBIN/journal-emit.py" --type learning.patch --topic <topic-slug> \
 
 El trozo viejo tiene que salir una vez en la primera linea de la regla y el nuevo ninguna; sin
 saltos de linea, vallas, `<!--`, `-->` ni `⊘`. Para el Quick Reference, `--quickref-prefix` en vez
-de `--topic`/`--match-prefix`.
+de `--topic`/`--match-prefix`. Para una linea de otra seccion de `_learnings.md` (las legacy
+`## <tema>` con vinetas), `--seccion "<Titulo>" --match-prefix P` sin `--topic` (2.78.0).
 
 **El numero de la regla se conserva.** Es su identidad publica: las reglas se citan por numero
 ("learning 106", "regla 142") en fichas de sesion, en comentarios del codigo y en los propios
@@ -1344,7 +1376,7 @@ recíproca ni detección de ciclos. Este es ese mismo espíritu, aplicado a rese
 
 Marca `[x]` solo cuando la recomendación tiene un destino real: un plan que la implementa, o una
 nota explícita de por qué se descarta. Mientras siga `[ ]`, su línea cita el pendiente abierto que
-la lleva (`p-…`, desde 2.44.0): ese pendiente es el que sale en el cierre (🔔/➕) o en el
+la lleva (`p-…`, desde 2.44.0): ese pendiente es el que sale en el cierre (🔔) o en el
 calendario. No la marques solo para "limpiar" la lista.
 
 `check-active-research.py` (Step 3-pre) avisa en cada checkpoint mientras queden `[ ]` sin
@@ -1452,19 +1484,24 @@ fi
 ```
 
 Lee el primer mensaje de la transcripcion; si es un snippet `Retomamos:`, escribe en el
-frontmatter `hilo_paso`, `hilo_heredados` (los ids del paso, de la linea de extras y
+frontmatter `hilo_paso` (los ids de su `Tarea principal:` si la trae, desde F5; si no, los de su
+`Proximo paso`), `hilo_hoy` (solo con `Tarea principal:`: los ids del `Proximo paso`, lo hacible
+hoy), `hilo_heredados` (los ids de la tarea principal, de la linea de extras y
 de `quedan N en el hilo`) y `hilo_saltos` (cuantas sesiones seguidas lleva cada heredado sin ser el
-paso), y `hilo_retoma` (la ficha que el snippet mandaba leer; con ella 8a2 quita la marca
-`_retomar` que esta sesion consumio, 2.63.42). Es lo que leen `print-como-retomar.py`,
+paso; desde 2.70.0 ya no ordena el hilo), y `hilo_retoma` (la ficha que el snippet mandaba leer; con ella 8a2 quita la marca
+`_retomar` que esta sesion consumio, 2.63.42). Desde 2.70.0 escribe ademas, en cada corrida y con o
+sin `Retomamos:`, `hilo_trabajados` (los pendientes que la sesion trabajo) y `hilo_planes` (los planes
+cuyo archivo edito): con ellos el hilo es solo el trabajo propio de la sesion. Es lo que leen `print-como-retomar.py`,
 `checkpoint-audit.py` (`snippet.hilo`) y `marcar-retomar.py` en el Step 8:
 una sola lectura de la transcripcion, para que el hook de cierre, que vuelve a correr esos scripts,
-vea lo mismo. Sin `Retomamos:` no sella nada (`sellado=0`), y no pisa un sello ya puesto.
+vea lo mismo. Sin `Retomamos:` (vale con una linea `Proyecto: …` justo delante, 2.74.4) no sella el arranque (`sellado=0`), y no pisa un sello ya puesto (los dos campos de 2.70.0 si se refrescan).
 
 `CLAUDE_CODE_SESSION_ID` **no esta documentada**. Se midio en esta instalacion (2026-09-12: su
 valor coincide con el nombre del `.jsonl` en curso) y no se ha comprobado en otras versiones, en
 modo SDK ni sin terminal. Por eso el sello nunca se da por bueno: `stamp-session-id.py` exige que
 ese id tenga `.jsonl` en `$JSONL_DIR` **y** que la fecha de la ficha caiga dentro del rango de esa
-transcripcion, y si algo no cuadra no sella. Desde 2.63.45 `journal-emit.py` tambien la lee: el
+transcripcion (o, si no cae, que la transcripcion haya creado esa ficha con un Write y la fecha
+caiga en sus fechas UTC, sin margen, 2.72.0), y si algo no cuadra no sella. Desde 2.63.45 `journal-emit.py` tambien la lee: el
 `session_id` de cada evento es esa variable (salvo `--session`, `CLAUDE_SESSION_ID` o
 `THREET_SESSION_ID`, que mandan), y sin ella es un uuid nuevo por evento, como antes.
 
@@ -1475,8 +1512,26 @@ UUID: el script se niega si ese id no tiene `.jsonl` en `$JSONL_DIR`, porque en 
 sello GANA a la evidencia de escritura y un sello equivocado no da un duplicado visible — da el
 fallo invisible, una sesion marcada como importada que no lo esta.
 
-Si imprime `stamped=0` con una razon distinta de `ya-sellada-con-el-mismo-id`, anotalo para el
-informe del Step 7.
+Si imprime `stamped=0` con una razon distinta de `ya-sellada-con-el-mismo-id`, la ficha queda sin
+sello. `checkpoint-audit.py` lo reporta en Step 7a como `ficha.session_id` (2.72.0): SALTADO si
+existe `CLAUDE_CODE_SESSION_ID` y la ficha es de esta sesion (la escribio, y o el sello se puede
+poner o la creo con un Write que se aplico); PARCIAL si no encuentra la transcripcion; nada si la
+ficha ya lleva el sello de otra sesion, o si el sello la rechaza y esta sesion solo la edito. Que hacer segun la razon:
+
+- `la-ficha-es-de-D y-la-transcripcion-de-…`: la fecha del nombre no es la local y la transcripcion
+  no muestra un `Write` de esta sesion sobre la ficha que se haya aplicado. Si la escribiste con la herramienta Write
+  en esta misma tanda de llamadas, vuelve a correr el bloque (ahora el Write ya esta en la
+  transcripcion). Si la creaste con Bash (un heredoc), con la fecha UTC no se sella: declaralo. Si
+  la fecha no es ni la local ni la UTC de la sesion, o la ficha ya lleva el sello de otra sesion,
+  no hay arreglo: declaralo.
+- `no-hay-jsonl-para-ese-id`, `id-en-varios-proyectos`, `la-transcripcion-no-tiene-timestamps-legibles`:
+  no hay arreglo desde aqui. Declaralo en Step 7 con la razon.
+- `ya-sellada-con-otro-id`: la ficha es de otra sesion. No la pises; revisa el slug.
+- `sin-frontmatter`, `frontmatter-sin-cierre`: corre Step 5c y vuelve a sellar.
+
+Nunca escribas `session_id` a mano ni renombres la ficha para que cuadre (rompe sus enlaces).
+`sellada-por-evidencia-de-escritura` es un sello bueno: la ficha lleva la fecha UTC en vez de la
+local, y la transcripcion tiene un Write de esta sesion sobre ella que se aplico.
 
 ## Step 5d: Redact secrets (deterministic gate — runs BEFORE any commit)
 
@@ -1670,8 +1725,8 @@ muestreo escribe en su log, no en la salida de la tarea), y ponla en UNA de esta
 | **Viva pero falla** | su salida o su log solo trae errores (timeouts, conexion rechazada) o no crece desde hace mucho mas que su intervalo | no la paras por tu cuenta si se usa: lo dices en el reporte con la linea que falla, y en el `Proximo paso` dices que sus datos no sirven desde esa hora |
 | **No se** | no puedes decidir si algo la necesita | preguntas al usuario (AskUserQuestion, o el canal del supervisor si la sesion esta supervisada) antes de cerrar, con tu recomendacion |
 
-Si alguna queda en **Se usa**, la sesion deja trabajo que retomar: el caso 5 de Step 8 (`Ninguno`)
-no aplica. No relances nada con nohup ni launchd para que sobreviva: eso lo decide el usuario.
+Si alguna queda en **Se usa**, la sesion deja trabajo que retomar: el caso 5 de Step 8 (la linea de
+estado sin bloque) no aplica. No relances nada con nohup ni launchd para que sobreviva: eso lo decide el usuario.
 
 Si el script imprime `resumen: abiertas=?`, no pudo leer el transcript (falta
 `$CLAUDE_CODE_SESSION_ID`): dilo en el reporte y revisa de memoria lo que lanzaste en segundo plano.
@@ -1687,7 +1742,7 @@ texto y se leia en el mismo bloque que todo lo demas). Imprimelo AHORA y siguelo
 persistir el snippet en la ficha, 8a2 marcar para retomar el pendiente del `Proximo paso`
 (`marcar-retomar.py`, 2.62.8), 8b imprimirlo con `print-como-retomar.py`, 8c recordatorios de
 calendario, 8d recomendaciones de research (ya no van en el cierre), 8e el pendiente que vence hoy
-o el opcional. Desde 2.43.0 las salidas de 8b, 8e y 8c no se pegan en este turno: van al final de
+(la capa ➕ opcional se quito en 2.70.0). Desde 2.43.0 las salidas de 8b, 8e y 8c no se pegan en este turno: van al final de
 tu respuesta a la revision del cierre, en ese orden y cada una con su emoji (ver 8b):
 
 ```bash

@@ -1,14 +1,14 @@
 #!/bin/bash
-# Prueba de 2.57.0 (p-b282a8cfc4): la regla del hilo de pendientes que Victor decidio el
+# Prueba de 2.57.0 (p-b282a8cfc4): la regla del hilo de pendientes que el usuario decidio el
 # 2026-10-13 (memory/research/hilo-pendientes-relacionados-medicion). Una seccion por pieza, y cada
 # una entra por un script que ya existia antes de 2.57.0 (journal-emit, print-como-retomar,
 # checkpoint-audit): contra 2.56.1 todas salen rojas por la regla, no porque falte un script.
 #
 #  1. Liga al nacer: `pendiente.add` en una sesion que arranco con `Retomamos:` queda con
 #     `_relacionado` a los ids del `Proximo paso` recibido, sin que el agente lo pida.
-#  2. Hilo de un salto (2.62.0; en 2.57.0 era recursivo): el vecino directo sale, el de 2 no.
-#  3. Orden: en empate de prioridad el nuevo va antes que el heredado; un heredado saltado 2
-#     sesiones seguidas va antes que el nuevo (checkpoint-audit `snippet.hilo` y stamp-hilo.py).
+#  2. Hilo propio (2.70.0; antes un salto por `_relacionado`): ningun vecino por `_relacionado` entra.
+#  3. Orden: en empate de prioridad el nuevo va antes; desde 2.70.0 un heredado saltado 2
+#     sesiones seguidas ya no va antes que el nuevo (checkpoint-audit `snippet.hilo`).
 #  4. El paso recibido que no se cerro sigue en el hilo aunque nada lo ligue.
 #  5. Hasta 2 extras (la Baja solo sin Alta ni Media) y `quedan N en el hilo: <ids>`.
 #  8. (2.62.0) El hilo no cruza por ids cerrados ni a otro tema: caso real de otro proyecto.
@@ -158,6 +158,11 @@ chk "hilo_paso" "1" "$(printf '%s' "$FM" | grep -c '^hilo_paso: p-aaaaaaaaaa$')"
 chk "hilo_heredados: paso + extras + quedan" "1" "$(printf '%s' "$FM" | grep -c '^hilo_heredados: p-aaaaaaaaaa, p-bbbbbbbbbb, p-cccccccccc$')"
 chk "hilo_saltos: el de ayer mas 1; el paso no cuenta; uno que ya no vino se olvida" "1" "$(printf '%s' "$FM" | grep -c '^hilo_saltos: p-bbbbbbbbbb=2, p-cccccccccc=1$')"
 chk "hilo_retoma: la ficha que el snippet mandaba leer (2.63.42)" "1" "$(printf '%s' "$FM" | grep -c '^hilo_retoma: 2026-10-13-ayer$')"
+chk "retoma: nada si la ficha anterior no tiene session_id" "0" "$(printf '%s' "$FM" | grep -c '^retoma:' || true)"
+ficha 2026-10-13-ayer "Proximo paso: y." "session_id: 88888888-2222-3333-4444-555555555555"
+ficha 2026-10-14-hoy "Proximo paso: x."
+python3 "$BIN/stamp-hilo.py" "$M/sessions/2026-10-14-hoy.md" --transcript "$T/t.jsonl" >/dev/null
+chk "retoma: el session_id de la ficha que retoma (2.123.0)" "1" "$(sed -n '1,/^---$/p' "$M/sessions/2026-10-14-hoy.md" | grep -c '^retoma: 88888888-2222-3333-4444-555555555555$' || true)"
 chk "no pisa un sello ya puesto" "sellado=0 motivo=ya-sellada" "$(python3 "$BIN/stamp-hilo.py" "$M/sessions/2026-10-14-hoy.md" --transcript "$T/t.jsonl")"
 ficha 2026-09-01-vieja "Proximo paso: z."
 chk "no sella una ficha de otra fecha" "sellado=0 motivo=la-ficha-no-es-de-esa-transcripcion" "$(python3 "$BIN/stamp-hilo.py" "$M/sessions/2026-09-01-vieja.md" --transcript "$T/t.jsonl")"
@@ -184,9 +189,9 @@ hilo_base() {
   pend Baja p-4444444444 "la baja de hoy" 2026-10-14-hoy
 }
 
-echo "== 2. hilo de un salto (2.62.0): el vecino directo sale, el de 2 saltos no =="
+echo "== 2. hilo propio (2.70.0): ni el vecino directo ni el de 2 saltos por _relacionado =="
 hilo_base; OUT=$(retomar)
-chk "p-2222222222, vecino directo del paso, esta en el snippet" "1" "$(printf '%s\n' "$OUT" | grep -c 'p-2222222222')"
+chk "p-2222222222, vecino directo del paso por _relacionado, ya no esta (2.70.0)" "0" "$(printf '%s\n' "$OUT" | grep -c 'p-2222222222')"
 chk "p-3333333333, el nieto (2 saltos), no esta" "0" "$(printf '%s\n' "$OUT" | grep -c 'p-3333333333')"
 chk "el suelto sin relacion no" "0" "$(printf '%s\n' "$OUT" | grep -c 'p-9999999999')"
 chk "ni el bloqueado ni el de _revisar futuro" "0" "$(printf '%s\n' "$OUT" | grep -c 'p-5555555555\|p-6666666666')"
@@ -195,7 +200,7 @@ echo "== 4. el paso recibido que no se cerro sigue en el hilo =="
 chk "p-aaaaaaaaaa vuelve como extra" "1" "$(printf '%s\n' "$OUT" | grep '^Si ese paso es corto' | grep -c 'p-aaaaaaaaaa (Alta)')"
 
 echo "== 5. hasta 2 extras (Alta > Media; la Baja no) y quedan N =="
-chk "extras: el recibido Alta y el hermano Media, en ese orden" "1" "$(printf '%s\n' "$OUT" | grep -c '^Si ese paso es corto, suma en la misma sesion: p-aaaaaaaaaa (Alta) — el paso que recibio y no cerro; p-2222222222 (Media) — hermano\.$')"
+chk "extras: solo el recibido Alta (el hermano por _relacionado no es del hilo)" "1" "$(printf '%s\n' "$OUT" | grep -c '^Si ese paso es corto, suma en la misma sesion: p-aaaaaaaaaa (Alta) — el paso que recibio y no cerro\.$')"
 chk "quedan N con el resto, solo ids" "1" "$(printf '%s\n' "$OUT" | grep -c '^quedan 1 en el hilo: p-4444444444\.$')"
 chk "la linea quedan va dentro del fence, tras los extras" "quedan" "$(printf '%s\n' "$OUT" | awk '/^Si ese paso/{f=1;next} f&&NF{print $1; exit}')"
 memoria
@@ -215,7 +220,7 @@ OUT=$(retomar)
 chk "sin Alta ni Media fuera del paso, la Baja entra como extra" "1" "$(printf '%s\n' "$OUT" | grep '^Si ese paso es corto' | grep -c 'p-4444444444 (Baja).*p-7777777777 (Baja)')"
 chk "y no hay linea quedan si no queda nada" "0" "$(printf '%s\n' "$OUT" | grep -c '^quedan')"
 
-echo "== 3. orden: en empate el nuevo antes; el heredado saltado 2 sesiones, antes que el nuevo =="
+echo "== 3. orden: en empate el nuevo antes; desde 2.70.0 'saltado 2 sesiones' ya no adelanta a nadie =="
 empate() {   # $1 = cola de frontmatter con hilo_saltos, $2 = paso
   memoria
   ficha 2026-10-14-hoy "$2" "hilo_paso: p-0000000000\nhilo_heredados: p-0000000000\n$1"
@@ -228,9 +233,9 @@ chk "y nombra al nuevo como el primero" "1" "$(audit | grep -c 'el primero es p-
 empate "hilo_saltos: p-0000000000=1" "Proximo paso: hacer el nuevo (p-1111111111)."
 chk "empate, el paso cita al nuevo: HECHO" "1" "$(audit | grep -c 'HECHO .*snippet.hilo')"
 empate "hilo_saltos: p-0000000000=2" "Proximo paso: hacer el nuevo (p-1111111111)."
-chk "heredado saltado 2 sesiones y el paso cita al nuevo: SALTADO" "1" "$(audit | grep -c 'el primero es p-0000000000 (Alta, heredado saltado 2 sesiones seguidas)')"
+chk "heredado saltado 2 sesiones y el paso cita al nuevo: HECHO (2.70.0)" "1" "$(audit | grep -c 'HECHO .*snippet.hilo')"
 empate "hilo_saltos: p-0000000000=2" "Proximo paso: seguir con lo de ayer (p-0000000000)."
-chk "heredado saltado 2 sesiones y el paso lo cita: HECHO" "1" "$(audit | grep -c 'HECHO .*snippet.hilo')"
+chk "heredado saltado 2 sesiones y el paso lo cita: SALTADO, el nuevo va primero (2.70.0)" "1" "$(audit | grep -c 'el primero es p-1111111111 (Alta, nacido en esta sesion)')"
 memoria
 ficha 2026-10-14-hoy "Proximo paso: la media (p-2222222222)."
 pend Alta p-1111111111 "el alta nueva" 2026-10-14-hoy
@@ -250,10 +255,10 @@ marco() {   # $1 = paso; imprime el audit
 }
 OUT=$(marco "Proximo paso: arreglar el parser (p-1111111111).")
 chk "paso limpio: HECHO" "1" "$(printf '%s\n' "$OUT" | grep -c 'HECHO .*snippet.marco')"
-OUT=$(marco "Proximo paso: publicar el parser si Victor lo decide (p-1111111111).")
-chk "espera de Victor sin _bloqueado: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'POR-DISEÑO .*snippet.marco')"
+OUT=$(marco "Proximo paso: publicar el parser si el usuario lo decide (p-1111111111).")
+chk "espera del usuario sin _bloqueado: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'POR-DISEÑO .*snippet.marco')"
 chk "y no lo vuelve SALTADO" "0" "$(printf '%s\n' "$OUT" | grep -c 'SALTADO .*snippet.marco')"
-chk "nombra la espera" "1" "$(printf '%s\n' "$OUT" | grep -c 'si Victor lo decide')"
+chk "nombra la espera" "1" "$(printf '%s\n' "$OUT" | grep -c 'si el usuario lo decide')"
 OUT=$(marco "Proximo paso: pedir permiso al usuario para el merge (p-1111111111).")
 chk "pedir permiso: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'POR-DISEÑO .*snippet.marco')"
 OUT=$(marco "Proximo paso: revisar si proyecto-spec respondió al mensaje (p-1111111111).")
@@ -267,9 +272,9 @@ chk "lista (1)… (2)…: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'tra
 LARGO=$(python3 -c "print('x ' * 320)")
 OUT=$(marco "Proximo paso: arreglar el parser (p-1111111111) $LARGO.")
 chk "mas de 600 caracteres: POR-DISENO" "1" "$(printf '%s\n' "$OUT" | grep -c 'caracteres (guia: unos 300)')"
-OUT=$(marco "Proximo paso: ninguno — lo unico propio espera a que Victor decida, p-1111111111.")
+OUT=$(marco "Proximo paso: ninguno — lo unico propio espera a que el usuario decida, p-1111111111.")
 chk "caso 5 (ninguno): el marco no aplica" "0" "$(printf '%s\n' "$OUT" | grep -c 'snippet.marco')"
-marco "Proximo paso: x si Victor lo decide (p-1111111111)." >/dev/null
+marco "Proximo paso: x si el usuario lo decide (p-1111111111)." >/dev/null
 chk "en --json el estado es POR-DISEÑO (el que lee el hook de cierre)" "POR-DISEÑO" "$(python3 "$BIN/checkpoint-audit.py" "$M" --session-file "$M/sessions/2026-10-14-hoy.md" --no-git --hoy 2026-10-14 --solo-snippet --json | python3 -c "import json,sys; print([x['estado'] for x in json.load(sys.stdin) if x['clave']=='snippet.marco'][0])")"
 
 echo "== 7. que puede ser extra (2.61.0): fuera lo citado en Terminas/No repitas, lo en vivo y lo que espera un OK =="
@@ -299,11 +304,11 @@ pend Alta p-1111111111 "el paso" 2026-10-14-hoy
 pend Alta p-2222222222 "Confirmar en vivo la version 1.4 en una supervisión real tras /reload-plugins" 2026-10-14-hoy
 pend Media p-3333333333 "Verificar en una instalacion real que el instalador deja el icono" 2026-10-14-hoy
 pend Media p-4444444444 "Probar en una sesion nueva que el aviso sale una vez" 2026-10-14-hoy
-pend Media p-5555555555 "Comprimir la tabla de pedidos — probado en la copia, falta OK de Víctor" 2026-10-14-hoy
-pend Media p-6666666666 "Re-disparar el issue cuando Victor decida" 2026-10-14-hoy
+pend Media p-5555555555 "Comprimir la tabla de pedidos — probado en la copia, falta OK del usuario" 2026-10-14-hoy
+pend Media p-6666666666 "Re-disparar el issue cuando el usuario decida" 2026-10-14-hoy
 pend Media p-7777777777 "arreglar el parser" 2026-10-14-hoy
 pend Media p-8888888888 "Publicar la nota, a la espera de la aprobación del cliente" 2026-10-14-hoy
-pend Media p-9999999999 "Subir el indice: depende de que Victor apruebe la ventana" 2026-10-14-hoy
+pend Media p-9999999999 "Subir el indice: depende de que el usuario apruebe la ventana" 2026-10-14-hoy
 OUT=$(retomar)
 chk "pruebas en vivo y esperas de OK fuera: el unico extra es la tarea de codigo" "p-7777777777" "$(EXTRAS | grep -o 'p-[0-9a-f]\{10\}' | tr '\n' ' ' | sed 's/ $//')"
 chk "las siete van a quedan" "1" "$(QUEDAN | grep -c '^quedan 7 en el hilo: ')"
@@ -316,7 +321,7 @@ memoria
 ficha 2026-10-14-hoy "Proximo paso: arreglar el presupuesto (p-1111111111)."
 pend Alta p-1111111111 "el paso" 2026-10-14-hoy
 pend Media p-2222222222 "sin verificar el contador (40 avisos en 30 dias) — verificado en vivo: arreglar el conteo" 2026-10-14-hoy
-pend Media p-3333333333 "decidir con datos si las 3 colas siguen; va despues por decision de Victor del 2026-10-06" 2026-10-14-hoy
+pend Media p-3333333333 "decidir con datos si las 3 colas siguen; va despues por decision del usuario del 2026-10-06" 2026-10-14-hoy
 OUT=$(retomar)
 chk "lo ya verificado y las decisiones del agente siguen siendo extra" "p-2222222222 p-3333333333" "$(EXTRAS | grep -o 'p-[0-9a-f]\{10\}' | tr '\n' ' ' | sed 's/ $//')"
 chk "el audit snippet.hilo no cambia: sigue viendo el hilo entero" "1" "$(audit | grep -c 'HECHO .*snippet.hilo.*(3 hacibles)')"
@@ -411,7 +416,7 @@ ficha 2026-10-14-hoy "Proximo paso: x." "hilo_paso: p-aaaaaaaaaa\nhilo_heredados
 pend Alta p-aaaaaaaaaa "el paso que recibio y no cerro" 2026-10-13-ayer
 colapsa "Ninguno — no queda nada."
 chk "colapsado con un heredado hacible: SALTADO snippet.hilo" "1" "$(audit | grep -c 'SALTADO .*snippet.hilo')"
-chk "y nombra al heredado como el primero" "1" "$(audit | grep -c 'el primero es p-aaaaaaaaaa (Alta, heredado)')"
+chk "y nombra al paso recibido como el primero" "1" "$(audit | grep -c 'el primero es p-aaaaaaaaaa (Alta, del hilo propio)')"
 memoria
 ficha 2026-10-14-hoy "Proximo paso: x." "hilo_paso: p-aaaaaaaaaa\nhilo_heredados: p-aaaaaaaaaa\nhilo_saltos:"
 pend Alta p-aaaaaaaaaa "el paso recibido, espera" 2026-10-13-ayer " — _bloqueado: otra instalacion_"

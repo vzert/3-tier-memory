@@ -178,6 +178,13 @@ It prints JSON: `candidates` (strong pairs ≥ threshold) and `borderline` (top-
 ```
    `pares` (same topic, parecido ≥ 0.5, the threshold at which `learning.add` refuses without a
    `--decision`) are candidates for Step 1, like `candidates`. `h11` goes to Step 2b.
+   Since 2.75.0 each pair carries an `id` and the title of each side (`titulo_a`, `titulo_b`).
+   `pares` leaves out two kinds of pair, and counts them: `pares_cortos` (a side with fewer than
+   `min_palabras` distinct words: a list step, a keyword, a table row; these are listed apart in
+   `cortos`, with the same fields, so you can skim them; a short pair whose two sides have the
+   same words, numbers included, is a real duplicate and stays in `pares`) and
+   `pares_descartados` (pairs already judged as not duplicates, see Step 1). A side of a numbered
+   list that restarts in the same file is labelled `N(2)`, `N(3)`…, never the same `#N` twice.
    `crecimiento` is what the session-start notice reported.
 
 **EARLY-EXIT:** if `candidates`, `borderline`, `pares` AND `h11` are all empty, print:
@@ -208,6 +215,16 @@ DEDUP:
 ```
 
 Apply only the merges the user approves (or all, if the user said "consolida todo").
+
+For each pair from `pares` you judged is NOT a duplicate (complementary rules, steps of one
+procedure, records of different pages), record the decision so the next run does not show it again:
+```bash
+python3 "$JBIN/consolidate-aviso.py" --memory-dir "$MEMORY_DIR" --descartar <id> [<id>…] --nota "<why: one line>"
+```
+It writes `memory/.consolidate-descartes.json` and keys each pair by the text of both sides: if
+either side changes later, the pair comes back. Use the `id` from this run's `pares`; an id it
+does not know aborts without writing. Never record a pair you did not judge, and never record a
+pair the user chose to merge. A merged pair goes away on its own when one side is retired.
 When merging:
 - Keep the clearest phrasing; preserve any unique detail from the other(s).
 - If N has detail M lacks, fold it into M through the journal (M keeps its number):
@@ -223,6 +240,9 @@ When merging:
     [--quickref-prefix "<its Quick Reference line>"]
   ```
   The compactor appends `— ⊘ RETIRADA (YYYY-MM-DD, duplicada por #M): merged into #M` to N's line.
+  In a topic written as bullets (no numbers), name M by its text instead: `--por-prefijo "<first
+  words of M>"` in place of `--por M` (2.91.0); the mark then reads `duplicada por «<prefix>»`, the prefix
+  without emphasis, backticks, parentheses, angle quotes or brackets.
 - Tier 2: if the canonical rule M is in the Quick Reference and its line changes, use
   `learning.update --topic <topic> --quickref-prefix "<M's line today>" --quickref "<new line>"`
   (the retired rule's line goes away with `--quickref-prefix` on the retire). No direct edit of
@@ -250,7 +270,8 @@ its number, and with `--quickref-prefix` removes N from the Quick Reference (whi
 only current truth). The recall index skips retired rules. The newer rule stays as-is. This
 preserves history (why the old belief existed) while making the current truth unambiguous. Older
 markers written by hand (`— ⊘ SUPERSEDED by [[…]]`, `— ⊘ SUPERSEDED (FECHA, …)`) count as
-retired too.
+retired too. If M is a bullet with no number, use `--por-prefijo "<first words of M>"` in place of
+`--por M` (2.91.0); the marker then reads `superada por «<prefix>»`.
 
 ## Step 2b: Corrections by adding — fold the correction into the original (H11)
 
@@ -277,6 +298,8 @@ O keeps its number, so every citation of O now reads the corrected rule; C keeps
 its text (why the old belief existed) behind the marker. If O no longer applies at all, do not
 fold: retire O as `obsoleta` instead and leave C. If the title only LOOKS like a correction (it
 names a rule but does not correct it), say so and skip it — the notice reads titles, not meaning.
+If O is a bullet with no number, retire C with `--por-prefijo "<first words of O>"` in place of
+`--por O` (2.91.0).
 
 ## Step 3: Reflection — sessions → higher-level rules
 

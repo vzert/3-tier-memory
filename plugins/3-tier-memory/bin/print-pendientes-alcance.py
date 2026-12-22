@@ -5,7 +5,7 @@ mandar al agente a leer `_pendientes.md` entero (p-206fd62e68).
 
 Por que existe: Step 3-pre decia "THEN read `memory/_pendientes.md`". Con un backlog real eso son
 200-370 KB en contexto en cada cierre (medido 2026-10-21: proyecto-edge 206 KB con 217 abiertos,
-paperclip 371 KB), y el alcance obligatorio de 3a es cerrado: los pendientes que la sesion toco y los
+proyecto-agentes 371 KB), y el alcance obligatorio de 3a es cerrado: los pendientes que la sesion toco y los
 que traen `_revisar` vencida o de hoy. Lo demas solo se cuenta. Este script imprime exactamente eso.
 
 Que imprime (stdout):
@@ -35,7 +35,8 @@ for _flujo in (sys.stdout, sys.stderr):
 
 # Identicas a print-pendiente-opcional.py (mismo formato de linea, dos lectores: regla 143/148).
 ID = re.compile(r"_id:\s*(p-[0-9a-f]{10})(?![0-9a-f])")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# La hora es opcional (2.123.0) y aqui no cuenta: este script trabaja por dia.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})?_")
 CREADO = re.compile(r"_creado:\s*(\d{4}-\d{2}-\d{2})_")
 METADATO = re.compile(r"\s+—\s+_[a-z]+:")
 MAX_DEFECTO = 200

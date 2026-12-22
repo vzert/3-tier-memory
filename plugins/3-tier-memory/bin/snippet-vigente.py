@@ -18,8 +18,10 @@ disparar en el pegado vigente de control, son estas, y las dos salen de memory/ 
 
 Que lee: el JSON del hook UserPromptSubmit en stdin (campo `prompt`). Solo actua si el prompt
 empieza por `Retomamos:` o `Proximo paso:` (el snippet de Step 8 o la tarjeta de 8e/8c) o por
-`p-…:` (la tarjeta que pega el mod pendientes); en cualquier otro caso sale sin imprimir nada. Si
-el prompt es un comando (`/cmd …` o `<command-args>…</command-args>`), mira su argumento.
+`p-…:` (la tarjeta que pega el mod pendientes); en cualquier otro caso sale sin imprimir nada. Una
+linea `Proyecto: …` justo delante de `Retomamos:` (el prompt del recordatorio de calendario, Step
+8c) tambien cuenta: se lee desde `Retomamos:` (2.74.4, p-4f193d27aa). Si el prompt es un comando
+(`/cmd …` o `<command-args>…</command-args>`), mira su argumento.
 
 Salida: texto plano para el agente (UserPromptSubmit lo inyecta como contexto), o nada. Es solo
 un aviso: nunca bloquea, y no decide si el trabajo sigue haciendo falta (un plan de varias noches
@@ -34,7 +36,9 @@ import os
 import re
 import sys
 
-for _flujo in (sys.stdout, sys.stderr):
+# stdin tambien: el hook nos llama con `python3 -I`, que ignora PYTHONUTF8/PYTHONIOENCODING, y en
+# Windows stdin se leia en cp1252: `Próximo paso:` con la tilde tal cual no casaba (2.74.1).
+for _flujo in (sys.stdin, sys.stdout, sys.stderr):
     if hasattr(_flujo, "reconfigure"):
         _flujo.reconfigure(encoding="utf-8")
 
@@ -138,8 +142,8 @@ def fichas_nuevas(memory_dir, slug, pid, pa):
         if mtime is None:
             continue
         texto = _leer(ruta) or ""
-        fm = pa.frontmatter(texto)
-        if pid in seccion_retomar(texto) or pid in fm.get("hilo_paso", ""):
+        # F5: el sello de lo recibido es `hilo_paso` y, con `Tarea principal:`, tambien `hilo_hoy`.
+        if pid in seccion_retomar(texto) or pid in pa.recibidos_sello(texto):
             out.append((n[:10], mtime, n[:-3]))
     out.sort(reverse=True)
     return [s for _, _, s in out]
@@ -154,8 +158,10 @@ def _sin_comando(prompt, pa):
     Como alli, el argumento solo cuenta si empieza por una marca de snippet: un `Retomamos:` que
     cita las etiquetas `<command-args>` en su texto sigue leyendose entero."""
     m = pa.ARGS_COMANDO.search(prompt) or COMANDO.match(prompt)
-    if m and _es_snippet(pa.PASTED.sub("", m.group(1)).strip()):
-        return m.group(1)
+    if m:
+        arg = pa.PASTED.sub("", m.group(1)).strip()
+        if _es_snippet(pa._desde_retomamos(arg) or arg):
+            return m.group(1)
     return prompt
 
 
@@ -167,12 +173,15 @@ def _es_snippet(texto):
 def avisos(prompt, memory_dir):
     pa = _afines()
     texto = pa.PASTED.sub("", pa.RUIDO.sub("", _sin_comando(prompt or "", pa))).strip()
+    # El prompt del recordatorio de calendario abre con `Proyecto: …` y debajo `Retomamos:`: se lee
+    # desde `Retomamos:`, igual que el sello (p-4f193d27aa, 2.74.4).
+    texto = pa._desde_retomamos(texto) or texto
     m_mod = TARJETA_MOD.match(texto)
     if m_mod:
         ids, slug = [m_mod.group(1)], None
     elif _es_snippet(texto):
         rec = pa.recibido(texto)
-        ids = [x for x in rec["paso"] if x.startswith("p-")]
+        ids = [x for x in rec["recibidos"] if x.startswith("p-")]
         slug = rec["retoma"]
     else:
         return []

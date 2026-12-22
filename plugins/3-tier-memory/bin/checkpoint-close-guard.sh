@@ -30,6 +30,14 @@
 #     cuyos ids se leen de su linea final `EXPIRE ids:` (2.36.0).
 # En cualquier otro turno se calla: un Stop que habla en cada turno se aprende a ignorar. Un
 # `Write` de ficha NO dispara por si solo (lo hace /backfill-3t con decenas de fichas).
+# Desde 2.73.0 (F2 del plan de hilos) mira cada checkpoint UNA vez: si despues del ultimo disparo
+# ya hubo un Stop que dejo terminar el turno (`stop_hook_summary` sin `hookErrors`), calla. Antes,
+# tras un mensaje de teammate o del supervisor (que no abre turno) volvia a pedir la revision en
+# cada Stop (p-c42ead8e3d, p-66dd0052b6).
+# Y una excepcion a «se calla» (H6, 2.73.0): si despues de ese cierre hay TRABAJO (Edit/Write fuera
+# de memory/, un Bash que cambia algo o un MCP que escribe; ver `es_trabajo`) bloquea una sola vez por checkpoint: pide
+# decirle al usuario que la ficha no recoge ese trabajo y actualizarla en un turno propio. La marca MARCA_H6 en `hookErrors` de su propio bloqueo es lo que
+# hace que los Stop siguientes callen; un checkpoint nuevo reinicia la cuenta.
 #
 # QUE CUENTA COMO "EN LA RESPUESTA". Los bloques `text` del assistant desde el ultimo mensaje real
 # del usuario, mas `last_assistant_message` (el transcript puede no traer aun el ultimo). NUNCA un
@@ -43,8 +51,9 @@
 
 source "$(dirname "$0")/resolve-project-dir.sh"
 
-HOOK_INPUT="$_HOOK_INPUT" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" python3 - <<'PY'
+HOOK_INPUT="$_HOOK_INPUT" MEM_PROJ="$MEMORY_PROJECT_DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" python3 - <<'PY'
 import json, os, re, shlex, subprocess, sys
+from datetime import datetime
 
 for _f in (sys.stdout, sys.stderr):
     if hasattr(_f, "reconfigure"):
@@ -261,6 +270,7 @@ disparo = False
 por_checkpoint = False # el turno corrio /checkpoint-3t (no solo reimprimio un snippet)
 fichas = []            # fichas que el turno CERRO: argumento de print-como-retomar.py o Edit con marca
 escritas = []          # fichas escritas con Write (Step 2 del checkpoint, o /backfill-3t)
+paso_8b = False        # algun Bash del turno nombro print-como-retomar (tambien en un bucle `$s.py`)
 con_variable = False   # print-como-retomar.py recibio la ficha en una variable ("$SESSION_FILE")
 preguntas = []         # tool_use_id de cada AskUserQuestion del turno (Step 3b, 2.53.0; 2.54.1: y de los checkpoints anteriores)
 n_preg = {}            # tool_use_id -> cuantas preguntas lleva ese modal (2.54.0)
@@ -274,10 +284,22 @@ SESION_RE = SESION_RE_G
 # Argumento de print-como-retomar.py. Acepta `\`: en Windows resolver() (normpath) deja la ruta con
 # barras invertidas.
 FICHA_RE = re.compile(r"(?:^|[/\\])sessions[/\\][^/\\]+\.md$")
-MARCAS_EDIT = ("## Como retomar", "Proximo paso:", "Próximo paso:", "## Recordatorios de calendario")
+# F5 del plan de hilos: `Tarea principal:` es una linea del snippet; un Edit que solo la toca tambien
+# cambia lo que la sesion siguiente recibe.
+MARCAS_EDIT = ("## Como retomar", "Proximo paso:", "Próximo paso:", "Tarea principal:",
+               "## Recordatorios de calendario")
 
 
 _RE_ASIGNACION = re.compile(r"(?:^|[;&|\n(]|\s)(?:export\s+)?([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|[^\s;&|)]*)")
+
+
+_RE_PWD = re.compile(r"\$\(\s*pwd(?:\s+-[LP])?\s*\)|`\s*pwd(?:\s+-[LP])?\s*`")
+
+
+def sin_pwd(cmd):
+    """`$(pwd)` y su forma con comillas invertidas como `$PWD`, que expandir() si conoce. Antes de
+    asignaciones(): su valor se corta en el `)`."""
+    return _RE_PWD.sub("${PWD}", cmd)
 
 
 def asignaciones(cmd):
@@ -286,8 +308,12 @@ def asignaciones(cmd):
             else m.group(2) for m in _RE_ASIGNACION.finditer(cmd)}
 
 
-def expandir(arg, asigna):
-    """Sustituye `$VAR` y `${VAR}` con las asignaciones del comando; lo que no se conoce queda."""
+def expandir(arg, asigna, base):
+    """Sustituye `$VAR` y `${VAR}` con las asignaciones del comando y con las tres variables que toda
+    shell trae; lo que no se conoce queda. `$PWD` es `base` (el cwd, o el `cd` del comando): desde el
+    2026-12-18 los agentes escriben la ficha con `F=$PWD/memory/sessions/…; cat > $F` y sin Write que
+    sirviera de respaldo el guard callaba y el snippet no se pegaba (14 de 23 cierres medidos)."""
+    asigna = {"PWD": base, "CLAUDE_PROJECT_DIR": cwd, "HOME": os.path.expanduser("~"), **asigna}
     for _ in range(5):
         nuevo = re.sub(r"\$\{(\w+)\}|\$(\w+)",
                        lambda m: asigna.get(m.group(1) or m.group(2), m.group(0)), arg)
@@ -340,12 +366,13 @@ def escritas_por_bash(cmd):
     cuenta (el estado del shell no pasa de una llamada Bash a otra)."""
     if "sessions" not in cmd:
         return []
+    cmd = sin_pwd(cmd)
     m_cd = _RE_CD.search(cmd)
     base = (resolver(m_cd.group(1).strip("\"'"), cwd) or cwd) if m_cd else cwd
     asigna = asignaciones(cmd)
     out = []
     for m in _RE_REDIRIGE.finditer(cmd):
-        f = resolver(expandir(m.group(1).strip("\"'"), asigna), base)
+        f = resolver(expandir(m.group(1).strip("\"'"), asigna, base), base)
         if f and SESION_RE_G.search(f):
             out.append(f)
     return out
@@ -482,7 +509,32 @@ def registrar_pregunta(b):
         if isinstance(qs, list) else []
 
 
-for r in turno:
+def es_checkpoint(r):
+    """La invocacion de /checkpoint-3t: la llamada `Skill` o el comando tecleado."""
+    c = (r.get("message") or {}).get("content")
+    if r.get("type") == "user":
+        txt = c if isinstance(c, str) else " ".join(
+            b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text")
+        return bool(TAG_CHECKPOINT.search(txt))
+    if r.get("type") == "assistant" and isinstance(c, list):
+        return any(isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Skill"
+                   and str((b.get("input") or {}).get("skill", "")).split(":")[-1] == "checkpoint-3t"
+                   for b in c)
+    return False
+
+
+# Un Stop deja en el transcript `system/stop_hook_summary`. Si el hook bloqueo, trae el reason en
+# `hookErrors`; si dejo terminar el turno, `hookErrors` va vacio (df696497, lineas 2794 y 2836). Ese
+# resumen vacio es la frontera de F2 (2.73.0): «el turno termino y el usuario lo vio».
+def stop_final(r):
+    return r.get("type") == "system" and r.get("subtype") == "stop_hook_summary" and not r.get("hookErrors")
+
+
+FRONTERA = max((i for i, r in enumerate(recs) if stop_final(r)), default=-1)
+# Indice (en `recs`) del ultimo registro del turno que disparo la revision (F2/H6, 2.73.0).
+ult_disparo = -1
+idx_cambio = -1        # el ultimo journal-emit / expire-pendientes que cambia pendientes
+for _k, r in enumerate(turno):
     msg = r.get("message") or {}
     c = msg.get("content")
     if r.get("type") == "user":
@@ -499,6 +551,7 @@ for r in turno:
             b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text")
         if TAG_CHECKPOINT.search(txt):
             disparo = por_checkpoint = True
+            ult_disparo = inicio + _k
         continue
     if r.get("type") != "assistant" or not isinstance(c, list):
         continue
@@ -514,6 +567,7 @@ for r in turno:
         inp = b.get("input") or {}
         if nombre == "Skill" and str(inp.get("skill", "")).split(":")[-1] == "checkpoint-3t":
             disparo = por_checkpoint = True
+            ult_disparo = inicio + _k
         elif nombre == "AskUserQuestion":
             registrar_pregunta(b)
         elif nombre == "SendMessage" and b.get("id") not in n_preg:
@@ -530,8 +584,14 @@ for r in turno:
             # variable (adversario, ronda de 2.33.1: las dos formas pasaban en silencio). El coste
             # es un id citado de paso en `--nota`: si una ficha de esta sesion lo cita, el hook
             # pide revisar el snippet — un aviso de mas, nunca uno de menos.
-            if "journal-emit.py" in cmd and re.search(r"--type[\s=]+[\"']?pendiente\.(?:resolve|expire|block)\b", cmd):
+            # Solo los cambios posteriores a la ultima frontera (F2, 2.73.0): un cierre de pendiente de
+            # ANTES de un Stop que dejo terminar el turno ya se miro con ese Stop. Sin esto, cerrar
+            # despues un pendiente ajeno volvia a revisar el checkpoint entero (revisor de 2.73.0).
+            if inicio + _k <= FRONTERA:
+                pass
+            elif "journal-emit.py" in cmd and re.search(r"--type[\s=]+[\"']?pendiente\.(?:resolve|expire|block)\b", cmd):
                 ids_cambiados.update(re.findall(r"\b(p-[0-9a-f]{10})\b", cmd))
+                idx_cambio = inicio + _k
             # expire-pendientes.py --apply caduca llamando a journal-emit.py POR DENTRO: ni el
             # script ni los ids aparecen en el comando (2.36.0, p-2dc733a7c3). Los ids salen de la
             # ultima linea que imprime, `EXPIRE ids: …`, leida del tool_result: es salida del
@@ -542,12 +602,17 @@ for r in turno:
             n_apply = sum(1 for s in re.findall(r"expire-pendientes\.py[^;&|\n]*",
                                                 re.sub(r"\\\r?\n", " ", cmd))
                           if re.search(r"--apply\b", s) and "--revertir" not in s)
-            if n_apply:
+            if n_apply and inicio + _k > FRONTERA:
                 expiraciones.append((b.get("id"), n_apply))
+                idx_cambio = inicio + _k
+            if "print-como-retomar" in cmd:
+                paso_8b = True
+            cmd = sin_pwd(cmd)
             args_retomar = invocaciones_retomar(cmd)
             if not args_retomar:
                 continue
             disparo = True
+            ult_disparo = inicio + _k
             base = cwd
             m_cd = _RE_CD.search(cmd)
             if m_cd:
@@ -565,7 +630,7 @@ for r in turno:
             # (adversario externo de 2.63.31).
             asigna = asignaciones(cmd)
             for a in args_retomar:
-                e = expandir(a, asigna) if a else a
+                e = expandir(a, asigna, base) if a else a
                 f = resolver(e, base) if e else None
                 if f and FICHA_RE.search(f) and ("$" not in a or os.path.isfile(f)):
                     fichas.append(f)
@@ -583,6 +648,7 @@ for r in turno:
                     escritas.append(resolver(ruta, cwd))
             elif any(mk in nuevo for mk in MARCAS_EDIT):
                 disparo = True
+                ult_disparo = inicio + _k
                 fichas.append(resolver(ruta, cwd))
 
 # Si la linea `EXPIRE ids:` no esta (salida cortada con `| tail`, mandada a /dev/null, el script
@@ -639,6 +705,7 @@ if ids_cambiados or ids_a_ciegas:
             continue
         if any(i in sec for i in ids_cambiados) or (ids_a_ciegas and re.search(r"p-[0-9a-f]{10}", sec)):
             disparo = True
+            ult_disparo = max(ult_disparo, idx_cambio)
             fichas.append(f)
 fichas = [f for f in fichas if f and os.path.isfile(f)]
 # Step 8b real (p-e1799cd04c): `python3 "$JBIN/print-como-retomar.py" "$SESSION_FILE"`. resolver() no
@@ -666,7 +733,280 @@ if con_variable:
         fichas.append(f)
 if not fichas:
     fichas = [f for f in escritas[-1:] if f and os.path.isfile(f)]
+# Un /checkpoint-3t sin ficha reconocida: la plantilla manda NO pegar el snippet hasta que este hook
+# pida la revision, asi que callar aqui es dejar al usuario sin el. Pasa si el script corre dentro de un
+# bucle (`for s in print-como-retomar …; do python3 $J/$s.py $F`) o si un segundo checkpoint actualiza
+# la ficha por Bash sin volver a imprimirla (9 de 23 cierres medidos). La ficha se busca por su sello:
+# la mas reciente de memory/sessions/ con el `session_id` de esta sesion. Con el placeholder de Step 8
+# todavia puesto, o sin cambios desde que empezo el checkpoint, no se toma: va a la mitad (espera a un
+# subagente; dos paradas reales asi en la medicion).
+def inicio_checkpoint():
+    """Epoch del ultimo /checkpoint-3t, o 0 si el registro no trae fecha."""
+    for r in reversed(recs):
+        if es_checkpoint(r):
+            try:
+                return datetime.fromisoformat(str(r.get("timestamp")).replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                return 0
+    return 0
+
+
+def ficha_por_sello():
+    if not SID:
+        return None
+    desde = inicio_checkpoint()
+    vistas = []
+    for raiz in dict.fromkeys(x for x in (os.environ.get("MEM_PROJ"), cwd) if x):
+        carpeta = os.path.join(raiz, "memory", "sessions")
+        try:
+            nombres = [n for n in os.listdir(carpeta) if n.endswith(".md")]
+        except OSError:
+            continue
+        for n in nombres:
+            f = os.path.join(carpeta, n)
+            if de_esta_sesion(f):
+                vistas.append(f)
+        if vistas:
+            break
+    for f in sorted(vistas, key=os.path.getmtime, reverse=True):
+        if os.path.getmtime(f) < desde:
+            return None
+        try:
+            sec = seccion(open(f, encoding="utf-8").read(), "Como retomar")
+        except Exception:
+            continue
+        return f if sec and sec.strip() and "<filled in Step 8>" not in sec else None
+    return None
+
+
+if por_checkpoint and not fichas:
+    _f = ficha_por_sello()
+    if _f:
+        fichas = [_f]
+# ---- F2 del plan de hilos (H6, 2.73.0) ----------------------------------------------------------
+# (1) Una vez por checkpoint (p-c42ead8e3d, p-66dd0052b6). Un mensaje inyectado (teammate,
+# task-notification, supervisor de lookout) no abre turno (INYECTADO), asi que tras el checkpoint
+# cada Stop volvia a ver la invocacion en `turno` y pedia la revision otra vez. Si despues del ultimo
+# disparo ya hubo un Stop que dejo terminar el turno, ese checkpoint ya se miro: se calla. Vale
+# tambien en el Stop reentrante: el de su propio checkpoint no tiene frontera detras del disparo (su
+# Stop anterior bloqueo, con hookErrors), pero el reentrante tras OTRO bloqueo posterior (el aviso de
+# trabajo de abajo, u otro hook) repetia la queja del checkpoint viejo (revisor de 2.73.0). Un
+# transcript sin `stop_hook_summary` (Claude Code viejo) no cambia: no hay frontera que leer.
+if disparo and any(stop_final(r) for r in recs[ult_disparo + 1:]):
+    disparo = False
+
+# (2) Trabajo despues del checkpoint (H6). En df696497 el guard bloqueo una vez en el checkpoint y
+# callo en los 6 cierres de turno siguientes, con cambios en produccion por medio; el usuario tuvo que
+# preguntar «¿falta algo de tu checkpoint?». Avisa UNA vez por checkpoint: el primer Stop no
+# reentrante con trabajo despues de que el turno del checkpoint termino. Bloquea (no `systemMessage`)
+# porque el bloqueo deja rastro en el transcript (`hookErrors` con MARCA_H6) y es lo que hace que el
+# siguiente Stop calle; ademas el que tiene que actualizar la ficha es el agente, no el usuario.
+#
+# QUE ES TRABAJO (medido el 2026-11-30 sobre 284 sesiones de un proyecto del usuario con checkpoint:
+# avisaria en 11; con «cualquier Bash» serian 32, casi todas consultas; con solo Edit/Write, 4, y
+# df696497 quedaba fuera porque cambio produccion con heredocs de python):
+#   - Edit/Write/MultiEdit/NotebookEdit aplicado (tool_result sin is_error) fuera de `memory/`,
+#     `.goalspec/`, `.claude/`, el scratchpad y /tmp;
+#   - Bash aplicado que cambia algo: rm/mv/cp/mkdir, `sed -i`, git commit/merge/reset… (no `git push`:
+#     publica commits; uno hecho tras el checkpoint ya cuenta por su commit), `tee`,
+#     una redireccion `>` fuera de los heredocs, un deploy, `gh pr create|merge`, curl con
+#     POST/PUT/PATCH/DELETE, o en el codigo de un heredoc `open(…, 'w')`, `write_text(`,
+#     `method='PUT'`, `requests.post(`. Un comando que nombra `memory/` o `journal-` es
+#     mantenimiento de la memoria y no cuenta.
+#   - una herramienta MCP aplicada que escribe (2.99.0, p-7dfbd3f709): en d5707bc3 siete
+#     `chatbase_update_source` cambiaron produccion y el aviso salio solo por un Bash de backup. Se
+#     lee el nombre de la herramienta (lo que va tras `mcp__<servidor>__`), partido en palabras por
+#     `_`, `-`, `.` y camelCase: decide el PRIMER verbo conocido. Si es de lectura (get, list,
+#     search…) no cuenta; si es de escritura (update, create, delete, send…) cuenta. Sin verbo
+#     conocido, cuenta `execute_workflow` (correr un flujo) o una entrada con `method: POST|PUT|
+#     PATCH|DELETE` que no va a GraphQL (opcion B); si no, no cuenta (`chatbase_chat`). El nombre del
+#     servidor no se lee.
+# Limites declarados: un script que escribe sin esas formas (un `python3 aplicar.py`) no cuenta; una
+# redireccion a un archivo del scratchpad nombrado con variable si cuenta (un aviso de mas).
+MARCA_H6 = "3t-aviso-trabajo-posterior"  # unica: «trabajo-tras-checkpoint» ya sale en la plantilla del checkpoint
+# La memoria del plugin (no cualquier carpeta `memory`), .goalspec/, el scratchpad, /tmp y el `.claude`
+# de la HOME (transcripts, plugins). El `.claude/` de un proyecto si cuenta: ahi hay scripts.
+_EXCL_RUTA = re.compile(
+    r"(?:^|[/\\])memory[/\\](?:_[^/\\]*|MEMORY\.md|sessions|pendientes|learnings|plans|research|journal|comms|archive)\b"
+    r"|(?:^|[/\\])(?:\.goalspec|scratchpad)(?:[/\\]|$)|^(?:/private)?/tmp/")
+_HOME_CLAUDE = os.path.join(os.path.expanduser("~"), ".claude") + os.sep
+# Quita el CUERPO del heredoc y deja la linea de apertura: `cat <<'EOF' > src/x.js` o
+# `python3 - <<'PY' | tee f` llevan ahi su redireccion (df696497, lineas 3081 y 3089).
+_HEREDOC = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2[^\n]*\n).*?^[ \t]*\3[ \t]*$", re.S | re.M)
+# Cadenas entre comillas: un `>` de SQL, de awk o de jq no es una redireccion.
+_COMILLAS = re.compile(r"'[^'\n]*'|\"(?:[^\"\\\n]|\\.)*\"")
+_MENSAJE_GIT = re.compile(r"(?:-[am]+|--message)[\s=]+(?:'[^']*'|\"(?:[^\"\\]|\\.)*\")")
+_CAMBIO_SHELL = re.compile(
+    r"(?:^|[;&|(]\s*|\b(?:do|then|sudo|xargs)\s+)(?:rm|mv|cp|mkdir|rmdir|ln|truncate|touch|chmod|chown)\s"
+    r"|\bsed\s+(?:-[A-Za-z]+\s+)*-i"
+    r"|\bgit\s+(?:-C\s+\S+\s+)?(?:commit|merge|rebase|reset|tag|am|cherry-pick|revert|rm|mv|restore|apply)\b"
+    r"|\btee\b"
+    r"|(?<![0-9&>=<-])>>?\s*(?!/dev/null|&|\s*[\"']?(?:/private)?/tmp/)[^\s>&|;]"
+    r"|-X\s*[\"']?(?:POST|PUT|PATCH|DELETE)\b|--request[\s=]+[\"']?(?:POST|PUT|PATCH|DELETE)\b"
+    r"|\b(?:wrangler|vercel|netlify|flyctl|fly|firebase|serverless|sam)\s+(?:\w+\s+)?deploy\b"
+    r"|\bgh\s+(?:pr\s+(?:create|merge|close|edit)|release\s+create|api\s+.*(?:-f|-F|--method|-X)\s)"
+    r"|\b(?:npm|pnpm|yarn)\s+(?:publish|install|i|add)\b|\bpip3?\s+install\b"
+    r"|\bgit\s+(?:-C\s+\S+\s+)?(?:pull|stash|checkout\s+-b|switch\s+-c|branch\s+-[dDm])\b"
+    r"|\bcurl\b[^\n|;&]*\s(?:-d|--data(?:-\w+)?|-F|--form|-T)\s"
+    r"|\b(?:scp|rsync)\s",
+    re.M)
+_CAMBIO_CODIGO = re.compile(
+    r"open\([^)\n]*,\s*['\"][wax]|\.write_(?:text|bytes)\(|method\s*=\s*['\"](?:POST|PUT|PATCH|DELETE)"
+    r"|requests\.(?:post|put|patch|delete)\(|\bos\.(?:remove|rename|replace|unlink)\(|shutil\.(?:move|copy\w*|rmtree)\("
+    # Tambien dentro de comillas (un ssh, un psql -c, un wrangler --command): SQL que escribe en
+    # mayusculas y servicios que se reinician o despliegan.
+    r"|\b(?:UPDATE\s+\S+\s+SET|INSERT\s+INTO|DELETE\s+FROM|ALTER\s+TABLE|DROP\s+(?:TABLE|INDEX|VIEW)|CREATE\s+(?:TABLE|INDEX|VIEW))\b"
+    r"|\bsystemctl\s+(?:restart|start|stop|reload|enable|disable)\b|\bkubectl\s+(?:apply|delete|patch|rollout|scale)\b"
+    r"|\bdocker\s+(?:compose\s+(?:up|down|restart)|run|restart|rm|stop|start)\b")
+
+
+_MCP_LECTURA = frozenset(
+    "get list search read query fetch find describe check count view show lookup inspect "
+    "preview estimate simulate validate whoami status stats".split())
+_MCP_ESCRITURA = frozenset(
+    "add append apply archive assign cancel clear create delete deploy disable drop duplicate edit "
+    "enable forward import insert label mark merge move patch pin post publish purge push put "
+    "register remove rename replace reply reset restore revoke save send set share submit trash "
+    "unlabel unpin unshare untrash update upload upsert write".split())
+
+
+# Opcion B (2.99.0): una herramienta generica sin verbo conocido (`execute` de una API, un `exec`) se
+# lee por su entrada: escribe si trae `method: POST|PUT|PATCH|DELETE` y esa peticion no va a GraphQL
+# (en la API de Cloudflare la lectura de analitica es un POST a /graphql). Medido el 2026-12-07 en
+# transcripciones reales: ~400 `execute`, ~25 % escriben; el resto son GET o POST a GraphQL.
+_MCP_METODO = re.compile(r"""\bmethod["']?\s*[:=]\s*["'`](POST|PUT|PATCH|DELETE)["'`]""", re.I)
+# Herramientas sin verbo de escritura que siempre cambian algo: correr un flujo de n8n.
+_MCP_SIEMPRE = frozenset({"execute_workflow"})
+
+
+def _textos(v):
+    """Los textos de la entrada tal cual: `json.dumps` escaparia las comillas (`\\"POST\\"`)."""
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            # El metodo como clave (`{"method": "POST"}`, revisor externo r2): se lee como en un texto.
+            if isinstance(k, str) and k.lower() == "method" and isinstance(x, str):
+                yield f'method: "{x}"'
+            else:
+                yield from _textos(x)
+    elif isinstance(v, (list, tuple)):
+        for x in v:
+            yield from _textos(x)
+
+
+def _mcp_escribe(nombre, inp=None):
+    partes = nombre.split("__", 2)
+    if len(partes) < 3 or partes[0] != "mcp":
+        return False
+    for p in re.split(r"[_\-.]+|(?<=[a-z0-9])(?=[A-Z])", partes[2]):
+        p = p.lower()
+        if p in _MCP_LECTURA:
+            return False
+        if p in _MCP_ESCRITURA:
+            return True
+    if partes[2].lower() in _MCP_SIEMPRE:
+        return True
+    texto = "\n".join(_textos(inp))
+    for m in _MCP_METODO.finditer(texto):
+        if "graphql" not in texto[max(0, m.start() - 120):m.end() + 120].lower():
+            return True
+    return False
+
+
+def es_trabajo(nombre, inp):
+    if nombre in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        ruta = str(inp.get("file_path") or inp.get("notebook_path") or "")
+        return bool(ruta) and not _EXCL_RUTA.search(ruta) and not ruta.startswith(_HOME_CLAUDE)
+    if nombre == "Bash":
+        cmd = str(inp.get("command") or "")
+        # Mantenimiento de la memoria: invoca journal-emit/compact, o nombra `memory/` fuera del
+        # mensaje de un commit (un `git commit -m 'arregla journal-compact'` si es trabajo).
+        sin_msg = _MENSAJE_GIT.sub(" ", cmd)
+        if re.search(r"journal-(?:emit|compact)\.py|(?:^|[\s/\"'=])memory/", sin_msg):
+            return False
+        # Una cadena entre comillas que empieza por /tmp conserva el prefijo: la redireccion a
+        # `"/tmp/x"` sigue fuera (revisor de 2.73.0, ronda 2).
+        shell = _COMILLAS.sub(lambda m: "/tmp/x" if re.match(r"['\"](?:/private)?/tmp/", m.group(0)) else "''",
+                              _HEREDOC.sub(lambda m: m.group(1), cmd))
+        return bool(_CAMBIO_SHELL.search(shell) or _CAMBIO_CODIGO.search(cmd))
+    return _mcp_escribe(nombre, inp)
+
+
+def _avisado(r):
+    if r.get("type") == "system" and r.get("subtype") == "stop_hook_summary":
+        return any(MARCA_H6 in str(e) for e in (r.get("hookErrors") or []))
+    if r.get("type") == "user" and r.get("isMeta"):
+        c = (r.get("message") or {}).get("content")
+        txt = c if isinstance(c, str) else " ".join(
+            b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text")
+        # Solo el bloqueo propio (`Stop hook feedback: …`): la expansion del skill es `isMeta` y puede
+        # citar cualquier texto (en df696497 la plantilla llevaba la marca vieja y el aviso no salia).
+        return txt.lstrip().startswith("Stop hook feedback") and MARCA_H6 in txt
+    return False
+
+
+def aviso_trabajo_posterior():
+    cks = [i for i, r in enumerate(recs) if es_checkpoint(r)]
+    if not cks:
+        return
+    ck = cks[-1]
+    cierre = next((i for i in range(ck + 1, len(recs)) if stop_final(recs[i])), None)
+    if cierre is None or any(_avisado(r) for r in recs[ck + 1:]):
+        return
+    usos, fallidos = {}, set()
+    for r in recs[cierre + 1:]:
+        c = (r.get("message") or {}).get("content")
+        for b in c if isinstance(c, list) else []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use" and r.get("type") == "assistant":
+                usos[b.get("id")] = (b.get("name") or "", b.get("input") or {})
+            elif b.get("type") == "tool_result" and b.get("is_error"):
+                fallidos.add(b.get("tool_use_id"))
+    # Solo con tool_result sin error (regla de F1): un tool_use rechazado o fallido no cambio nada. Uno
+    # sin tool_result aun (el ultimo del turno) tampoco cuenta.
+    con_result = set()
+    for r in recs[cierre + 1:]:
+        c = (r.get("message") or {}).get("content")
+        for b in c if isinstance(c, list) else []:
+            if isinstance(b, dict) and b.get("type") == "tool_result":
+                con_result.add(b.get("tool_use_id"))
+    # La ficha ya actualizada tapa el trabajo anterior: solo cuenta el trabajo posterior a la ULTIMA
+    # escritura aplicada de una ficha (Edit/Write a memory/sessions/) o reimpresion del snippet. Sin
+    # esto, un agente que anota el trabajo por su cuenta recibia el aviso en el Stop siguiente.
+    aplicados = [tid for tid in usos if tid in con_result and tid not in fallidos]
+    ultima_ficha = max((k for k, tid in enumerate(aplicados)
+                        if (usos[tid][0] in ("Edit", "Write", "MultiEdit")
+                            and SESION_RE_G.search(str(usos[tid][1].get("file_path") or "")))
+                        or (usos[tid][0] == "Bash" and invocaciones_retomar(str(usos[tid][1].get("command") or "")))),
+                       default=-1)
+    hecho = [usos[tid][0] for tid in aplicados[ultima_ficha + 1:] if es_trabajo(*usos[tid])]
+    if not hecho:
+        return
+    propias = [f for f in (resolver(x, cwd) for x in reversed(fichas_sesion)) if f and os.path.isfile(f)]
+    ficha = next((f for f in propias if de_esta_sesion(f)), None) or (propias[0] if propias else None)
+    nombre = f"`{os.path.basename(ficha)}`" if ficha else "la ficha de esta sesion"
+    reason = ("3-tier-memory: hubo trabajo despues del checkpoint (" + ", ".join(dict.fromkeys(hecho))
+              + ") y " + nombre + " puede no recogerlo [" + MARCA_H6 + "]. AHORA no actualices la ficha "
+              "ni corras /checkpoint-3t: en esta continuacion el guard ya no puede revisar ese cierre. "
+              "Di al usuario en una linea que el trabajo posterior falta en la ficha (o por que no hace "
+              "falta) y sigue. Cuando cierres ese trabajo, en un turno propio, actualizala con "
+              "/checkpoint-3t o editando `## Cambios realizados`, `## Bugs fixed` y `## Como retomar`. "
+              "Este aviso sale una sola vez por checkpoint.")
+    print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+
+
 if not disparo or not fichas:
+    if not reentrante and not disparo:
+        aviso_trabajo_posterior()
+    elif not reentrante and por_checkpoint and paso_8b:
+        # Step 8b corrio y ni el comando ni el sello dicen que ficha es: se avisa una vez.
+        print(json.dumps({"decision": "block", "reason":
+                          "checkpoint-3t: no encuentro la ficha de esta sesion, asi que no puedo revisar el "
+                          "cierre y el snippet no esta pegado. Corre `python3 \"" + BIN + "/print-como-retomar.py\" "
+                          "<ruta absoluta de tu ficha>`, sin variables ni bucles, y pega su salida tal cual "
+                          "como lo ultimo de tu respuesta."}, ensure_ascii=False))
     sys.exit(0)
 fichas = list(dict.fromkeys(fichas))
 
@@ -706,12 +1046,15 @@ avisos_marco = []
 # el bloqueo espera a alguien que no es el usuario (caso real: proyecto-vps, p-9a2f3e5c68).
 avisos_bloqueo = []
 # Avisos `snippet.paso_compartido` (2.63.22): otra ficha de hoy ya deja el mismo `Proximo paso`.
-# Mismo camino: viajan en la revision y no suman un rechazo (decision de Victor, d267; caso real:
+# Mismo camino: viajan en la revision y no suman un rechazo (decision del usuario, d267; caso real:
 # otro proyecto, 2026-10-20, dos cierres con 23 s de diferencia sobre el mismo `p-…`).
 avisos_compartido = []
-# Avisos `snippet.titulo_paso`, `paso_no_trabajado` y `paso_otra_ventana` (2.63.43): el paso no es
+# Avisos `paso_no_trabajado` y `paso_otra_ventana` (2.63.43): el paso no es
 # trabajo de esta sesion, o otra ventana corre comandos con el. Mismo camino, sin rechazo (d414;
-# auditoria de 101 fichas del 2026-10-22, caso real: una ficha de otro proyecto).
+# auditoria de 101 fichas del 2026-10-22, caso real: una ficha de otro proyecto). Desde 2.70.0
+# paso_no_trabajado y paso_otra_ventana son SALTADO en fichas desde 2026-11-11 y entran como
+# problema (rechazo); aqui solo llegan los de fichas anteriores. `snippet.titulo_paso` se retiro en
+# 2.79.0: lo sustituye `snippet.tarea_principal`, que es SALTADO y entra como problema.
 avisos_ajeno = []
 avisos_pendiente = []  # 2.64.0: lineas ⚠ del 🔔 (print-pendiente-opcional.py)
 avisos_hilo = []       # 2.64.0: plan/handoff/ficha editado con pendientes sin reconciliar
@@ -721,7 +1064,7 @@ presentes = []      # (orden, lineas, texto) de cada bloque del cierre, para med
 # scripts y una linea corta. Mas que eso ya empuja el cierre hacia arriba (adversario de 2.43.0:
 # el cierre duplicado y seguido de mas texto pasaba sin aviso).
 COLA_MAX = 300
-# Capas y emojis del cierre (2.44.0, reglas de Victor del 2026-10-01): cada bloque abre con su emoji
+# Capas y emojis del cierre (2.44.0, reglas del usuario del 2026-10-01): cada bloque abre con su emoji
 # (🔁 snippet, 🔔/➕ pendiente, 🗓️ calendario) y el snippet va en un fence. Desde este corte el hook
 # exige tambien esas cabeceras; en una ficha anterior, la respuesta se escribio con el formato viejo
 # y solo se exige el contenido (las cabeceras se quitan y el `🔁 ` delante de la linea del caso 5).
@@ -783,20 +1126,6 @@ cierre_nuevo = False  # alguna ficha del turno es del corte de capas y va en el 
 _todo = "\n".join(textos)
 _j = inicio_revision(_todo)
 visto_tras_revision = plano(_todo[_j:]) if _j >= 0 else ""
-
-
-def es_checkpoint(r):
-    """La invocacion de /checkpoint-3t: la llamada `Skill` o el comando tecleado."""
-    c = (r.get("message") or {}).get("content")
-    if r.get("type") == "user":
-        txt = c if isinstance(c, str) else " ".join(
-            b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text")
-        return bool(TAG_CHECKPOINT.search(txt))
-    if r.get("type") == "assistant" and isinstance(c, list):
-        return any(isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Skill"
-                   and str((b.get("input") or {}).get("skill", "")).split(":")[-1] == "checkpoint-3t"
-                   for b in c)
-    return False
 
 
 # `[main 83e6926] asunto` o `[main (root-commit) 83e6926] asunto`: la primera linea de `git commit`.
@@ -903,7 +1232,7 @@ def revisar(ficha):
                     f"`python3 \"$JBIN/print-como-retomar.py\" \"{ficha}\"` y pega su salida tal cual.")
 
     # 1-bis. El bloque de pendiente (Step 8e): lo que print-pendiente-opcional.py imprime AHORA desde
-    # `_pendientes.md` — desde 2.44.0, 🔔 el que vence hoy o ➕ el opcional, nunca los dos. Se genera
+    # `_pendientes.md` — desde 2.44.0, 🔔 el que vence hoy (la capa ➕ se quito en 2.70.0). Se genera
     # en vivo, no se guarda en la ficha, asi que compararlo aqui contra el estado real es lo que evita
     # pegar uno viejo. Solo para fichas desde el corte: una anterior no tenia Step 8e.
     if sec is not None and "<filled in Step 8>" not in sec and m_fecha and m_fecha.group(1) >= "2026-09-23":
@@ -1012,7 +1341,7 @@ def revisar(ficha):
                 avisos_bloqueo.extend(pref + l for l in (x.get("lineas") or [x.get("detalle", "")]))
             elif x.get("clave") == "snippet.paso_compartido" and x.get("estado") != "HECHO":
                 avisos_compartido.extend(pref + l for l in (x.get("lineas") or [x.get("detalle", "")]))
-            elif x.get("clave") in ("snippet.titulo_paso", "snippet.paso_no_trabajado",
+            elif x.get("clave") in ("snippet.paso_no_trabajado",
                                     "snippet.paso_otra_ventana") and x.get("estado") != "HECHO":
                 avisos_ajeno.extend(pref + x["clave"].split(".")[1] + ": " + l
                                     for l in (x.get("lineas") or [x.get("detalle", "")]))
@@ -1044,9 +1373,15 @@ def revisar(ficha):
         if not m_res:
             faltas.append("la linea `resumen:`")
         try:
+            # Sin CLAUDE_CODE_SESSION_ID (2.72.0): `ficha.session_id` depende de esa variable, y
+            # nada garantiza que el hook y el Bash del agente la vean igual. Si el hook la viera y
+            # el agente no, pediria en cada cierre un SALTADO que el audit del agente no imprime.
+            # Ese hallazgo se ve en la corrida de Step 7a; el hook no lo exige.
             r = subprocess.run([sys.executable, os.path.join(BIN, "checkpoint-audit.py"), memory_dir,
                                 "--session-file", ficha, "--json", "--no-git"],
-                               capture_output=True, text=True, timeout=60)
+                               capture_output=True, text=True, timeout=60,
+                               env={k: v for k, v in os.environ.items()
+                                    if k != "CLAUDE_CODE_SESSION_ID"})
             saltados = [x["clave"] for x in json.loads(r.stdout or "[]")
                         if x.get("estado") == "SALTADO" and not x["clave"].startswith("snippet.")]
         except Exception:
@@ -1110,7 +1445,7 @@ if reentrante and presentes and not anexo:
         otros.append(f"el snippet sale {v.count(snip[0])} veces despues de la revision")
     if bloques and not otros and len(v) - cursor > COLA_MAX:
         otros.append(f"despues del ultimo bloque siguen {len(v) - cursor} caracteres de texto")
-    # Solo el snippet va en color (2.44.0, regla 6 de Victor): desde la ultima cabecera 🔁 tras la
+    # Solo el snippet va en color (2.44.0, regla 6 del usuario): desde la ultima cabecera 🔁 tras la
     # revision, los unicos fences permitidos son los dos del snippet (ninguno en el caso 5). Un
     # 🔔 o un 🗓️ envuelto en un fence tambien saldria en color (adversario externo de 2.44.0).
     if cierre_nuevo and not otros:
@@ -1124,7 +1459,7 @@ if reentrante and presentes and not anexo:
             if fences > permitidos:
                 # Todos los bloques estan, en orden y al final: el cierre ya lo tiene el usuario.
                 # Reimprimirlo en el aviso (gris, debajo) entierra el snippet azul que el aviso
-                # protege (Victor, 2026-10-28: el agente envolvia el prompt del 🗓️ en un fence).
+                # protege (el usuario, 2026-10-28: el agente envolvia el prompt del 🗓️ en un fence).
                 # Una linea, sin anexo (2.68.1).
                 fence_extra = fences - permitidos
                 problemas.append(f"el cierre esta completo arriba, pero lleva {fence_extra} linea(s) "
@@ -1319,17 +1654,20 @@ else:
                 "Otra sesion de hoy ya deja el mismo `Proximo paso` (checkpoint-audit.py "
                 "snippet.paso_compartido; no bloquea). El usuario recibiria dos snippets para un solo "
                 "trabajo. Pregunta a esa sesion por SendMessage (ListAgents) si sigue con el paso: si "
-                "lo lleva ella, rehaz tu snippet con otro paso o `ninguno — lo lleva <ficha>`; si lo "
+                "lo lleva ella, rehaz tu snippet con otro paso o la linea `Lo lleva otra sesión — "
+                "<hilo>: <tarea> (<id>) en [[sessions/<ficha>]]`; si lo "
                 "tomas tu, dilo en la linea " + str(len(REVISION_ITEMS)) + " de la revision:\n"
                 + "\n".join(f"- {a}" for a in avisos_compartido))
         if avisos_ajeno:
             partes.append(
                 "El `Proximo paso` puede no ser trabajo de esta sesion (checkpoint-audit.py "
-                "snippet.titulo_paso / paso_no_trabajado / paso_otra_ventana; no bloquean, leen ids y "
-                "no trabajo). Quien pegue el snippet hara ese paso: si no es de tu hilo o otra ventana "
+                "paso_no_trabajado / paso_otra_ventana en una ficha anterior "
+                "a 2026-11-11; estos no bloquean, leen ids y no trabajo). Quien pegue el snippet hara ese paso: si no es de tu hilo o otra ventana "
                 "lo lleva, duplica trabajo. Ligar, desbloquear o marcar un pendiente en el cierre no "
                 "lo hace tuyo. Si otra ventana lo nombra, preguntale por SendMessage (ListAgents) si "
-                "lo lleva. Rehaz el paso con el siguiente de tu hilo o `ninguno — <motivo>`, o di en "
+                "lo lleva. Rehaz el paso con el siguiente de tu hilo o la linea de estado (`Aparcado "
+                "hasta …`, `Esperando a …`, `Lo lleva otra sesión — …`, o `Ninguno — …` si el hilo "
+                "quedo cerrado), o di en "
                 "la linea " + str(len(REVISION_ITEMS)) + " de la revision por que se queda:\n"
                 + "\n".join(f"- {a}" for a in avisos_ajeno))
         if avisos_hilo:

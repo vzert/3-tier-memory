@@ -93,10 +93,13 @@ and the three criteria.
 
 ## Step 2: H11 and strong pairs come first
 
+`c2_pares` is the `pares` list of `consolidate-aviso.py`: since 2.75.0 it no longer holds short
+fragments (`cortos`) nor the pairs a `/consolidate-3t` recorded as not duplicates with `--descartar`.
 If `c1_h11` or `c2_pares` is not empty, tell the user and **stop**: run `/consolidate-3t` first
 (Steps 1 and 2b there decide merges and corrections with the user's approval, and note it on each
 retirement). Then run this command again. If `/consolidate-3t` already ran and the user **decided
-to keep** the remaining pairs, ask once with `AskUserQuestion` — "These N pairs are above the
+to keep** the remaining pairs without recording them (a run before 2.75.0, or one that skipped
+`--descartar`), ask once with `AskUserQuestion` — "These N pairs are above the
 duplicate threshold. Were they reviewed and kept on purpose?" — and continue only on yes. Do not
 judge pairs here.
 

@@ -24,10 +24,12 @@ hook de inicio de sesion ya no los muestra) — no hace falta repetirlo en un
 bloque pensado para "copia y pega esto en una sesion nueva, ahora mismo". El caso 5 colapsa a una
 linea sin excepcion (ver 8a).
 
-**Plantilla de 6 lineas: 4 obligatorias y 2 condicionales**:
+**Plantilla de 7 lineas: 5 obligatorias y 2 condicionales**:
 
 ```
 Retomamos: <contexto-1-linea>.
+
+Tarea principal: <tarea principal> (<id>) — <estado>.
 
 Lee memory/sessions/DATE-SLUG.md para el contexto completo.
 
@@ -60,10 +62,31 @@ Reglas para llenar los slots:
   **Si ADEMAS ese plan tiene `--parent`** (es hijo de otro, sin importar cuantos niveles subiste
   para llegar a el — ver el caso 1 de `<next-step>`, mas abajo), la frase suma el padre inmediato:
   `<titulo del plan> — Fase <N> (<nombre>) — hijo de <titulo del plan padre>`. Una sola linea seguia
-  siendo una sola linea — esto NO agrega una linea nueva al snippet de 6, extiende la misma
+  siendo una sola linea — esto NO agrega una linea nueva al snippet, extiende la misma
   `Retomamos:` que ya existia. Si sumar el padre rompe el limite de ~90 caracteres, el que se
   acorta es el nombre del padre (o se omite entero), nunca el nombre del plan propio ni la fase:
   esos son los que el lector necesita para actuar hoy.
+- `Tarea principal:` (F5 del plan de hilos, diseno de F3 §3.1, aprobado por el usuario el 2026-12-02):
+  el hilo de la sesion con su id y su estado, para que `Proximo paso:` nunca ocupe su lugar. Es lo
+  que la sesion recibio (`hilo_paso` del frontmatter de esta ficha, sellado en 5c-bis) o, sin paso
+  recibido, su primera orden (`hilo_objetivo`); si ese pendiente se cerro y el hilo sigue, el
+  pendiente abierto que sigue. Estado, uno de: `abierta, es el próximo paso` · `aparcada hasta
+  AAAA-MM-DD` · `esperando a <quien>, revisar AAAA-MM-DD` · `la lleva <sesion o agente>` ·
+  `cerrada; sigue <id>`. Si la tarea principal es lo que toca hoy, `Proximo paso:` la cita a ella
+  (caso 2 del diseno); si esta aparcada y hoy toca otra cosa del hilo, `Proximo paso:` cita esa
+  otra y esta linea dice la fecha de vuelta (caso 3). `Retomamos:` nombra el hilo, no el paso de
+  hoy. Por que: con la tarea recibida aparcada, otro pendiente subia a `Proximo paso` y el snippet
+  dejaba de nombrarla (H2, 7 de 64 cierres medidos). `stamp-hilo.py` sella la sesion siguiente
+  desde esta linea (`hilo_paso`) y guarda el `Proximo paso` aparte (`hilo_hoy`). Con el hilo
+  cerrado no hay bloque: es la linea `Ninguno` del caso 5.
+  **Desde 2.79.0 `checkpoint-audit.py` lo exige (`snippet.tarea_principal`, `SALTADO`, fichas desde
+  2026-12-07)**: con `hilo_paso` o `hilo_objetivo` y el hilo abierto, el bloque sin esta linea se
+  rechaza; tambien si no cita el `hilo_paso` sellado, si `cerrada; sigue <id>` apunta fuera del
+  hilo, si el `Proximo paso` cita otra cosa y esta linea no lleva estado con fecha, o si trae el
+  texto de la plantilla sin rellenar. El hilo sale del sello de la ficha, no del snippet. Desde
+  2.87.0 tambien si el recibido es un pendiente `p-` ya cerrado, la linea dice `cerrada` sin
+  `sigue <id>` y otro pendiente del hilo sigue abierto: nombra el que sigue (`<recibido> cerrada;
+  sigue <id>`). Con el hilo cerrado, `cerrada.` sola vale.
 - `<next-step>`: la accion mas inmediata pendiente, en orden de preferencia:
   1. **Si esta sesion toco un plan `active` que tiene bloque `## Estado`** (ver Step 5), el
      `<next-step>` es `<Proxima accion del bloque> (plan-<slug>)`, ya actualizado con lo que esta
@@ -86,7 +109,8 @@ Reglas para llenar los slots:
      que Step 8c genere su recordatorio; su `Comprueba:` lleva lo que el `<next-step>` habria
      dicho (que medir, contra que, el criterio de `Terminas cuando` y lo que `No repitas` habria
      avisado), asi el prompt del evento es el snippet completo de ese dia. (2) El slot NO repite
-     esa accion: pasa a `ninguno — <plan> Fase <N> esta bloqueada hasta <fecha>, ver Recordatorios de calendario`
+     esa accion: pasa a `Aparcado hasta <fecha> — <plan> Fase <N> (p-…). Hoy no hay nada; el prompt va en el recordatorio de calendario.`
+     (hasta 2.74.x `ninguno — <plan> Fase <N> esta bloqueada hasta <fecha>`; F5 del plan de hilos)
      (mismo formato de media linea que ya usa la variante de casos 2-3 mas abajo). La regla de mas
      abajo ("la escalera descarta candidatos con `_revisar` futuro") se escribio pensando en casos
      2-3 y nunca se extendio a este caso 1 — medido en `proyecto-vps` (2026-09-18 y 2026-09-21, dos
@@ -115,7 +139,7 @@ Reglas para llenar los slots:
      completo"): ese backlog ya lo muestran el sidebar de pendientes y el recall por peticion, y exigirlo aqui volveria el
      colapso inalcanzable en la practica, el mismo defecto que 2.25.9 ya cerro para casos 2-3. Si en
      cambio queda un pendiente propio que se puede hacer ya, el caso 5 no aplica (sigue siendo el
-     caso 1, no colapsa): el bloque completo de 6 lineas se genera igual, con la media-linea de
+     caso 1, no colapsa): el bloque completo se genera igual, con la media-linea de
      arriba en `Proximo paso` y el resto normal.
 
      **"Toco" incluye el plan padre que actualizaste por la regla de subir de Step 5, no solo el
@@ -156,18 +180,25 @@ Reglas para llenar los slots:
      vez de escoger uno sin decirlo: una eleccion no determinista silenciosa es peor que admitir que
      falta el criterio. (El breadcrumb "hijo de <padre>" para este mismo plan ya se resuelve en la
      regla de `<contexto-1-linea>`, arriba — no se repite aqui.)
-  2. **El primero del hilo** (2.57.0, p-b282a8cfc4, regla de Victor del 2026-10-13). Correlo:
+  2. **El primero del hilo** (2.57.0, p-b282a8cfc4, regla del usuario del 2026-10-13). Correlo:
      `python3 "$JBIN/pendientes_afines.py" "$SESSION_FILE" --hilo` (desde 2.61.0 marca
-     `[no va de extra: <motivo>]` lo que no saldra en la linea de extras; ver abajo). El hilo es lo que la sesion
-     recibio en su snippet (sello de 5c-bis), lo que nacio en ella y sus vecinos DIRECTOS por
-     `_relacionado`, en cualquier direccion: un solo salto, y solo por ids abiertos (2.62.0, regla
-     de Victor del 2026-10-15; reemplaza el "a cualquier distancia" de 2.57.0, que en un
-     proyecto real llevo en 7 saltos a una sesion de indices al trabajo que llevaba otro
-     agente). Solo lo que se puede hacer hoy. **Si el hilo sale vacio, el paso es el caso 5**
-     (`ninguno — <motivo>, ver Recordatorios de calendario`): no lo llenes con trabajo de otro hilo
-     o de otro agente, aunque sea Alta y este a la vista.
-     Orden: prioridad; en empate el nuevo antes que el heredado, salvo un heredado que lleva 2
-     sesiones seguidas sin ser el paso, que va primero. El paso recibido que no cerraste sigue ahi.
+     `[no va de extra: <motivo>]` lo que no saldra en la linea de extras; ver abajo). Desde 2.70.0
+     (decision del usuario del 2026-11-11) el hilo es **solo el trabajo propio de la sesion**: lo
+     que nacio en ella, el `Proximo paso` que recibio en su snippet, lo que trabajo (lo creo, lo
+     pidio el usuario, lo corrigio o cerro, o edito un archivo cuya ruta lo nombra y no es temporal
+     (`.goalspec/`, scratchpad, el temp del sistema), fuera del cierre) y los
+     pendientes de los planes cuyo archivo edito (sello de 5c-bis: `hilo_paso`,
+     `hilo_trabajados`, `hilo_planes`). **No** son del hilo: los extras y `quedan N` que el
+     snippet anterior te paso y no tocaste, los vecinos por `_relacionado`, el pendiente
+     "paraguas" de un plan del que solo hiciste una pieza, ni lo que lleva otra ventana. Solo lo
+     que se puede hacer hoy. **Si el hilo sale vacio, el paso es el caso 5**
+     (la linea de estado: `Aparcado hasta …`, `Esperando a …`, `Lo lleva otra sesión — …`, o
+     `Ninguno — <hilo> cerrado: …` si no queda nada del hilo): dilo claro y no lo
+     llenes con un pendiente de otro plan o de otro agente, aunque sea Alta y este a la vista. Un
+     `_retomar` de hoy que apunta a otra ficha dice que ese pendiente ya lo lleva otra sesion.
+     Orden: prioridad; en empate el nuevo antes que el resto (la prioridad del heredado "saltado 2
+     sesiones" se quito en 2.70.0: en el caso real puso como paso, en una sesion de secretos de
+     n8n, unas llaves IAM que nunca toco, y dos ventanas acabaron sobre el mismo pendiente).
      `checkpoint-audit.py` (`snippet.hilo`) marca `SALTADO` un paso cuyo primer id sea de menor rango.
   3. **(Absorbido por el 2 en 2.57.0.)** "El existente de mayor prioridad relacionado con el trabajo"
      es ahora el hilo: si el hilo esta vacio, no hay caso 3; es el caso 5.
@@ -184,15 +215,15 @@ Reglas para llenar los slots:
   un id que tu snippet cita en `Terminas cuando:` o `No repitas:` (ya le diste un papel: "va
   aparte", "va en la siguiente supervision"), una prueba que solo pasa en uso real ("confirmar en
   vivo", "verificar en una instalacion real", "tras /reload-plugins") y uno que espera un OK o una
-  decision ("falta OK de Victor", "cuando Victor decida", "pedir permiso"). Es una red de formato
-  por palabras, decidida por Victor el 2026-10-15 sobre 35 extras medidos: los que se cerraron eran
+  decision ("falta OK del usuario", "cuando el usuario decida", "pedir permiso"). Es una red de formato
+  por palabras, decidida por el usuario el 2026-10-15 sobre 35 extras medidos: los que se cerraron eran
   todos tareas de codigo o doc, y los de espera o en vivo no cerraron ninguno y causaron las
   preguntas. La via que cuenta sigue siendo el campo: `_bloqueado:` o `--revisar` al crearlo
   (Step 3b). Si quieres que un pendiente viejo entre, ligalo en Step
   3a con `pendiente.relate`; no lo agregues a mano al snippet. Quien retoma decide si el paso es
   corto: ningun campo lo dice, y el script no lo adivina por el texto (regla 216).
 
-  **Como se escribe el `<next-step>` (2.60.0, marco que Victor acepto el 2026-10-13).** Elegido el
+  **Como se escribe el `<next-step>` (2.60.0, marco que el usuario acepto el 2026-10-13).** Elegido el
   candidato con la escalera, redactalo asi:
   1. **Una accion que se pueda empezar hoy**, con su id. La accion empieza con un verbo
      ("arreglar…", "medir…", "decidir…"). Sin `Fase actual`.
@@ -203,8 +234,8 @@ Reglas para llenar los slots:
   4. **Sin historia.** El porque, el estado y las comprobaciones previas ("Antes: (1) leer…, (2)…")
      van a `## Estado` o `## Contexto` de la ficha; el snippet ya manda leerla. `No repitas` queda
      para callejones sin salida.
-  5. **Sin esperas de Victor ni de terceros** (p-3d1c7ab131): un paso que espera a que alguien
-     decida para luego actuar ("publicar si Victor lo decide") no es paso. Si lo que espera es una
+  5. **Sin esperas del usuario ni de terceros** (p-3d1c7ab131): un paso que espera a que alguien
+     decida para luego actuar ("publicar si el usuario lo decide") no es paso. Si lo que espera es una
      decision **del usuario**, el paso es esa decision: `decidir con el usuario <que> (p-…)`, como
      en la regla 3; nunca `_bloqueado:` (2.62.11). Si espera una decision o accion de un tercero,
      de fuera de la sesion, ponle `_bloqueado:` al pendiente y baja por la escalera (ver la pregunta
@@ -217,7 +248,7 @@ Reglas para llenar los slots:
   limpio el usuario tuvo que aclarar o corregir en el 8 % de los casos; con una espera suya, 27 %;
   con varias tareas, 22 %; con ramas, 67 % (3 casos). El largo va junto con la complejidad, asi que
   es guia y no regla. `checkpoint-audit.py` (`snippet.marco`) avisa como `POR-DISEÑO`, nunca como
-  `SALTADO`, cuatro senales de formato: una espera escrita solo en el texto ("si Victor lo decide",
+  `SALTADO`, cuatro senales de formato: una espera escrita solo en el texto ("si el usuario lo decide",
   "pedir permiso", "cuando X responda", "revisar si X respondio"), 2 o mas ids (sin contar "ver
   tambien"), una lista "(1)… (2)…" y mas de 600 caracteres. `checkpoint-close-guard.sh` mete esos
   avisos en la revision del cierre: rehaz el paso o di en su ultima linea por que se queda asi. Son
@@ -256,8 +287,14 @@ Reglas para llenar los slots:
      marca `SALTADO` en `snippet.proximo_paso` si la linea empieza por ese texto.
   5. **Si la sesion genuinamente no dejo trabajo que retomar** (una sesion de reporte, de
      verificacion puntual, o que se cerro sola) — no hay pendiente nuevo, no hay uno relacionado,
-     y "revisar _pendientes.md" seria un placeholder vacio, no una pista real — dilo tal cual:
-     `ninguno — <en media linea, por que esta sesion se cierra sola>`. Antes de declararlo,
+     y "revisar _pendientes.md" seria un placeholder vacio, no una pista real — dilo tal cual, con
+     la linea que empieza por el **estado de la tarea principal** (F5 del plan de hilos, diseno
+     aprobado el 2026-12-02; ver "La linea de estado" en 8a):
+     `Aparcado hasta AAAA-MM-DD — …` si tiene fecha de vuelta, `Esperando a <quien> (revisar
+     AAAA-MM-DD) — …` si espera a un tercero, `Lo lleva otra sesión — … en [[sessions/<ficha>]]`
+     si sigue en otra ventana, y `Ninguno — <hilo> cerrado: <por que>` **solo** si del hilo no
+     queda nada abierto: ni con fecha, ni bloqueado, ni en otra sesion. Hasta 2.74.x todas
+     empezaban por `Ninguno`, y `Ninguno` escondia trabajo aparcado (H1). Antes de declararlo,
      preguntate si esta sesion encontro algun defecto o trabajo que no quedo cerrado y
      verificado. Si lo hay y no lo propusiste en Step 3b, este caso no aplica: vuelve a Step 3b.
      Si lo propusiste y el usuario lo descarto (`_descartado:` en `## Bugs fixed`), si aplica.
@@ -273,10 +310,11 @@ Reglas para llenar los slots:
      regla de `_revisar` futuro de arriba, y no hay otro sin fecha que lo reemplace** — no es lo
      mismo que "no hay nada", pero el efecto para HOY es identico: nada que la sesion siguiente
      pueda avanzar antes de esa fecha. La media-linea de motivo lo dice tal cual, señalando el
-     bloque de calendario: `ninguno — lo unico abierto de este hilo tiene fecha futura, ver
-     Recordatorios de calendario`. Ejemplo: si la sesion del 2026-09-08 no hubiera dejado el
-     pendiente suelto sin fecha `p-b0f492844f`, el texto habria sido `ninguno — el snapshot semanal
-     de DB-PROD y la confirmacion de Flujos-Crons ya tienen su propio recordatorio (09-16, 09-20)`.
+     bloque de calendario. Desde F5 no empieza por `ninguno`: el hilo no esta cerrado, esta
+     aparcado. Empieza por la fecha que vuelve antes y nombra ese pendiente: `Aparcado hasta
+     2026-09-16 — snapshot semanal de DB-PROD (p-…); la confirmacion de Flujos-Crons el 2026-09-20
+     (p-…). Hoy no hay nada; los prompts van en los recordatorios de calendario.` (ejemplo de la
+     sesion del 2026-09-08 sin su pendiente suelto `p-b0f492844f`).
 
      **Tambien aplica, por la misma razon, cuando el candidato es el caso 1** (plan activo con
      `## Estado`) y su `Proxima accion` espera una fecha futura ya cubierta por el calendario, sin ningun otro pendiente propio de esta sesion que se pueda hacer ya — ver el
@@ -292,8 +330,8 @@ Reglas para llenar los slots:
      seccion `## Pendientes` — el atajo salto directo a este caso sin pasar por el 2, y el
      pendiente se perdio del snippet hasta que se audito el jsonl a mano en una sesion posterior.
      **No es excusa para NO declarar este caso** un pendiente Alta que no sea de esta sesion ni
-     este relacionado con ella — ese puede salir en el prompt opcional de Step 8e, no cambia el
-     veredicto de `<next-step>`. **Si TODOS los `- [ ]` sin marcar traen `_revisar` futuro** (en `_pendientes.md`), la relectura no
+     este relacionado con ella — no es de este hilo y no cambia el veredicto de `<next-step>`
+     (desde 2.70.0 tampoco sale debajo: la capa ➕ de Step 8e se quito). **Si TODOS los `- [ ]` sin marcar traen `_revisar` futuro** (en `_pendientes.md`), la relectura no
      bloquea el caso 5 — es exactamente la variante de arriba ("Tambien aplica cuando..."), no una
      excepcion a esta regla.
 
@@ -308,11 +346,20 @@ Reglas para llenar los slots:
 
   **En los casos 2 y 3, la linea `Proximo paso:` cita el `_id: p-…_` del pendiente** (desde
   2.33.0). Fuera del caso 1 (cita un `plan-<slug>` enlazado en `## Plans`) y del caso 5
-  (`ninguno — …`), un paso sin id es trabajo que nunca se registro. `checkpoint-audit.py` lo
+  (la linea de estado), un paso sin id es trabajo que nunca se registro. `checkpoint-audit.py` lo
   marca `SALTADO` en `snippet.proximo_paso`, igual que un id que no esta abierto en
   `_pendientes.md`, uno con `_revisar` futuro, uno con `_bloqueado:` cuyo `_revisar` no ha pasado
   y (2.56.0) un paso que nombra
-  una fecha `AAAA-MM-DD` posterior a la de la ficha, en cualquier caso, el 1 incluido. Tambien marca `ninguno`
+  una fecha `AAAA-MM-DD` posterior a la de la ficha, en cualquier caso, el 1 incluido. Desde 2.71.0
+  marca igual un paso que espera uso real o tiempo sin fecha ISO (`pendientes_afines.espera_uso`):
+  "los proximos dias", "tras unos dias", "cuando haya cierres", o medir u observar la version que
+  esta misma ficha publico (su titulo o `## Cambios realizados`). **Medir lo que acabas de
+  publicar no es inmediato**: hacen falta sesiones que arranquen con esa version instalada. Ese
+  pendiente lleva `_revisar` (`--revisar` al crearlo, o `pendiente.window`; hoy+5 si nadie dijo
+  otra fecha) y el paso es otro accionable hoy o, si no queda ninguno, la linea `Aparcado hasta
+  <fecha> — <hilo>: <p-…> se mide desde esa fecha`. No
+  cuenta lo que la sesion siguiente si puede hacer: un banco o repo desechable montado a
+  proposito, "tras /reload-plugins", "en una sesion nueva". Tambien marca `ninguno`
   cuando la ficha deja un pendiente propio abierto, sin `_revisar` futuro y sin `_bloqueado` (o
   bloqueado con su `_revisar` ya pasado, 2.63.32).
 
@@ -320,8 +367,9 @@ Reglas para llenar los slots:
   pregunta explicita: "¿esto se puede hacer de inmediato, en la sesion siguiente, sin esperar una
   decision o accion de alguien o algo FUERA de esta sesion?"** Si la respuesta es no, ese
   candidato no es un `<next-step>` — es un pendiente futuro (con `--revisar` si depende de que
-  pase tiempo, o con `_bloqueado:` y fuera de `Proximo paso` si depende de una decision, accion
-  o condicion ajena), y el siguiente candidato de la escalera (o el caso 5, `ninguno`) es el que
+  pase tiempo o de que se junte uso real, como medir la version que esta sesion publico, o con `_bloqueado:` y fuera de `Proximo paso` si depende de una decision, accion
+  o condicion ajena), y el siguiente candidato de la escalera (o el caso 5, con la linea
+  `Esperando a <quien> (revisar AAAA-MM-DD) — …` si lo unico del hilo espera a alguien de fuera) es el que
   corresponde. **El usuario no esta FUERA de la sesion** (2.62.11): un pendiente que espera una
   decision suya se hace de inmediato, en la sesion siguiente, con el agente al lado. Es un
   `<next-step>` normal: `Proximo paso: decidir con el usuario <que decisiones, y donde estan
@@ -331,14 +379,17 @@ Reglas para llenar los slots:
   `snippet.ninguno_bloqueo` y el hook de cierre lo pregunta en la revision. Desde 2.63.22 el audit
   avisa tambien (`snippet.paso_compartido`, POR-DISEÑO, no suma un rechazo) si otra ficha del mismo
   dia ya deja tu mismo `p-…` como `Proximo paso`: pregunta a esa sesion por SendMessage si lo
-  lleva; si lo lleva, rehaz tu paso o usa `ninguno — lo lleva <ficha>` (caso real de otro proyecto,
+  lleva; si lo lleva, rehaz tu paso o usa `Lo lleva otra sesión — <hilo>: <tarea> (p-…) en
+  [[sessions/<ficha>]]` (caso real de otro proyecto,
   2026-10-20, dos cierres con 23 s de diferencia). Desde 2.63.43 la revision del cierre avisa
-  tambien (POR-DISEÑO) si el `Retomamos:` y el `Proximo paso` citan pendientes distintos sin liga
-  (`snippet.titulo_paso`), si esta sesion no recibio, no creo y no trabajo el `p-…` del paso — solo
-  lo ligo, desbloqueo, fecho o corrigio en el cierre — (`snippet.paso_no_trabajado`), o si otra ventana del proyecto
-  corrio comandos con el en las ultimas 2 h y no ha cerrado (`snippet.paso_otra_ventana`). Rehaz el
-  paso con el siguiente de tu hilo o `ninguno — <motivo>`, o di en la revision por que se queda.
-  Desde 2.64.0 la revision avisa tambien (todos no bloquean, cruzan por ids y campos): si el pendiente
+  tambien (POR-DISEÑO) si esta sesion no recibio como paso, no creo y no trabajo el `p-…` del
+  paso — solo lo ligo, desbloqueo, fecho o corrigio en el cierre, o le llego en los extras del
+  snippet — (`snippet.paso_no_trabajado`), o si otra ventana del proyecto corrio comandos con el en
+  las ultimas 2 h y no ha cerrado (`snippet.paso_otra_ventana`). Desde 2.70.0 estos dos ultimos
+  **bloquean** (`SALTADO`, decision del usuario del 2026-11-11): rehaz el paso con el siguiente de tu
+  hilo o la linea de estado (`Lo lleva otra sesión — … en [[sessions/<ficha>]]`, `Aparcado
+  hasta …`, o `Ninguno — <hilo> cerrado: …` si no queda nada del hilo).
+  Desde 2.64.0 la revision avisa tambien (estos avisos no bloquean, cruzan por ids y campos): si el pendiente
   del 🔔 lo toco otra ventana en las ultimas 2 h (linea `⚠` del 🔔, el hook no la exige pegar);
   si editaste un plan, handoff o ficha ajena con pendientes abiertos y no actualizaste ni cerraste
   ninguno, o (desde 2.65.0) tu edicion nombra uno del grupo que no tocaste aunque tocaste otro
@@ -376,11 +427,12 @@ Reglas para llenar los slots:
   Incluye aqui los umbrales o criterios que ya se acordaron en esta sesion (un numero, un limite,
   una condicion de exito), si los hay. Sin ellos la sesion siguiente los vuelve a negociar contigo.
 - **(Quitado en 2.35.0) la linea `Sigue abierto:`.** Listaba ids de los pendientes de la sesion
-  y de los Alta de otras sesiones. Victor (2026-09-23) la senalo como inutil en los dos extremos:
+  y de los Alta de otras sesiones. El usuario (2026-09-23) la senalo como inutil en los dos extremos:
   el agente que recibe el snippet solo actua sobre `Proximo paso`, y al humano una lista de ids no
   le da nada que hacer. Los pendientes propios siguen en `## Pendientes` de la ficha, que la linea
-  `Lee …` manda leer. Lo que se podia hacer ya con esa lista lo cubre ahora el prompt opcional de
-  **Step 8e**: un prompt completo para otra sesion, sobre un pendiente que vence hoy o uno vencido.
+  `Lee …` manda leer. Lo que se podia hacer ya con esa lista lo cubrio el prompt de **Step 8e**: un
+  prompt completo para otra sesion, sobre un pendiente que vence hoy (el de uno vencido, la capa ➕,
+  se quito en 2.70.0).
   La medicion que la sostenia (2026-09-11: los pendientes mencionados en el snippet cerraban el 35%
   frente al 19%) no separaba el efecto de la linea del hecho de que el agente elige para el snippet
   lo que ya ve mas accionable; `p-cd965754ec` se redefinio para medir el prompt opcional.
@@ -415,13 +467,48 @@ condicionales, no opcionales: si la informacion existe, la linea va.
 usuario que sigue abierta es trabajo que retomar), reemplaza el
 placeholder `<filled in Step 8>` con UNA linea, sin bloque de codigo — sin excepcion por
 pendientes Alta del backlog general (esos no entran aqui: los muestran el sidebar de pendientes y el
-recall por peticion, y uno de ellos puede salir en el prompt opcional de Step 8e):
+recall por peticion, y uno que vence hoy sale en el 🔔 de Step 8e como recordatorio del proyecto):
 
 ```markdown
 ## Como retomar
 
-Ninguno — <la misma media-linea del caso 5: por que esta sesion se cierra sola>.
+<estado> — <hilo>: <tarea principal> (<id>). <lo que falte decir en media linea>.
 ```
+
+**La linea de estado** (F5 del plan de hilos, diseno de F3 §3.3, aprobado por el usuario el
+2026-12-02). La linea empieza por el estado de la tarea principal, y esa palabra es lo primero tras
+`## Como retomar` (y tras `🔁 Como retomar:` en 8b): lookout y `checkpoint-audit.py` la leen ahi.
+Una de estas cuatro, sin nada delante (ni numero, ni guion, ni negrita):
+
+```
+Aparcado hasta AAAA-MM-DD — <hilo>: <tarea principal> (<id>). Hoy no hay nada; el prompt va en el recordatorio de calendario.
+Esperando a <quien> (revisar AAAA-MM-DD) — <hilo>: <tarea principal> (<id>).
+Lo lleva otra sesión — <hilo>: <tarea principal> (<id>) en [[sessions/<ficha>]].
+Ninguno — <hilo> cerrado: <por que>.
+```
+
+- La **tarea principal** es el hilo, no el paso (decision 1 del usuario): lo que recibio la sesion
+  (`hilo_paso` del frontmatter de esta ficha, sellado en 5c-bis) o, sin paso recibido, su primera
+  orden (`hilo_objetivo`). Si ese pendiente se cerro y el hilo sigue en otro pendiente abierto
+  (por `_relacionado` o el paraguas del plan), la tarea principal pasa a ese, y la linea lo dice:
+  `<recibido> cerrado; sigue <id>`.
+- `Ninguno` **solo** con el hilo cerrado: ningun pendiente abierto del hilo, ni con fecha, ni
+  bloqueado, ni en otra sesion. Un hilo con trabajo aparcado es `Aparcado hasta`, nunca `Ninguno`.
+- Un hilo con hijos en estados distintos toma el estado del que vuelve antes y lo nombra; los demas
+  van detras, cada uno con su id y su fecha. Si un hijo aparcado y otro esperando vuelven la misma
+  fecha, vale empezar por cualquiera de los dos (desde 2.87.0).
+- `Lo lleva otra sesión` nombra la ficha de esa sesion (`[[sessions/<ficha>]]`), no "otra sesion" a
+  secas: el que retome tiene que poder ir a verla. `Aparcado hasta` lleva la fecha `AAAA-MM-DD`
+  justo detras y `Esperando a` su `revisar AAAA-MM-DD`: sin ese dato, o con un `Proximo paso:` debajo,
+  `checkpoint-audit.py` no la toma por el caso 5. Tampoco con el texto de la plantilla sin rellenar
+  (`<quien>`, `[[sessions/<ficha>]]`, `AAAA-MM-DD`): desde 2.79.0 eso no es una linea de estado.
+- Desde 2.79.0 la linea **bloquea** (`snippet.tarea_principal`) si la ficha tiene `hilo_paso` y dice
+  `Ninguno` con un pendiente abierto del hilo, si no cita el paso recibido ni un pendiente abierto
+  del hilo, o si su estado y su fecha no son los del pendiente del hilo que vuelve antes (con dos
+  que vuelven la misma fecha, el de cualquiera de ellos).
+- El `checkpoint-audit.py` acepta las cuatro y les aplica las mismas guardias que a `Ninguno`
+  (`snippet.sigue_abierto`, `snippet.hilo`, `snippet.ninguno_defecto`, `snippet.ninguno_bloqueo`,
+  `snippet.ninguno_plan_activo`): una linea de estado tampoco puede tapar trabajo hacible hoy.
 
 **En cualquier otro caso**, reemplaza el placeholder `<filled in Step 8>` de la seccion `## Como retomar` con el snippet dentro de un bloque de codigo (aqui con las dos condicionales presentes; omite la linea entera cuando no apliquen):
 
@@ -430,6 +517,8 @@ Ninguno — <la misma media-linea del caso 5: por que esta sesion se cierra sola
 
 ```
 Retomamos: <contexto-1-linea>.
+
+Tarea principal: <tarea principal> (<id>) — <estado>.
 
 Lee memory/sessions/DATE-SLUG.md para el contexto completo.
 
@@ -443,7 +532,9 @@ Antes de actuar, dime en 3 lineas donde quedamos.
 ```
 ````
 
-Ejemplo real, con las 6 lineas (sin `Sigue abierto:`, quitada en 2.35.0):
+Ejemplo real, con las 6 lineas (sin `Sigue abierto:`, quitada en 2.35.0). Es anterior a F5: hoy
+llevaria tambien, debajo de `Retomamos:`, la linea `Tarea principal: <el plan y su fase> (plan-<slug>)
+— abierta, es el próximo paso.`:
 
 ````markdown
 ```
@@ -471,11 +562,25 @@ Pone `_retomar: HOY sessions/<slug>_` en cada `p-…` abierto que cite el `Proxi
 tras "ver tambien" no), por evento (`pendiente.retomar`) y compactando. El mod pendientes lo saca en
 PLANES ACTIVOS (una fila por ficha, con si su sesion sigue abierta; no en VENCEN, que es solo de
 `_revisar`) hasta que el pendiente se cierre, y el clic pega el snippet de esta ficha. Asi un snippet que no se pego —pane cerrado, olvido— no se
-pierde entre los demas pendientes (decision de Victor, 2026-10-16). Es un campo aparte de
+pierde entre los demas pendientes (decision del usuario, 2026-10-16). Es un campo aparte de
 `_revisar` a proposito: 8e, el hilo y el calendario lo ignoran, asi que no sale como 🔔 en el cierre
 de otra sesion ni saca el pendiente del hilo. Si un id tiene `_revisar` futuro, no lo marca y lo
 avisa con `⚠`: el `Proximo paso` no debe ser trabajo de fecha futura (regla de 8a), corrige el paso.
-Un paso sin `p-…` (un plan, `ninguno — …`) no marca nada y no imprime nada. Su salida (`📌`, `·`,
+Tampoco marca un `_bloqueado` cuya espera sigue viva (sin `_revisar`, o de hoy).
+Un paso sin `p-…` (un plan) no marca nada y no imprime nada.
+**Con `Esperando a <quien> (revisar F) — …` o `Aparcado hasta F — …` aparca el pendiente** que nombra
+la linea (el primero abierto), si no lo estaba ya: `pendiente.block` con ese `<quien>` y esa fecha, o
+`pendiente.window` (`⏳`). Asi lo que espera a otra persona queda con fecha en `_revisar` y sin
+`_retomar`, y nadie lo despierta hoy sin nada que hacer. Si la fecha de la linea ya llego, o el
+pendiente tiene otro `_revisar` futuro, solo avisa con `⚠`: corrige la que este mal. Bloquear un
+pendiente o darle una ventana futura en cualquier otro momento tambien le quita el `_retomar`.
+Avisa tambien si OTRA ventana viva del proyecto tiene marcado en `.tomados.json` un id del paso
+(2.104.0, `p-f6e7be7f35`, sobre el «tomado por» de 2.88.0): `⚠ tomado por: p-…, el Proximo paso, lo
+trabaja la ventana viva «<nombre>» desde las <hora>`. Preguntale por SendMessage si lo lleva; si lo
+lleva, rehaz el paso o usa `Lo lleva otra sesión — …` (regla de `snippet.paso_compartido`). Solo
+avisa: no cambia la marca ni el codigo de salida, y no cuenta la marca de esta sesion (la reconoce
+por el `session_id` del frontmatter; sin el no consulta).
+La `Tarea principal:` aparcada no se marca: ya tiene su `_revisar` y su recordatorio. Su salida (`📌`, `⏳`, `·`,
 `⚠`) no va en el cierre; si sale `⚠`, arregla el paso antes de 8b. La marca entra en el commit de
 8f con lo demas. Si reescribes el snippet despues, vuelve a correrlo: la marca nombra esta ficha.
 Tambien quita la marca que esta sesion consumio (2.63.42): si arranco con el snippet de otra ficha
@@ -495,11 +600,15 @@ sellaba. No ligues a mano lo que este script ya liga.
 python3 "$JBIN/print-como-retomar.py" "$SESSION_FILE"
 ```
 
+Pasa la ruta de la ficha escrita en el comando, y corre el script por su nombre, no dentro de un bucle
+(`for s in …; do python3 $J/$s.py`): el hook de cierre lee ese comando para saber que ficha revisar.
+Si el usuario te escribe y la revision del cierre nunca llego, pega el cierre antes de contestar.
+
 **Cuando lo pegas (2.43.0).** En un turno de `/checkpoint-3t` **no pegues todavia** la salida de
 8b, ni la de 8e, ni la de 8c. Corre el script igual: comprueba que 8a lleno la seccion. Termina el
 turno con el reporte de Step 7. Al terminar, el hook de cierre te pide la revision del cierre
 (`REVISION DEL CIERRE:`; desde 2.59.0 en un archivo que su aviso te dice leer con Read). Tu respuesta a esa revision termina con estos bloques, en este orden,
-**una sola vez y sin nada despues**: 🔁 snippet (8b), 🔔 o ➕ pendiente (8e) y 🗓️ calendario (8c),
+**una sola vez y sin nada despues**: 🔁 snippet (8b), 🔔 pendiente (8e) y 🗓️ calendario (8c),
 cada uno solo si su script imprime algo (desde 2.44.0). El hook te da los comandos con la ruta
 literal de la ficha. Asi el cierre es lo ultimo que ve el usuario y ya trae lo
 que corregiste en la revision. Medido en los 4 cierres reales con revision (2026-09-30): pegado
@@ -508,16 +617,18 @@ lo repitio. Fuera de `/checkpoint-3t` (por ejemplo, rehacer el snippet despues d
 pendiente que cita) no hay revision: pegalo en el acto, como ultimo bloque.
 
 **Pega su salida tal cual, sin resumirla ni reformularla**, como el primer bloque del cierre. El
-cierre (🔁 8b, 🔔/➕ 8e y 🗓️ 8c, en ese orden) va seguido y al final de tu respuesta; en
+cierre (🔁 8b, 🔔 8e y 🗓️ 8c, en ese orden) va seguido y al final de tu respuesta; en
 `/checkpoint-3t`, al final de tu respuesta a la revision del cierre. El script ya decide el formato
-correcto por ti — `🔁 Como retomar: Ninguno — …` en una linea si el caso 5 aplica; si no, la
+correcto por ti — `🔁 Como retomar: <estado> — …` en una linea si el caso 5 aplica (`Aparcado
+hasta`, `Esperando a`, `Lo lleva otra sesión` o `Ninguno`, con la palabra justo tras los dos
+puntos); si no, la
 cabecera `🔁 Siguiente sesión — copia y pega:` y el snippet dentro de un fence ``` — leyendo el
 MISMO `## Como retomar` que acabas de escribir en 8a. No existe una segunda redaccion que pueda
 divergir de la primera, porque no hay una segunda redaccion: hay una lectura.
 
-**Menos texto, un emoji por bloque, solo Retomamos en color (2.44.0).** Victor (2026-10-01),
+**Menos texto, un emoji por bloque, solo Retomamos en color (2.44.0).** el usuario (2026-10-01),
 mirando un cierre real: demasiado texto, y los mismos prompts opcionales se repetian sesion tras
-sesion. Cada bloque abre con su emoji (🔁 retomar, 🔔 vence hoy, ➕ opcional, 🗓️ calendario) para
+sesion. Cada bloque abre con su emoji (🔁 retomar, 🔔 vence hoy, 🗓️ calendario) para
 ver de un vistazo donde empieza, sin separadores `───` ni frases de introduccion. Solo el snippet va
 en un fence, que en la terminal sale en color: es el bloque principal. El resto va sin fence.
 
@@ -583,7 +694,7 @@ caso, asi que revisalo dos veces contra el session file antes de imprimirlo.
 
 **8c. Recordatorio de calendario para los pendientes con fecha futura**:
 
-Solo si esta sesion **dejo algo a futuro** (regla de Victor, 2026-10-01): un pendiente que esta
+Solo si esta sesion **dejo algo a futuro** (regla del usuario, 2026-10-01): un pendiente que esta
 sesion creo, o cuya fecha cambio, y que **nombra una fecha posterior a hoy** — `revisar el
 2026-09-22`, `target 2026-10-01`, `T+7`, `en 2 semanas` resuelto a fecha. Un pendiente que ya tenia
 esa misma fecha agendada no genera bloque (ver "Un pendiente, un recordatorio vivo", abajo). Si no
@@ -645,6 +756,7 @@ Pega esto dentro del evento (es el prompt para el agente):
 ```
 Proyecto: <proyecto> — <ruta absoluta del proyecto>
 Retomamos: <pendiente en una linea> _id: p-…_
+Tarea principal: <tarea principal del hilo> (<id>)
 Contexto: memory/sessions/DATE-SLUG.md
 Comprueba: <que hay que mirar ese dia, con las cifras y el criterio si se acordo uno>
 Si ya no aplica, cierralo con /checkpoint-3t en vez de dejarlo abierto.
@@ -662,6 +774,11 @@ Si ya no aplica, cierralo con /checkpoint-3t en vez de dejarlo abierto.
   `[3-tier-memory]`, `[tienda-web]`. No inventes un nombre "bonito" ni uses el del repo remoto si
   difiere: el basename es lo que veras en la ruta y en el prompt, y dos nombres para el mismo
   proyecto son dos versiones de la verdad.
+- `Tarea principal:` (desde 2.79.0, decision 6 del usuario sobre el diseno de F3): la misma tarea
+  principal del snippet de 8a, con su id. El recordatorio suele citar un hijo del hilo en
+  `Retomamos:` (el que vuelve ese dia), y la sesion que abre desde el calendario se sellaria con el
+  hijo y perderia el hilo. Con esta linea `stamp-hilo.py` sella `hilo_paso` desde la tarea
+  principal y el id de `Retomamos:` va en `hilo_hoy`. Sin ella, se sella como antes.
 - `Proyecto:` (primera linea del fence): `<basename> — <ruta absoluta>`, con la ruta **tal cual**,
   sin `~` y sin variables. `Proyecto: tienda-web — /Users/ana/Projects/tienda-web`. El
   agente que recibe este prompt puede estar arrancado en cualquier sitio; `~` depende de que el
@@ -723,7 +840,7 @@ este se pega dentro de un mes.
 **8d. Recomendaciones de research sin resolver — ya no van en el cierre (2.44.0)**:
 
 Hasta 2.43.0 este paso pegaba en el cierre las recomendaciones `- [ ]` sin marcar de los research
-que la ficha enlaza. Victor (2026-10-01): no le servian, y repetian lo que ya llevaba su pendiente
+que la ficha enlaza. El usuario (2026-10-01): no le servian, y repetian lo que ya llevaba su pendiente
 (la unica sin marcar ese dia ya tenia `p-5f81a0ac93` con fecha). Desde 2.44.0:
 
 - **No hay bloque de research en el cierre** ni seccion `## Recomendaciones de research sin
@@ -732,7 +849,7 @@ que la ficha enlaza. Victor (2026-10-01): no le servian, y repetian lo que ya ll
   marca `[x]` (implementada o `-- declinado: motivo`). Si no tiene pendiente, proponlo en Step 3b;
   si el usuario lo guarda, pon su id en la linea del research, y si lo descarta, marcala
   `[x] … -- declinado: descartado por el usuario`. Ese pendiente es el que sale despues en las capas del cierre
-  (🔔 si vence hoy, ➕ si toca) o en el calendario: la recomendacion no se pierde, que es el caso
+  (🔔 si vence hoy) o en el calendario: la recomendacion no se pierde, que es el caso
   del 2026-09-17 por el que existia este paso (una sesion implemento 1 de 4 recomendaciones y las
   otras 3 no salieron en ningun lado).
 - Para ver cuales faltan: `python3 "$JBIN/print-research-recomendaciones.py" "$SESSION_FILE"` (su
@@ -740,7 +857,7 @@ que la ficha enlaza. Victor (2026-10-01): no le servian, y repetian lo que ya ll
   `research.recomendaciones` si alguna sin marcar no cita un pendiente abierto, o si un wikilink de
   `## Research` esta roto.
 
-**8e. El pendiente del cierre: 🔔 vence hoy o ➕ opcional (capas desde 2.44.0)**:
+**8e. El pendiente del cierre: 🔔 vence hoy (la capa ➕ se quito en 2.70.0)**:
 
 ```bash
 python3 "$JBIN/print-pendiente-opcional.py" "$SESSION_FILE"
@@ -750,21 +867,16 @@ python3 "$JBIN/print-pendiente-opcional.py" "$SESSION_FILE"
 imprime nada, no hay nada que pegar. Es para el humano: un prompt completo (proyecto, pendiente con
 su id, ficha de origen, clausula de cierre) que puede abrir en otra sesion.
 
-El cierre va en capas (Victor, 2026-10-01): 1) Retomamos, siempre; 2) el pendiente que vence HOY;
-3) el opcional. El script imprime a lo sumo uno de los dos bloques, porque la capa 3 exige que no
-venza ninguno hoy:
+El cierre va en capas (el usuario, 2026-10-01): 1) Retomamos, siempre; 2) el pendiente que vence HOY.
 
 - **🔔 Vence hoy.** Un pendiente con `_revisar` igual a hoy — los ya vencidos no. Sale con cualquier
   snippet, para que no pase desapercibido. Si vencen varios, uno cada vez: el de mayor prioridad y,
-  dentro de ella, la fila mas arriba.
-- **➕ Opcional.** Solo si el snippet es el caso 5 (`🔁 Como retomar: Ninguno — …`) y no vence
-  ninguno hoy. Hasta 2 vencidos (`_revisar` anterior a hoy), el mas viejo primero; si no hay
-  ninguno vencido, no sale nada. Hasta 2.63.17 salia entonces el Alta con `_creado` mas reciente;
-  desde 2.63.22 no (Victor, d265-d266): sin relacion con la sesion, el mismo Alta salia en cada
-  cierre hasta que alguien lo cerraba (uno de otro agente, 14 veces en 10 sesiones de otro proyecto).
-
-Por que capas: hasta 2.43.0 el prompt opcional salia en cada cierre, y los mismos dos vencidos se
-repetian durante varias sesiones. Ahora solo sale cuando la sesion no deja nada que retomar.
+  dentro de ella, la fila mas arriba. Su cabecera dice `recordatorio del proyecto, no es paso de
+  este hilo` (2.70.0): es para el humano, no es trabajo de esta sesion ni su `Proximo paso`.
+- **➕ Opcional: ya no sale (2.70.0, decision del usuario del 2026-11-11).** Ponia, debajo de un
+  snippet `ninguno`, hasta 2 pendientes vencidos de cualquier plan. Un hilo que termino debe decir
+  que no queda nada suyo, no ofrecer trabajo de otro hilo: el backlog lo muestran el sidebar de
+  pendientes y el recall por peticion.
 
 El script elige por campos de `_pendientes.md` y por la forma de `## Como retomar`, nunca por el
 texto (regla 216). Nunca propone un pendiente con `_bloqueado:` sin `_revisar`, uno con `_revisar`

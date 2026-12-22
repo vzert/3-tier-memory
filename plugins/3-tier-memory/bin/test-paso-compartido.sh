@@ -7,7 +7,7 @@
 #   cierres con esa forma y texto inventado (el repo es publico). El audit avisa en cada una,
 #   nombrando la otra.
 # - Es POR-DISEÑO, nunca SALTADO: viaja en la revision del cierre y no suma un rechazo (decision
-#   de Victor, d267). Lo que lee el hook de cierre es el estado del --json.
+#   del usuario, d267). Lo que lee el hook de cierre es el estado del --json.
 # - Solo cuenta el mismo dia y el campo `Proximo paso`; un `ninguno` no es un paso.
 set -e
 BIN="$(cd "$(dirname "$0")" && pwd)"

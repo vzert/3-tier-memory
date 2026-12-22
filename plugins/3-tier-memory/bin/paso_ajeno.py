@@ -38,7 +38,8 @@ comando nombra `memory/plans/<plan>.md` y trae una forma de escritura (`>`, `tee
 
 Limite declarado: mira ids, no trabajo. Una ventana que nombro el id hace mas de 2 h y sigue viva
 no sale. Una sesion que trabajo un pendiente sin nombrar su id ni
-emitir `update`/`resolve` sale como "no lo trabajo" (aviso de mas, no bloquea); una ventana que lo
+emitir `update`/`resolve` sale como "no lo trabajo" (aviso de mas; desde 2.70.0 bloquea en fichas
+desde 2026-11-11, salvo que el id sea el paso recibido o del hilo propio); una ventana que lo
 trabaja sin escribir su id en un comando no sale. Solo ve las ventanas del mismo directorio de
 transcripts y de los que empiezan por su nombre (worktrees dentro del proyecto). Falla abierto:
 un transcript ilegible no produce aviso.
@@ -61,6 +62,20 @@ MANTENIMIENTO = re.compile(r"--type[\s=]+pendiente\.(relate|block|window|retomar
 # Eventos que si lo son: corregir su texto o cerrarlo.
 TRABAJO = re.compile(r"--type[\s=]+pendiente\.(update|resolve)\b")
 ALTA = re.compile(r"--type[\s=]+pendiente\.add\b")
+ID_SOLO = re.compile(r"p-[0-9a-f]{10}")  # la linea de stdout de un alta: solo el id
+# 2.74.5 (p-547f1cfa5d): de un `update`/`resolve` cuenta solo el pendiente sobre el que actua, y solo si
+# el evento no fallo. `--type` y `--id` de cada llamada a journal-emit, para casar cada `--id` con su tipo.
+TIPO_O_ID = re.compile(r"--(type|id)[\s=]+[\"']?([\w.-]+)")
+VAR_ID = re.compile(r"--id[\s=]+[\"']?\$")  # --id $i / "${ID}": el id lo dice la salida
+# Salida de un journal-emit que fallo: su sys.exit ("journal-emit: <motivo>"), el error de argparse
+# ("journal-emit.py: error:"), una excepcion, o el shell que no encontro el comando. Las lineas
+# `journal-emit: …` que imprime sin fallar (avisos, y las de learning.add/patch que pueden ir en el
+# mismo Bash que un update callado: vecinos, learnings/<topic>.md, "la regla ya tiene", --todas) no
+# cuentan; test-hilo-propio.sh 3c lee cada print a stderr de journal-emit.py y exige que no calce aqui.
+FALLO_EMIT = re.compile(r"(?m)^(?:journal-emit: (?!AVISO|aviso|ligado|bloqueado sin|DUPLICADO|vecinos "
+                        r"|learnings/|la regla ya tiene|--todas sigue sin)"
+                        r"|journal-emit\.py: error:|Traceback \(most recent)"
+                        r"|[Nn]o such file or directory|command not found")
 # Para la regla por id nombrado (2.65.0): bloquear tambien reconcilia el pendiente que se nombra.
 BLOQUEO = re.compile(r"--type[\s=]+pendiente\.block\b")
 HERRAMIENTAS_ACCION = ("Bash", "Edit", "Write", "MultiEdit", "NotebookEdit")
@@ -76,15 +91,20 @@ def _registros(ruta):
         with open(ruta, encoding="utf-8", errors="replace") as f:
             for linea in f:
                 try:
-                    yield linea, json.loads(linea)
+                    r = json.loads(linea)
                 except ValueError:
                     continue
+                if isinstance(r, dict):  # una linea que no es objeto se salta (2.70.0)
+                    yield linea, r
     except OSError:
         return
 
 
 def _bloques(r):
-    c = (r.get("message") or {}).get("content")
+    # Un registro o un `message` que no es objeto se lee como vacio (p-3f22a1cba1; desde 2.70.0
+    # stamp-hilo.py pasa por aqui y se caia con AttributeError).
+    m = r.get("message") if isinstance(r, dict) else None
+    c = m.get("content") if isinstance(m, dict) else None
     if isinstance(c, str):
         return [{"type": "text", "text": c}]
     return [b for b in c or [] if isinstance(b, dict)]
@@ -99,6 +119,17 @@ def _texto_tool_result(b):
 
 def _es_memoria(ruta):
     return "/memory/" in (ruta or "").replace("\\", "/")
+
+
+# Estado de la corrida, no trabajo: el checkpoint de goalspec, el scratchpad de la sesion y el temp del
+# sistema (/tmp; en macOS tambien el TMPDIR de mktemp; en Windows el Temp del perfil). Un payload
+# o un script de prueba ahi cita ids de pendientes que la sesion no toco.
+TEMPORAL = re.compile(r"(?:^|/)\.goalspec/|/scratchpad/|^(?:/private)?/tmp/"
+                      r"|^(?:/private)?/var/folders/[^/]+/[^/]+/T/|/AppData/Local/Temp/", re.I)
+
+
+def _es_temporal(ruta):
+    return bool(TEMPORAL.search((ruta or "").replace("\\", "/")))
 
 
 def _es_prompt_real(r):
@@ -119,29 +150,172 @@ def _es_checkpoint(r):
         for b in _bloques(r))
 
 
-def trabajo_propio(transcript, ids):
+HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1[^\n]*\n")
+SHELL_HEREDOC = re.compile(r"\b(?:bash|sh|zsh|ssh)\b[^\n]*$")
+# Una orden sin `--type` hereda el del update/resolve anterior solo si llama a journal-emit o empieza por
+# una variable (`$E --id X` con `E="… --type pendiente.update"`); `echo --id p-X` no (codex r3).
+LLAMA_EMIT = re.compile(r"journal-emit|^\s*(?:(?:do|then|else|time)\s+)*(?:\w+=\S*\s+)*\"?\$\{?\w+")
+OPCION_ANTES = re.compile(r"--(?!type\b|id\b)[\w-]+[ \t=]+$")
+
+
+def _mascara(cmd):
+    """Posiciones del comando que son texto y no ordenes: el valor entre comillas de una opcion que no
+    es `--type`/`--id` (`--text "… --id p-X"`), y el cuerpo de un heredoc que no va a un shell
+    (`python3 - <<'EOF'`). El cuerpo de `bash <<EOF` o `ssh h <<EOF`, y un `ssh h '…'`, si son ordenes."""
+    tapado = bytearray(len(cmd))
+    for m in HEREDOC.finditer(cmd):
+        inicio_linea = cmd.rfind("\n", 0, m.start()) + 1
+        if SHELL_HEREDOC.search(cmd[inicio_linea:m.start()]):
+            continue
+        fin = re.search(r"(?m)^[ \t]*" + re.escape(m.group(2)) + r"[ \t]*$", cmd[m.end():])
+        hasta = m.end() + fin.start() if fin else len(cmd)
+        tapado[m.end():hasta] = b"\1" * (hasta - m.end())
+    comilla, desde, k = None, 0, 0
+    while k < len(cmd):
+        c = cmd[k]
+        if tapado[k]:
+            k += 1
+            continue
+        if comilla:
+            if c == "\\" and comilla == '"':
+                k += 2
+                continue
+            if c == comilla:
+                if OPCION_ANTES.search(cmd[max(0, desde - 60):desde]):
+                    tapado[desde:k] = b"\1" * (k - desde)
+                comilla = None
+        elif c in "'\"":
+            comilla, desde = c, k
+        k += 1
+    return tapado
+
+
+def _tramos(cmd):
+    """El comando partido en sus ordenes simples: [(texto, inicio, separador antes, separador despues)].
+    Corta en `;`, `&&`, `||`, `|` y salto de linea que no van entre comillas. Con comillas sin
+    cerrar, el comando entero es un tramo."""
+    cortes, comilla, k = [], None, 0   # cortes: (inicio del separador, fin, separador)
+    while k < len(cmd):
+        c = cmd[k]
+        if comilla:
+            if c == "\\" and comilla == '"' and k + 1 < len(cmd):
+                k += 2
+                continue
+            if c == comilla:
+                comilla = None
+        elif c in "'\"":
+            comilla = c
+        elif cmd.startswith(("&&", "||"), k):
+            cortes.append((k, k + 2, cmd[k:k + 2])); k += 2; continue
+        elif c in ";|\n":
+            cortes.append((k, k + 1, c))
+        k += 1
+    if comilla:
+        return [(cmd, 0, "", "")]
+    out, desde, antes = [], 0, ""
+    for ini, fin, sep in cortes + [(len(cmd), len(cmd), "")]:
+        out.append((cmd[desde:ini], desde, antes, sep))
+        desde, antes = fin, sep
+    return [t for t in out if t[0].strip()]
+
+
+def _objetivos(cmd):
+    """({id del --id de un update/resolve}, {id del --id de otro tipo}, hay `--id $VAR` en un
+    update/resolve, {id de un update/resolve que no corre o cuyo fallo se tapa}). Cada `--id` va con
+    el `--type` de su misma orden (`_tramos`), en cualquier orden de opciones; si su orden no trae
+    `--type` y llama a journal-emit o empieza por una variable (`E="… --type pendiente.update"; $E --id
+    X`), con el `--type` mas cercano que lo precede en el comando, o el primero que lo sigue; si no
+    (`echo --id p-X`), su `--id` no es de nadie. Un `--type`/`--id` que es texto (`_mascara`)
+    no cuenta. Un `--id $i` (variable o bucle) no aporta un id: ese lo da la salida (`_trabajo_de`).
+    Tapado = su orden va tras `false &&` o antes de `|| true`/`|| :`: sin la linea del id no se sabe
+    si corrio ni si fallo."""
+    tapado = _mascara(cmd)
+    marcas = [(m.start(), m.group(1), m.group(2)) for m in TIPO_O_ID.finditer(cmd) if not tapado[m.start()]]
+    tipos = [(pos, v) for pos, k, v in marcas if k == "type"]
+    trabajo, otros, por_salida, ocultos = set(), set(), False, set()
+    tramos = _tramos(cmd)
+    for n, (tramo, pos0, sep_antes, sep_despues) in enumerate(tramos):
+        propias = [(pos, k, v) for pos, k, v in marcas if pos0 <= pos < pos0 + len(tramo)]
+        tipo_tramo = next((v for _, k, v in propias if k == "type"), None)
+        oculto = (sep_antes == "&&" and n and tramos[n - 1][0].strip() == "false") or \
+                 (sep_despues == "||" and n + 1 < len(tramos) and tramos[n + 1][0].strip() in ("true", ":"))
+        for pos, k, v in propias:
+            if k != "id":
+                continue
+            tipo = tipo_tramo
+            if tipo is None and not LLAMA_EMIT.search(tramo):
+                tipo = ""   # ni --type propio ni llamada a journal-emit: el --id es texto de otra orden
+            if tipo is None:
+                antes = [t for p_, t in tipos if p_ < pos]
+                tipo = antes[-1] if antes else (tipos[0][1] if tipos else "")
+            if ID_SOLO.fullmatch(v):
+                es_trabajo = bool(TRABAJO.search("--type " + tipo))
+                (trabajo if es_trabajo else otros).add(v)
+                if es_trabajo and oculto:
+                    ocultos.add(v)
+        if TRABAJO.search(tramo) and VAR_ID.search(tramo):
+            por_salida = True
+    return trabajo, otros, por_salida, ocultos
+
+
+def _trabajo_de(cmd, salida, es_error):
+    """(ids sobre los que el update/resolve del comando actuo y salio bien, ids cuyo update/resolve
+    fallo). Salio bien = el id es el `--id` literal del evento y journal-emit lo imprimio solo en su
+    linea, o la salida no trae un error (el stdout pudo ir a /dev/null) y su orden no tapa el fallo
+    (`false &&`, `|| true`); con `--id $VAR` (bucle o variable), cada id que la salida imprime solo
+    en su linea. Un id que el comando solo cita (en el --text, en un heredoc de python, en otro
+    evento, en un printf sin `--id $VAR`) no cuenta. Caso real (2026-12-04): un `pendiente.update` de
+    otro id que fallo por un argumento de mas citaba p-fdfc2fa06c en su texto, y este entro en
+    hilo_trabajados sin que la sesion lo tocara. Limites: un fallo tirado sin `|| true`
+    (`2>/dev/null; …`) no deja nada que leer y cuenta como exito; con `--id $VAR`, un id que otra
+    orden del comando imprime solo en su linea tambien cuenta."""
+    trabajo, otros, por_salida, ocultos = _objetivos(cmd)
+    impresos = {ln.strip() for ln in salida.splitlines() if ID_SOLO.fullmatch(ln.strip())}
+    fallo = es_error or bool(FALLO_EMIT.search(salida))
+    ok = {i for i in impresos if i in trabajo or (por_salida and i not in otros)}
+    if not fallo:
+        ok |= trabajo - ocultos
+    return ok, trabajo - ok
+
+
+def trabajo_propio(transcript, ids, paso_recibido=None):
     """{id: (trabajado: bool, [que hizo])}. Trabajado = lo recibio o lo pidio el usuario, lo creo
-    (`pendiente.add` que imprimio el id), o, en un turno que NO corrio /checkpoint-3t, lo corrigio o
-    cerro (`update`/`resolve`) o edito fuera de memory/ algo que lo nombra. Lo que hace el cierre
+    (`pendiente.add` que imprimio el id solo en su linea), o, en un turno que NO corrio /checkpoint-3t, lo corrigio o
+    cerro (`update`/`resolve` sobre ESE id y que no fallo, `_trabajo_de`; citarlo en el texto no
+    cuenta) o edito fuera de memory/ un archivo cuya RUTA lo nombra (la carpeta o el archivo del
+    pendiente; no un temporal: `.goalspec/`, scratchpad, el temp del sistema: `TEMPORAL`). Citar el id en el texto que se
+    escribe no cuenta (2.77.0, p-9a91222f5c): medido, 21 de 31 eran menciones de otra tarea. Lo que hace el cierre
     (Step 3a corrige textos, liga, desbloquea, fecha, marca) es ordenar, no trabajar: en el caso
     real la sesion emitio `pendiente.update` sobre el pendiente ajeno en su checkpoint.
-    Ligar, desbloquear, fechar, marcar o leer nunca cuentan."""
+    Ligar, desbloquear, fechar, marcar o leer nunca cuentan.
+
+    `paso_recibido` (2.70.0): si la sesion arranco con un snippet `Retomamos:`, el conjunto de ids
+    de su `Proximo paso`. Entonces, en ese PRIMER mensaje, solo esos ids cuentan como "lo recibio":
+    los de la linea de extras y de `quedan N en el hilo` eran sugerencias, no la tarea de la sesion.
+    Caso real (otro proyecto, 2026-11-10): una sesion de secretos de n8n recibio en sus extras un
+    pendiente de llaves IAM, no lo toco, y lo dejo como su `Proximo paso`; este aviso lo daba por
+    trabajado porque "lo recibio". Lo que el usuario pide despues, en otro mensaje, sigue contando."""
     res = {i: [False, []] for i in ids}
     regs = [r for _, r in _registros(transcript)] if ids and transcript else []
     if not regs:
         return None  # sin transcript legible no se sabe: falla abierto, sin aviso
     turno, cierre = [], set()
     t = 0
-    for r in regs:
+    primero = None  # indice del primer mensaje real del usuario (el que trae el snippet)
+    for k, r in enumerate(regs):
         if _es_prompt_real(r):
             t += 1
+            if primero is None:
+                primero = k
         turno.append(t)
         if _es_checkpoint(r):
             cierre.add(t)
     altas = set()
+    trabajos = {}  # tool_use_id -> (comando, en_cierre) de un update/resolve: decide su resultado
     for k, r in enumerate(regs):
         linea = json.dumps(r, ensure_ascii=False)
-        if not any(i in linea for i in ids) and "pendiente.add" not in linea:
+        if not any(i in linea for i in ids) and "pendiente." not in linea \
+                and not (trabajos and "tool_result" in linea):
             continue
         en_cierre = turno[k] in cierre
         tipo = r.get("type")
@@ -149,14 +323,33 @@ def trabajo_propio(transcript, ids):
             bt = b.get("type")
             if tipo == "user" and bt == "text":
                 for i in ids:
+                    if paso_recibido is not None and k == primero and i not in paso_recibido:
+                        continue  # vino en los extras o en `quedan N` del snippet: no es la tarea
                     if i in b.get("text", "") and not r.get("isMeta"):
                         res[i][0] = True
                         res[i][1].append("lo recibio o lo pidio el usuario")
             elif tipo == "user" and bt == "tool_result":
-                if b.get("tool_use_id") in altas:
-                    t = _texto_tool_result(b)
+                if b.get("tool_use_id") in trabajos:
+                    cmd, en_c = trabajos.pop(b.get("tool_use_id"))
+                    hecho, fallido = _trabajo_de(cmd, _texto_tool_result(b), bool(b.get("is_error")))
+                    nombre = TRABAJO.search(cmd).group(1)
                     for i in ids:
-                        if i in t:
+                        if i in hecho and not en_c:
+                            res[i][0] = True
+                            res[i][1].append("lo corrigio o cerro (" + nombre + ")")
+                        elif i in hecho:
+                            res[i][1].append("solo " + nombre + " en el cierre")
+                        elif i in fallido:
+                            res[i][1].append("su " + nombre + " fallo")
+                if b.get("tool_use_id") in altas:
+                    # Solo el id que journal-emit imprime solo en su linea de stdout: el resto del
+                    # texto (stderr con el AVISO de solape, hooks) nombra pendientes ajenos.
+                    # Caso real (un proyecto del usuario, 2026-11-24): el aviso de solape de un alta cito 4
+                    # pendientes abiertos y los 4 contaron como "lo creo"; snippet.hilo bloqueo.
+                    creados = {ln.strip() for ln in _texto_tool_result(b).splitlines()
+                               if ID_SOLO.fullmatch(ln.strip())}
+                    for i in ids:
+                        if i in creados:
                             res[i][0] = True
                             res[i][1].append("lo creo (pendiente.add)")
             elif tipo == "assistant" and bt == "tool_use":
@@ -165,22 +358,21 @@ def trabajo_propio(transcript, ids):
                     cmd = str(inp.get("command", ""))
                     if ALTA.search(cmd):
                         altas.add(b.get("id"))
+                    if TRABAJO.search(cmd):
+                        trabajos[b.get("id")] = (cmd, en_cierre)   # cuenta al ver su salida
+                        continue
                     for i in ids:
                         if i not in cmd:
                             continue
-                        if TRABAJO.search(cmd) and not en_cierre:
-                            res[i][0] = True
-                            res[i][1].append("lo corrigio o cerro (" + TRABAJO.search(cmd).group(1) + ")")
-                        elif TRABAJO.search(cmd):
-                            res[i][1].append("solo " + TRABAJO.search(cmd).group(1) + " en el cierre")
-                        elif MANTENIMIENTO.search(cmd):
+                        if MANTENIMIENTO.search(cmd):
                             m = MANTENIMIENTO.search(cmd)
                             res[i][1].append("solo " + (m.group(1) or "marcar-retomar"))
                 elif b.get("name") in HERRAMIENTAS_ACCION:
-                    s = json.dumps(inp, ensure_ascii=False)
+                    # Solo cuenta si el id va en la RUTA (la carpeta o el archivo del pendiente) y no
+                    # es un temporal (2.77.0, p-9a91222f5c): citarlo en el texto es mencionarlo.
+                    ruta = str(inp.get("file_path") or inp.get("notebook_path") or "")
                     for i in ids:
-                        if i in s and not en_cierre \
-                                and not _es_memoria(inp.get("file_path") or inp.get("notebook_path")):
+                        if i in ruta and not en_cierre and not _es_memoria(ruta) and not _es_temporal(ruta):
                             res[i][0] = True
                             res[i][1].append("edito " + os.path.basename(inp.get("file_path") or "?"))
     return {i: (v[0], list(dict.fromkeys(v[1]))) for i, v in res.items()}
@@ -262,6 +454,64 @@ FICHA_RUTA = re.compile(r"/memory/sessions/([^/]+)\.md$")
 EDICION = ("Edit", "Write", "MultiEdit")
 BASH_FICHA = re.compile(r"memory/sessions/[\w.-]+\.md")
 ID_PEND = re.compile(r"\bp-[0-9a-f]{10}(?![0-9a-f])")
+
+
+def planes_editados(transcript):
+    """Los planes (`plan-…`, el nombre del archivo sin `.md`) cuyo archivo `memory/plans/<plan>.md`
+    esta sesion edito con Edit/Write/MultiEdit o con un Bash que lo escribe (la heuristica de
+    `hilos_sin_reconciliar`, y desde 2.74.2 con `>`/`>>`/`tee` solo si el plan es el destino: ver
+    `_bash_escribe_plan`), en cualquier turno. Es "el plan que la sesion ejecuto" del hilo
+    (2.70.0, decision del usuario del 2026-11-11): trabajar una pieza ligada a un plan, o citar el
+    plan en `## Plans`, no lo vuelve del hilo; editarlo si. `plan.upsert` no cuenta: el cierre lo
+    emite para la fila del indice aunque el plan no cambie. None sin transcript legible."""
+    regs = [r for _, r in _registros(transcript)] if transcript else []
+    if not regs:
+        return None
+    out = set()
+    for r in regs:
+        if r.get("type") != "assistant":
+            continue
+        for b in _bloques(r):
+            if b.get("type") != "tool_use":
+                continue
+            inp = b.get("input") or {}
+            if b.get("name") in EDICION:
+                m = PLAN_RUTA.search((inp.get("file_path") or "").replace("\\", "/"))
+                if m:
+                    out.add(m.group(1))
+            elif b.get("name") == "Bash":
+                cmd = str(inp.get("command", ""))
+                if ESCRIBE.search(cmd):
+                    out |= {pl for pl in BASH_PLAN.findall(cmd) if _bash_escribe_plan(cmd, pl)}
+    return out
+
+
+# Formas de escritura cuyo destino no se lee del comando: la ruta puede ir en una variable
+# (`p="memory/plans/x.md"; open(p, "w")`) o lejos del verbo. Con ellas el plan nombrado cuenta.
+ESCRIBE_SIN_DESTINO = re.compile(r"sed\s+-i|\bopen\(|\.write")
+
+
+def _bash_escribe_plan(cmd, plan):
+    """True si el Bash `cmd` escribe `memory/plans/<plan>.md` (2.74.2, p-c5754b857b). Con `>`, `>>`,
+    `tee`, o como ultimo argumento de `cp`/`mv`/`scp`/`rsync`, el destino se lee: el plan cuenta solo
+    si es ese destino, y `cat plan > /tmp/x` o `grep … plan | tee /tmp/y` (leer el plan) ya no lo
+    meten en el hilo. Con `sed -i`, `open(` o `.write` sigue contando si el comando lo nombra (de
+    mas, nunca de menos)."""
+    if ESCRIBE_SIN_DESTINO.search(cmd):
+        return True
+    ruta = r"""['"]?[^\s'"|;&<>]*memory/plans/""" + re.escape(plan) + r"\.md"
+    # La ruta guardada en una variable de shell (`P=memory/plans/x.md; echo >> "$P"`): el destino
+    # tambien vale como `$P` o `${P}`.
+    variables = re.findall(r"\b([A-Za-z_]\w*)=" + ruta, cmd)
+    if variables:
+        ruta = "(?:" + ruta + "|" + "|".join(
+            r"""['"]?\$\{?""" + v + r"\b\}?" for v in variables) + ")"
+    return bool(re.search(r"(?<![\d&>])>>?\s*" + ruta, cmd)
+                or re.search(r"\btee\b[^|;&\n]*?\s" + ruta, cmd)
+                # copia AL plan: el destino es el ultimo argumento (replay: un `scp` al plan del VPS
+                # en un comando que escribia otra cosa con `>`).
+                or re.search(r"\b(?:cp|mv|scp|rsync|install)\b[^|;&\n]*?\s" + ruta
+                             + r"""['"]?\s*(?:$|[|;&\n])""", cmd))
 
 
 def hilos_sin_reconciliar(transcript, pendientes, ficha_propia=None):

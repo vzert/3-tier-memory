@@ -104,7 +104,8 @@ WIKILINK_LEARNING = re.compile(r"\[\[learnings/([^\]|]+?)(?:\|[^\]]*)?\]\]")
 DECISION_LEARNING = re.compile(
     r"decision:\s*(nueva|(?:ya existe|corrige|reemplaza|retira)\s+#(\d+))\b", re.IGNORECASE)
 WIKILINK_RESEARCH = re.compile(r"\[\[research/([^\]|]+?)(?:\|[^\]]*)?\]\]")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# La hora es opcional (2.123.0) y aqui no cuenta: este script trabaja por dia.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})?_")
 # `_bloqueado: QUE_` (2.33.0): el pendiente espera a algo FUERA de la sesion. Lo escribe el
 # compactador desde `--bloqueado-por` (pendiente.add) o `pendiente.block`. Es el campo
 # estructurado que hace mecanico el defecto 1 de p-daf3051915 sin clasificar prosa (regla 216).
@@ -161,9 +162,12 @@ DESDE_NINGUNO_BLOQUEO = "2026-10-16"
 # Desde 2.63.22 un `Proximo paso` que otra ficha del mismo dia ya deja como el suyo sale como aviso
 # (snippet.paso_compartido). Incluye el caso real del 2026-10-20.
 DESDE_PASO_COMPARTIDO = "2026-10-20"
-# snippet.paso_no_trabajado / paso_otra_ventana / titulo_paso (2.63.43): auditoria del 2026-10-22,
+# snippet.paso_no_trabajado / paso_otra_ventana (2.63.43; titulo_paso, retirado en 2.79.0): auditoria del 2026-10-22,
 # 101 fichas de 4 proyectos. Incluye el caso real (una ficha de otro proyecto del 2026-10-22).
 DESDE_PASO_AJENO = "2026-10-22"
+# snippet.tarea_principal (F5 entrega 2 del plan de hilos, diseno de F3 §6): bloquea en fichas desde
+# la publicacion; las anteriores se escribieron con la plantilla sin `Tarea principal:`.
+DESDE_TAREA_PRINCIPAL = "2026-12-07"
 # pendientes.hilo_sin_reconciliar (2.64.0): incluye el caso real (2026-10-24).
 DESDE_HILO_SIN_RECONCILIAR = "2026-10-24"
 # Desde 2.63.33 (p-7fd6a82eaa) un snippet `ninguno` con un plan `active` enlazado en `## Plans` y
@@ -177,6 +181,14 @@ DESDE_NINGUNO_PLAN = "2026-10-21"
 DESDE_BLOQUEADO_FECHA = "2026-10-20"
 # snippet.hilo_externo (2.67.0): incluye el caso real (2026-10-26).
 DESDE_HILOS = "2026-10-26"
+# snippet.paso_no_trabajado y snippet.paso_otra_ventana bloquean (SALTADO) desde 2.70.0 (decision del
+# usuario del 2026-11-11, tras una auditoria de otro proyecto: dos ventanas sobre el mismo pendiente
+# ajeno). Una ficha anterior se re-audita con los avisos de antes (POR-DISENO).
+DESDE_PASO_PROPIO = "2026-11-11"
+# `snippet.proximo_paso` (2.71.0): un paso que espera uso real o tiempo sin fecha ISO ("los
+# proximos dias", medir la version que la ficha publico) es SALTADO, como la fecha futura
+# (pendientes_afines.espera_uso; decision del usuario del 2026-11-12). Fichas anteriores no.
+DESDE_ESPERA_USO = "2026-11-12"
 CONFIG_HILOS_ROTA = ("`.hilos-externos.json` no se pudo leer (JSON o regex invalido, sin `fuentes`, o "
                      "una fuente sin `leer` con `{id}`)")
 CONFIG_HILOS_FORMA = ("arregla el fichero: {\"fuentes\": [{\"nombre\": …, \"patron\": <regex con un "
@@ -654,6 +666,89 @@ def git_memoria(h, memory_dir, session_file):
         h.append(Hallazgo(HECHO, "git.ficha_sin_commitear", "memory/ sin cambios sin commitear"))
 
 
+def sello_de_sesion(h, session_file, texto, hoy):
+    """`ficha.session_id` (2.72.0, plan de hilos H7): la ficha de ESTA sesion quedo sin `session_id`
+    habiendo `CLAUDE_CODE_SESSION_ID`. Medido en otro proyecto: 8 fichas de 315 quedaron sin sello
+    y el cierre solo lo decia en prosa; sin sello, `stamp-hilo.py`, el hook de cierre y
+    `/backfill-3t` tratan la ficha como de nadie.
+
+    Sin la variable no hay hallazgo: no esta documentada y hay modos donde no existe (p-47491788b6).
+    Una ficha que esta sesion no escribio tampoco, ni una con fecha a mas de un dia de las fechas
+    de la sesion (`ficha_de_la_sesion`): el audit tambien corre sobre fichas viejas, y ahi un
+    SALTADO propondria sellar con el id de quien audita. Y si el sello la rechaza, solo sale cuando
+    la sesion la creo con un Write aplicado (`creo_la_ficha`, la evidencia del sello): una ficha de
+    ayer o de manana que la sesion solo edito es de otra. Limite: una ficha de hoy de OTRA sesion, sin sello, que esta sesion edito, si sale
+    SALTADO (la regla de fecha del sello tampoco las distingue)."""
+    sid = (os.environ.get("CLAUDE_CODE_SESSION_ID") or "").strip()
+    if not sid:
+        return
+    # El sello se lee como lo lee stamp-session-id.py (admite sangria): con otra lectura, una ficha
+    # ya sellada salia "sin sello" aqui y "ya sellada" alli.
+    fin = texto.find("\n---", 3) if texto.startswith("---") else -1
+    m_sello = re.search(r"^\s*session_id\s*:\s*(\S+)\s*$", texto[:fin + 1] if fin != -1 else "", re.M)
+    sello = m_sello.group(1).strip() if m_sello else ""
+    if sello == sid:
+        h.append(Hallazgo(HECHO, "ficha.session_id", "la ficha lleva el session_id de esta sesion"))
+        return
+    if sello:
+        return   # sellada por otra sesion: no es la ficha de esta (ficha_de_la_sesion, abajo, tambien la rechaza)
+    nombre = os.path.basename(session_file)
+    sin_comprobar = Hallazgo(
+        PARCIAL, "ficha.session_id",
+        "la ficha no lleva session_id y no se pudo comprobar si es de esta sesion (no se encontro "
+        "la transcripcion de CLAUDE_CODE_SESSION_ID, esta en varios proyectos o no se pudo leer)",
+        corrige="ninguno automatico: dilo en Step 7; /backfill-3t la une por evidencia de escritura")
+    try:
+        af = _afines_mod()
+        trans = af.transcripcion_de(sid)
+        # La guardia de journal-emit y stamp-hilo: escrita por esta transcripcion y con fecha a un
+        # dia como mucho de sus fechas. Una ficha vieja que la sesion edito no pasa.
+        propia = bool(trans) and af.ficha_de_la_sesion(session_file, trans, sid)
+    except Exception:
+        trans, propia = None, False
+    if not trans:
+        # Sin transcripcion no se sabe de quien es la ficha. Solo se dice para una de hoy, de ayer
+        # o de manana (la que se nombro con la fecha UTC), y como PARCIAL: no hay comando.
+        m = re.match(r"(\d{4}-\d{2}-\d{2})-", nombre)
+        try:
+            cerca = bool(m) and abs((datetime.date.fromisoformat(m.group(1))
+                                     - datetime.date.fromisoformat(hoy)).days) <= 1
+        except ValueError:
+            cerca = False
+        if cerca:
+            h.append(sin_comprobar)
+        return
+    if not propia:
+        return   # no es la ficha de esta sesion (no la escribio, o es de otros dias)
+    stamp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stamp-session-id.py")
+    base = [stamp, session_file, sid, "--jsonl-dir", os.path.dirname(trans)]
+    try:
+        r = subprocess.run([sys.executable] + base + ["--dry-run"],
+                           capture_output=True, text=True, timeout=60)
+        razon = (r.stdout or r.stderr or "").strip().splitlines()[-1:] or ["(sin salida)"]
+        sellaria = r.returncode == 0 and "reason=en-seco:sellada" in razon[0]
+    except Exception as exc:
+        razon, sellaria = [f"no se pudo correr stamp-session-id.py: {exc}"], False
+    try:
+        creada = af.creo_la_ficha(trans, nombre)
+    except Exception:
+        creada = False
+    if not sellaria and not creada:
+        # El sello la rechaza y esta sesion solo la edito: es la ficha de ayer o de manana de otra
+        # sesion, no la suya (revisor independiente, ronda 2).
+        return
+    if sellaria:
+        h.append(Hallazgo(SALTADO, "ficha.session_id",
+                          "la ficha de esta sesion no lleva session_id y el sello se puede poner",
+                          corrige="python3 " + " ".join(shlex.quote(x) for x in base)))
+    else:
+        h.append(Hallazgo(SALTADO, "ficha.session_id",
+                          "la ficha de esta sesion no lleva session_id y el sello la rechaza",
+                          razon,
+                          corrige="ninguno automatico: no escribas session_id a mano ni renombres "
+                                  "la ficha (rompe sus enlaces). Dilo en Step 7 con la razon"))
+
+
 def avisos_script_en_seco(h, memory_dir, nombre_script, claves_problema):
     """Corre <nombre_script> en seco (sin --apply) contra memory_dir y agrega un Hallazgo con
     cualquier clave de `claves_problema` que salga > 0 en su stdout/stderr.
@@ -729,6 +824,10 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         h.append(Hallazgo(HECHO, "ficha.secciones",
                           f"{len(SECCIONES_OBLIGATORIAS)}/{len(SECCIONES_OBLIGATORIAS)} "
                           "secciones obligatorias presentes"))
+
+    # 1b. El sello de `session_id` (Step 5c-bis). No es de Step 8: fuera de --solo-snippet.
+    if not solo_snippet:
+        sello_de_sesion(h, session_file, texto, hoy)
 
     # 2. Step 3a: reconciliacion. Un pendiente cuenta como REVISADO solo si su id aparece en la
     # seccion donde Step 3d escribe la reconciliacion (`## Pendientes`) o en el bloque de
@@ -917,7 +1016,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # concreta, no generica). Sin el wikilink en `## Plans`, el caso 1 nunca puede aplicar: "sin
     # cambios al plan" no es lo mismo que "el plan no es el contexto de esta sesion", y confundir
     # una cosa con la otra es la misma fuente que la regla 214 de aprendizajes ya nombra (fallo de
-    # RELACION, no de PERSISTENCIA). Victor lo vio en vivo ("no hay un paso siguiente de la fase 7
+    # RELACION, no de PERSISTENCIA). El usuario lo vio en vivo ("no hay un paso siguiente de la fase 7
     # en vez de que me des un prompt generico") y el propio agente lo corrigio en la misma sesion.
     # La membresia NO se mide solo contra `planes` (WIKILINK_PLAN exige `[[plans/…]]` exacto):
     # una ficha real enlaza con `[[../plans/plan-x]]` (ruta relativa desde `sessions/`) y ese
@@ -1213,7 +1312,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             abiertos_ficha.append(m.group(0))
     sin_sigue_abierto = bool(fecha_ficha and fecha_ficha >= DESDE_SIN_SIGUE_ABIERTO)
     if sin_sigue_abierto and "<filled in Step 8>" not in sec_retomar:
-        # 2.35.0: el snippet ya no lleva `Sigue abierto:` (Victor, 2026-09-23: el agente solo
+        # 2.35.0: el snippet ya no lleva `Sigue abierto:` (el usuario, 2026-09-23: el agente solo
         # actua sobre `Proximo paso` y al humano la lista de ids no le da nada que hacer; lo
         # reemplaza el prompt opcional de print-pendiente-opcional.py, Step 8e). Los pendientes
         # propios quedan en `## Pendientes` de la ficha, que el snippet manda leer. Lo que SIGUE
@@ -1348,12 +1447,14 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     #       sin pasar (espera_viva: espera a algo fuera de la sesion) o `_revisar` futuro (ya tiene
     #       su recordatorio de calendario). Un bloqueado con `_revisar` pasado SI es inmediato
     #       (2.63.32): el paso es mirar si ya llego lo que esperaba. La deteccion es SOLO por esos
-    #       campos estructurados, nunca por el texto (regla 216).
+    #       campos estructurados (regla 216); las redes de formato del texto son (e) y (f).
     #   (d) `ninguno` teniendo trabajo propio: un pendiente de esta ficha abierto, sin espera viva
     #       y sin `_revisar` futuro, es un candidato real de los casos 2-3.
     #   (e) 2.56.0: una fecha `AAAA-MM-DD` posterior a la ficha en la linea (casos 1-3): ese trabajo
     #       es del recordatorio de calendario. Chequeo de FORMATO, compartido con la linea de
     #       afines (pendientes_afines.fecha_futura); y el caso 1 ya no empieza por `Fase actual:`.
+    #   (f) 2.71.0 (DESDE_ESPERA_USO): espera uso real o tiempo sin fecha ISO ("los proximos dias",
+    #       medir la version que la ficha publico; pendientes_afines.espera_uso). Tambien FORMATO.
     # Una linea que empieza por `ninguno` puede citar ids como MOTIVO ("lo unico propio espera a
     # otra instalacion, p-…") — por eso (b) y (c) no miran esa forma; la mira (d).
     bloqueados = _bloq_todos
@@ -1368,15 +1469,21 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         h.append(Hallazgo(DISENO, "snippet.proximo_paso",
                           "`## Como retomar` aun trae su placeholder: Step 8 corre despues de "
                           "esta auditoria (el hook de cierre la vuelve a correr)"))
-    elif "```" not in sec_retomar and not sec_retomar.strip().strip("*").lower().startswith("ninguno"):
-        # Sin fence, la unica forma valida es la linea del caso 5 (`Ninguno — …`, Step 8a). Tratar
-        # cualquier seccion sin fence como caso 5 dejaba pasar el caso 4 con solo quitarle las
-        # comillas triples (adversario externo, ronda 1, sobre una ficha real de proyecto-vps).
+    elif "```" not in sec_retomar and not _afines_mod().forma_una_linea(sec_retomar):
+        # Sin fence, la unica forma valida es la linea del caso 5 (Step 8a). Tratar cualquier
+        # seccion sin fence como caso 5 dejaba pasar el caso 4 con solo quitarle las comillas
+        # triples (adversario externo, ronda 1, sobre una ficha real de proyecto-vps). Desde F5 del
+        # plan de hilos la linea empieza por el estado del hilo: `Ninguno`, `Aparcado hasta`,
+        # `Esperando a` o `Lo lleva otra sesion` (pendientes_afines.forma_una_linea).
         h.append(Hallazgo(SALTADO, "snippet.proximo_paso",
                           "`## Como retomar` no tiene bloque de codigo y no es la linea del caso 5 "
-                          "(`Ninguno — …`)",
-                          corrige="escribe el snippet dentro de ``` (Step 8a) o, si nada se retoma, "
-                                  "la linea `Ninguno — <motivo>`"))
+                          "(`Ninguno — …`, `Aparcado hasta …`, `Esperando a …` o `Lo lleva otra "
+                          "sesión — …`)",
+                          corrige="escribe el snippet dentro de ``` (Step 8a) o, si hoy no hay nada "
+                                  "que hacer, la linea de una sola forma que empieza por el estado "
+                                  "del hilo (`Aparcado hasta AAAA-MM-DD — …`, `Esperando a <quien> "
+                                  "(revisar AAAA-MM-DD) — …`, `Lo lleva otra sesión — …`, o "
+                                  "`Ninguno — <hilo> cerrado: …` si no queda nada del hilo)"))
     elif "```" not in sec_retomar:
         h.append(Hallazgo(HECHO, "snippet.proximo_paso",
                           "bloque colapsado (caso 5): sin `Proximo paso:` que medir"))
@@ -1394,7 +1501,8 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         if CASO4_GENERICO.search(pp):
             problemas.append("es el caso 4 generico (\"revisar _pendientes.md y proponer "
                              "siguiente prioridad\"), quitado en 2.33.0: o hay un candidato real "
-                             "de los casos 1-3, o es el caso 5 (`ninguno — …`)")
+                             "de los casos 1-3, o es el caso 5 (la linea de estado: `Aparcado hasta …`, "
+                             "`Esperando a …`, `Lo lleva otra sesión — …` o `Ninguno — …`)")
         elif not es_ninguno:
             af = _afines_mod()
             # Caso 1: cita un plan enlazado en `## Plans` (2.56.0), o la forma vieja `Fase actual:`
@@ -1414,8 +1522,23 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             if futura:
                 problemas.append(f"nombra una fecha futura ({futura}): eso no se puede hacer en la "
                                  "sesion siguiente. Va en su recordatorio de calendario (pendiente "
-                                 "con `--revisar`), y el paso es otro accionable hoy o "
-                                 f"`nada accionable hasta {futura} — …`")
+                                 "con `--revisar`), y el paso es otro accionable hoy o, si no "
+                                 f"queda ninguno, la linea `Aparcado hasta {futura} — <hilo>: …` "
+                                 "sin bloque (Step 8, caso 5)")
+            if fecha_ficha and fecha_ficha >= DESDE_ESPERA_USO:
+                entero_pp = (af.campo(sec_retomar, "proximo paso:")
+                             or af.campo(sec_retomar, "próximo paso:") or pp)
+                espera = af.espera_uso(entero_pp, texto)
+                if espera:
+                    problemas.append(f"{espera}: no se puede hacer en la sesion siguiente. Ponle "
+                                     "`_revisar` al pendiente (`pendiente.window --revisar "
+                                     "<fecha>`, o `--revisar` al crearlo) y el paso es otro "
+                                     "accionable hoy o la linea `Aparcado hasta <fecha> — <hilo>: <p-…> se mide desde "
+                                     "esa fecha`. "
+                                     "Si es un falso positivo (lo hace la sesion siguiente sin "
+                                     "esperar a nadie: un banco o repo desechable, \"tras "
+                                     "/reload-plugins\", \"en una sesion nueva\"), escribelo asi "
+                                     "en el paso")
             if not ids_pp and not es_caso1:
                 problemas.append("no cita el `_id` de ningun pendiente: si es trabajo real, "
                                  "proponlo al usuario en Step 3b y, si lo guarda, cita su id; si "
@@ -1478,22 +1601,32 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
             h.append(Hallazgo(HECHO, "snippet.proximo_paso",
                               "`Proximo paso:` es caso 1, 5, o un pendiente registrado e inmediato"))
 
-    # 8-ter-bis. El paso es el primero del hilo (2.57.0, p-b282a8cfc4, regla 3 de Victor): el de
-    # mayor prioridad; en empate el nuevo antes que el heredado, salvo el heredado que lleva 2
-    # sesiones seguidas saltado (`hilo_saltos`). Solo cuenta (prioridad, grupo): entre dos del mismo
+    # 8-ter-bis. El paso es el primero del hilo (2.57.0, p-b282a8cfc4, regla 3 del usuario): el de
+    # mayor prioridad; en empate el nuevo antes que el resto (desde 2.70.0 sin la prioridad del
+    # heredado "saltado 2+ sesiones", y el hilo es solo el propio). Solo cuenta (prioridad, grupo): entre dos del mismo
     # rango el agente elige. El caso 1 (plan activo citado) va antes que el hilo. Todo sale de
     # campos (el sello, `_origen`, `_relacionado`, `_bloqueado`, `_revisar`), no del texto.
     # El caso 5 colapsado (`Ninguno — …` sin bloque) es el mismo `ninguno` que dentro del bloque y
     # tambien se mide: sin esto, quitar el bloque tapaba un heredado hacible, que la guardia del
     # colapso (snippet.sigue_abierto) no ve porque solo cuenta los propios (p-3f22a1cba1).
-    colapsado = ("```" not in sec_retomar and "<filled in Step 8>" not in sec_retomar
-                 and sec_retomar.strip().strip("*").lower().startswith("ninguno"))
+    # F5: las cuatro formas de una linea (`Aparcado hasta`, `Esperando a`, `Lo lleva otra sesion`)
+    # tambien: un `Aparcado` con un hacible del hilo deja sin paso el trabajo de hoy igual.
+    colapsado = ("<filled in Step 8>" not in sec_retomar
+                 and bool(_afines_mod().forma_una_linea(sec_retomar)))
     if ((pp is not None and "```" in sec_retomar or colapsado)
             and fecha_ficha and fecha_ficha >= DESDE_HILO):
         af = _afines_mod()
         orden = af.hilo(texto, os.path.join(memory_dir, "_pendientes.md"), slug, ref)
+        # 2.70.0: lo que otra ventana viva lleva (paso_ajeno.otras_ventanas) no se exige de paso.
+        # Sin esto, `snippet.paso_otra_ventana` (SALTADO desde 2.70.0) pedia `ninguno — lo lleva otra
+        # sesion` y este chequeo rechazaba ese `ninguno` porque el pendiente seguia primero en el
+        # hilo: el cierre no tenia salida (adversario de 2.70.0, ronda 1).
+        if transcript and orden and fecha_ficha >= DESDE_PASO_PROPIO:
+            ocupados = {i for i, v in _paso_ajeno_mod().otras_ventanas(
+                transcript, [p["id"] for p in orden]).items() if v}
+            orden = [p for p in orden if p["id"] not in ocupados]
         rango = {p["id"]: (af.PRIORIDAD_HILO[p["prio"]], p["grupo"]) for p in orden}
-        # El id del paso es el PRIMERO que cita la linea: un paso es una accion (marco de Victor,
+        # El id del paso es el PRIMERO que cita la linea: un paso es una accion (marco del usuario,
         # 2026-10-13), y nombrar al de mayor rango de pasada ("hacer p-baja, no p-alta") no lo
         # convierte en el paso (adversario externo, ronda 1 de 2.57.0).
         paso = "" if colapsado else pp
@@ -1510,11 +1643,11 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                 h.append(Hallazgo(HECHO, "snippet.hilo",
                                   f"`Proximo paso:` es el primero del hilo ({len(orden)} hacibles)"))
             else:
-                motivo = {0: "heredado saltado 2 sesiones seguidas", 1: "nacido en esta sesion",
-                          2: "heredado"}[primero["grupo"]]
+                motivo = {1: "nacido en esta sesion", 2: "del hilo propio"}[primero["grupo"]]
                 h.append(Hallazgo(SALTADO, "snippet.hilo",
-                                  "el bloque colapsado (`Ninguno — …`) deja sin paso un pendiente "
-                                  "hacible del hilo" if colapsado else
+                                  "el bloque colapsado (`Ninguno`, `Aparcado`, `Esperando` o `Lo "
+                                  "lleva otra sesión`) deja sin paso un pendiente hacible del hilo"
+                                  if colapsado else
                                   "`Proximo paso:` no es el primero del hilo",
                                   [f"el primero es {primero['id']} ({primero['prio']}, {motivo})"
                                    + ("" if colapsado else
@@ -1526,7 +1659,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # 8-ter-ter. El marco del `Proximo paso` (2.60.0, p-88a7cc28c2 + p-3d1c7ab131): una espera de
     # fuera de la sesion escrita solo en el texto, varios pendientes, una lista "(1)… (2)…" o mas
     # de 600 caracteres. Redes de formato (pendientes_afines.senales_marco), asi que el estado es
-    # POR-DISENO y nunca SALTADO (decision de Victor, 2026-10-14): checkpoint-close-guard.sh lo
+    # POR-DISENO y nunca SALTADO (decision del usuario, 2026-10-14): checkpoint-close-guard.sh lo
     # pone en la revision del cierre para que el agente rehaga el paso o diga por que se queda.
     # Se lee el campo entero, no solo su primera linea. El caso 5 (`ninguno — …`) no es un paso.
     if pp is not None and "```" in sec_retomar and fecha_ficha and fecha_ficha >= DESDE_MARCO \
@@ -1620,7 +1753,10 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # veredicto del adversario en el transcript es `break` sin `[GOAL-CLOSE-WAIVED` detras; se
     # levanta citando en `## Bugs fixed` un `_pendiente:` todavia abierto (el defecto quedo
     # registrado). Aplica al caso 5 colapsado y al `Proximo paso: ninguno`/`nada accionable`.
-    colapsado = "```" not in sec_retomar and sec_retomar.strip().strip("*").lower().startswith("ninguno")
+    # F5: las cuatro formas de una linea (pendientes_afines.forma_una_linea). Lo mismo leen
+    # `snippet.ninguno_bloqueo` y `snippet.ninguno_plan_activo` (es_ninguno_snip): un `Aparcado
+    # hasta …` tampoco puede tapar un defecto abierto, un bloqueo que es una decision o un plan.
+    colapsado = bool(_afines_mod().forma_una_linea(sec_retomar))
     es_ninguno_snip = colapsado or bool(pp and pp.lower().startswith(("ninguno", "nada accionable")))
     if "<filled in Step 8>" in sec_retomar or not es_ninguno_snip:
         h.append(Hallazgo(HECHO, "snippet.ninguno_defecto", "el snippet no es `ninguno`: no aplica"))
@@ -1649,7 +1785,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
 
     # 8-sexies-bis. `ninguno` con un pendiente de la ficha `_bloqueado` (2.62.11). Una decision del
     # usuario no es un bloqueo: la toma el en la sesion siguiente, con el agente. Caso real
-    # (proyecto-vps, 2026-10-16): `p-9a2f3e5c68` nacio con `--bloqueado-por "decisiones de Victor"`,
+    # (proyecto-vps, 2026-10-16): `p-9a2f3e5c68` nacio con `--bloqueado-por "decisiones del usuario"`,
     # el bloqueo lo saco de `Proximo paso` y el snippet salio `Ninguno`, con las decisiones
     # escondidas. Quien espera el bloqueo es texto libre y no se clasifica (regla 216), asi que el
     # estado es POR-DISENO: checkpoint-close-guard.sh lo pone en la revision del cierre, que bloquea
@@ -1823,7 +1959,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # de `Proximo paso` y de la caducidad; sin `_revisar` tampoco sale en el recordatorio de
     # calendario, asi que nada lo vuelve a mostrar y "pedirle a X" o "mirar si X ya contesto" se
     # olvida. Caso real (proyecto-vps, 2026-10-20): `p-0940093a1e` bloqueado por "que infra
-    # instale el plugin y un dev mande el mensaje", snippet `Ninguno`, y Victor tuvo que
+    # instale el plugin y un dev mande el mensaje", snippet `Ninguno`, y el usuario tuvo que
     # preguntar como se iba a acordar nadie. Medido ese dia: 50 de 54 bloqueados abiertos en 7
     # proyectos, sin `_revisar`. Desde 2.63.32 journal-emit.py pone hoy+5 al bloquear; este
     # chequeo atrapa lo que no paso por ahi (un bloqueado viejo reconciliado, una linea a mano).
@@ -1857,10 +1993,10 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
 
     # 8-sexies-ter. Otra ficha del mismo dia ya deja el mismo `Proximo paso` (2.63.22). Caso real
     # (otro proyecto, 2026-10-20): dos sesiones cerraron con 23 s de diferencia y las dos
-    # dejaron el mismo `p-…` como paso; Victor recibio dos snippets casi iguales para un solo
+    # dejaron el mismo `p-…` como paso; el usuario recibio dos snippets casi iguales para un solo
     # trabajo. Solo se comparan ids del campo `Proximo paso` (sin "ver tambien"), y el estado es
     # POR-DISENO: viaja en la revision del cierre, que ya bloquea una vez, y no suma un rechazo
-    # (decision de Victor, d267). La sesion que cierra primero no ve nada; la segunda, si.
+    # (decision del usuario, d267). La sesion que cierra primero no ve nada; la segunda, si.
     # El `ninguno` se mira con re.match y no copiando la linea de snippet.marco: la mutacion
     # marco-con-ninguno (tools/mutaciones/m_hilo.py) exige que esa linea calce una sola vez.
     if pp is not None and fecha_ficha and fecha_ficha >= DESDE_PASO_COMPARTIDO \
@@ -1885,8 +2021,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                               f"{len(compartido)} ficha(s) mas de hoy ya dejan el mismo "
                               "`Proximo paso` (aviso, no bloquea)", compartido,
                               corrige="pregunta a esa sesion por SendMessage si sigue con el paso; "
-                                      "si lo lleva ella, rehaz tu snippet con otro paso o `ninguno — "
-                                      "lo lleva <ficha>`; si lo tomas tu, dilo en la revision del "
+                                      "si lo lleva ella, rehaz tu snippet con otro paso o `Lo lleva "
+                                      "otra sesión — <hilo>: <tarea> (<id>) en [[sessions/<ficha>]]`; "
+                                      "si lo tomas tu, dilo en la revision del "
                                       "cierre"))
         else:
             h.append(Hallazgo(HECHO, "snippet.paso_compartido",
@@ -1897,71 +2034,99 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     # sesion no trabajo (heredado, ligado o desbloqueado en el cierre), y en 3 otra ventana viva ya
     # lo llevaba. Caso real: otro proyecto, 2026-10-22, un titulo con un pendiente y un paso con
     # otro, que la sesion solo desbloqueo, ligo "para que entre al hilo del snippet" y marco,
-    # mientras otra ventana corria comandos con ese id. Los tres son
-    # POR-DISENO (aviso en la revision del cierre, no suman rechazo): leen ids, no trabajo.
+    # mientras otra ventana corria comandos con ese id. Eran POR-DISENO (aviso en la revision del
+    # cierre); desde 2.70.0 (DESDE_PASO_PROPIO) paso_no_trabajado y paso_otra_ventana son SALTADO.
     if pp is not None and fecha_ficha and fecha_ficha >= DESDE_PASO_AJENO \
             and "<filled in Step 8>" not in sec_retomar \
             and not re.match(r"(ninguno|nada accionable)", pp, re.I):
         ids_paso = list(dict.fromkeys(ID_PENDIENTE.findall(
             re.sub(r"\bver\s+tambi[eé]n\b.*", "", pp, flags=re.I))))
-        ret = next((l.strip().strip("*").strip() for l in sec_retomar.splitlines()
-                    if l.strip().strip("*").strip().lower().startswith("retomamos:")), "")
-        ids_ret = list(dict.fromkeys(ID_PENDIENTE.findall(ret)))
-        # titulo_paso: el `Retomamos:` nombra un pendiente y el paso otro sin liga directa entre ellos.
-        if ids_ret and ids_paso and not set(ids_ret) & set(ids_paso):
-            rel = {}
-            ruta_pend = os.path.join(memory_dir, "_pendientes.md")
-            if os.path.exists(ruta_pend):
-                rel = {pe["id"]: set(pe["rel"]) for pe in _afines_mod().pendientes(ruta_pend)}
-            ligados = any(b in rel.get(a, set()) or a in rel.get(b, set())
-                          for a in ids_ret for b in ids_paso)
-            if ligados:
-                h.append(Hallazgo(HECHO, "snippet.titulo_paso",
-                                  "el `Retomamos:` y el `Proximo paso` citan pendientes ligados"))
-            else:
-                h.append(Hallazgo(DISENO, "snippet.titulo_paso",
-                                  "el `Retomamos:` y el `Proximo paso` hablan de pendientes distintos "
-                                  "y sin liga (aviso, no bloquea)",
-                                  [f"Retomamos: {', '.join(ids_ret)} — Proximo paso: {', '.join(ids_paso)}"],
-                                  corrige="el que retome lee un titulo y recibe otro trabajo: pon en "
-                                          "`Retomamos:` el pendiente del paso, o cambia el paso al "
-                                          "trabajo del titulo"))
-        else:
-            h.append(Hallazgo(HECHO, "snippet.titulo_paso",
-                              "no aplica: el titulo no cita pendiente, o cita el del paso"))
+        # snippet.titulo_paso (2.63.43, aviso) se retiro en F5 entrega 2: con el cierre nuevo el
+        # titulo nombra el hilo y el paso puede ser otra cosa (caso 3 del diseno de F3). Lo
+        # sustituye snippet.tarea_principal, que bloquea (abajo, 8-sexies-quinquies-ter).
         if transcript and ids_paso:
             pa = _paso_ajeno_mod()
-            propio = pa.trabajo_propio(transcript, ids_paso)
+            af_p = _afines_mod()
+            bloquea = fecha_ficha >= DESDE_PASO_PROPIO
+            nivel = SALTADO if bloquea else DISENO
+            nota = "" if bloquea else " (aviso, no bloquea)"
+            # 2.70.0: el paso recibido es la tarea de la sesion; los extras y `quedan N` del snippet
+            # no (paso_ajeno.trabajo_propio, `paso_recibido`). Del sello si esta; si no, de la
+            # transcripcion. Y un id del hilo propio (pendientes_afines.hilo: p. ej. de un plan que
+            # la sesion edito) tampoco es ajeno.
+            recibido = None
+            if bloquea:
+                # F5: `hilo_paso` + `hilo_hoy` (con `Tarea principal:` el paso recibido va en hoy).
+                sello_paso = af_p.recibidos_sello(texto)
+                if sello_paso:
+                    recibido = {x for x in sello_paso if x.startswith("p-")}
+                else:
+                    snip = af_p.snippet_de_transcripcion(transcript)
+                    if snip:
+                        recibido = {x for x in af_p.recibido(snip)["recibidos"] if x.startswith("p-")}
+            propio = pa.trabajo_propio(transcript, ids_paso, recibido)
+            del_hilo = set()
+            if bloquea and os.path.exists(os.path.join(memory_dir, "_pendientes.md")):
+                del_hilo = {p["id"] for p in af_p.hilo(texto, os.path.join(memory_dir, "_pendientes.md"),
+                                                       slug, ref)}
             ajenos = [f"{i}: {', '.join(propio[i][1]) or 'no aparece en ningun comando de la sesion'}"
-                      for i in ids_paso if propio and not propio[i][0]]
+                      for i in ids_paso if propio and not propio[i][0] and i not in del_hilo]
             if propio is None:
                 # Transcript ilegible o vacio: falla abierto, sin aviso y sin afirmar que lo trabajo.
                 h.append(Hallazgo(HECHO, "snippet.paso_no_trabajado",
                                   "no aplica: el transcript de la sesion no se pudo leer"))
             elif ajenos:
-                h.append(Hallazgo(DISENO, "snippet.paso_no_trabajado",
+                h.append(Hallazgo(nivel, "snippet.paso_no_trabajado",
                                   f"{len(ajenos)} pendiente(s) del `Proximo paso` que esta sesion no "
-                                  "creo, no recibio y no trabajo fuera del cierre (aviso, no bloquea)",
+                                  "creo, no recibio como paso y no trabajo fuera del cierre" + nota,
                                   ajenos,
                                   corrige="el paso es el trabajo de este hilo: si no lo trabajaste, "
-                                          "usa el siguiente de tu hilo o `ninguno — <motivo>`; ligarlo, "
-                                          "desbloquearlo o marcarlo en el cierre no lo hace tuyo"))
+                                          "usa el siguiente de tu hilo (pendientes_afines.py --hilo) o "
+                                          "la linea de estado (`Aparcado hasta …`, `Esperando a …`, `Lo "
+                                          "lleva otra sesión — …`, o `Ninguno — <hilo> cerrado: …` si "
+                                          "no queda nada del hilo); recibirlo en los "
+                                          "extras del snippet, ligarlo, desbloquearlo o marcarlo en el "
+                                          "cierre no lo hace tuyo"))
             else:
                 h.append(Hallazgo(HECHO, "snippet.paso_no_trabajado",
                                   "esta sesion trabajo cada pendiente del `Proximo paso`"))
             otras = pa.otras_ventanas(transcript, ids_paso)
             choques = [f"{i}: {', '.join(v)}" for i, v in otras.items() if v]
             if choques:
-                h.append(Hallazgo(DISENO, "snippet.paso_otra_ventana",
+                h.append(Hallazgo(nivel, "snippet.paso_otra_ventana",
                                   f"otra sesion del proyecto corrio comandos con {len(choques)} "
-                                  "pendiente(s) del `Proximo paso` en las ultimas 2 h y no ha cerrado (aviso, no bloquea)",
+                                  "pendiente(s) del `Proximo paso` en las ultimas 2 h y no ha cerrado" + nota,
                                   choques,
                                   corrige="pregunta por SendMessage (ListAgents) si esa ventana lo "
-                                          "lleva; si lo lleva, `ninguno — lo lleva otra sesion` o el "
+                                          "lleva; si lo lleva, `Lo lleva otra sesión — <hilo>: <tarea> "
+                                          "(<id>) en [[sessions/<ficha>]]` o el "
                                           "siguiente de tu hilo"))
             else:
                 h.append(Hallazgo(HECHO, "snippet.paso_otra_ventana",
                                   "ninguna otra sesion del proyecto corrio comandos con el paso"))
+
+    # 8-sexies-quinquies-ter. La tarea principal (F5 entrega 2 del plan de hilos, p-891d36d7bd;
+    # diseno [[research/diseno-cierre-hilos-f3]] §6, decision 3 del usuario del 2026-12-02: bloquea).
+    # Si la ficha recibio un paso (`hilo_paso`) o guarda su primera orden (`hilo_objetivo`), el
+    # cierre nombra la tarea principal con su estado: `Tarea principal:` en el bloque, o una linea
+    # de estado que la cita y lleva el estado del hijo que vuelve antes. «Ninguno» solo con el hilo
+    # cerrado. Mecanico sobre ids y fechas (pendientes_afines.revisar_tarea_principal); el hilo sale
+    # del sello, no de lo que dice el propio snippet (regla 476).
+    if "<filled in Step 8>" in sec_retomar or seccion_por_prefijo(secs, "Como retomar") is None:
+        h.append(Hallazgo(HECHO, "snippet.tarea_principal", "no aplica: sin `## Como retomar` rellenado"))
+    elif not (fecha_ficha and fecha_ficha >= DESDE_TAREA_PRINCIPAL):
+        h.append(Hallazgo(HECHO, "snippet.tarea_principal",
+                          f"no aplica: ficha anterior a {DESDE_TAREA_PRINCIPAL}"))
+    else:
+        af_t = _afines_mod()
+        ruta_t = os.path.join(memory_dir, "_pendientes.md")
+        todos_t = af_t.pendientes(ruta_t) if os.path.exists(ruta_t) else []
+        est_t, det_t, lin_t, cor_t = af_t.revisar_tarea_principal(sec_retomar, texto, todos_t, slug, ref)
+        if est_t == "bloquea":
+            h.append(Hallazgo(SALTADO, "snippet.tarea_principal", det_t, lin_t, corrige=cor_t))
+        else:
+            h.append(Hallazgo(HECHO, "snippet.tarea_principal",
+                              det_t if est_t == "ok" else "no aplica: " + det_t))
 
     # 8-sexies-quinquies-bis. Un plan, handoff o ficha editado cuyos pendientes abiertos nadie
     # reconcilio (2.64.0). Caso real (otro proyecto, 2026-10-24): el 🔔 mostro el texto viejo de un
@@ -2017,7 +2182,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                                       "del fichero sin `.md`, con `plan-` delante si no lo trae; con "
                                       "`--revisar AAAA-MM-DD` si espera una fecha). Esa fase es el "
                                       "`Proximo paso` solo si esta sesion la trabajo; si no, el "
-                                      "snippet se queda `ninguno — <plan> espera <que>` (2.63.43: "
+                                      "snippet se queda en la linea de estado del plan (`Aparcado "
+                                      "hasta <fecha> — <plan>: …` o `Esperando a <quien> — <plan>: "
+                                      "…`) (2.63.43: "
                                       "rellenar el paso con trabajo ajeno duplico trabajo en la "
                                       "auditoria del 2026-10-22). Si el plan ya no tiene nada "
                                       "abierto, cierralo con `plan.upsert` (status completed)"))
@@ -2053,7 +2220,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                               f"los {len(ids_sa)} id(s) de `Sigue abierto:` siguen abiertos"))
 
     # 9. Research con recomendaciones sin resolver que ESTA ficha enlaza. Desde 2.44.0 no van en el
-    # cierre (Victor, 2026-10-01: no le servian y repetian lo que ya tenia su pendiente). En su
+    # cierre (el usuario, 2026-10-01: no le servian y repetian lo que ya tenia su pendiente). En su
     # lugar, cada recomendacion sin marcar tiene que CITAR un pendiente abierto (`p-…`), que es el
     # que la lleva por las capas del cierre y el calendario; o marcarse `[x]` (declinada). Asi no
     # vuelve el caso del 2026-09-17 (tres recomendaciones sin dueno que nadie recordo).

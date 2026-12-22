@@ -304,10 +304,11 @@ check "--apply no toca las tablas auxiliares" \
      python3 "$BIN/repair-dualwrite.py" "$M8" --apply --fix-pipes >/dev/null
      cmp -s "$TMP/m8.antes" "$M8/pendientes/2026-06.md" && echo igual || echo cambio)" "igual"
 # Sin separador no hay cabecera, y una fila corta sigue sin adivinarse (caso 8): el corte no la tapa.
-printf '| 3 | Sin cabecera _id: p-9999999993_ |\n' > "$M8/pendientes/2026-05.md"
+# Dos filas (2.130.0): con una sola, `j - i > 1` ya la descartaba y el separador no se probaba.
+printf '| 3 | Sin cabecera _id: p-9999999993_ |\n| 4 | Otra sin cabecera _id: p-9999999994_ |\n' > "$M8/pendientes/2026-05.md"
 OUT=$(python3 "$BIN/repair-dualwrite.py" "$M8")
 check "una tabla sin separador no se toma por auxiliar" \
-  "$(echo "$OUT" | grep -o 'unaligned_rows=[0-9]*')" "unaligned_rows=2"
+  "$(echo "$OUT" | grep -o 'unaligned_rows=[0-9]*')" "unaligned_rows=3"
 
 echo
 if [ "$FAIL" -eq 0 ]; then echo "TODO VERDE"; else echo "HAY FALLOS"; fi

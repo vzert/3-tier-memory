@@ -84,7 +84,9 @@ N=$(relates)
 marcar "$M/sessions/$S.md" >/dev/null
 chk "idempotente: la segunda corrida no emite otro relate" "$N" "$(relates)"
 
-echo "== A2. el hermano ligado sigue en el hilo de la sesion siguiente aunque el sello solo traiga el paso =="
+echo "== A2. (2.70.0) el hermano ligado ya NO entra solo al hilo de la sesion siguiente: solo el paso recibido =="
+# Hasta 2.69.x entraba por `_relacionado`. Desde 2.70.0 (decision del usuario del 2026-11-11) el hilo
+# es solo el trabajo propio de la sesion: el hermano vuelve si esa sesion lo trabaja.
 cat > "$M/sessions/2026-10-27-sigue.md" <<EOF
 ---
 type: session
@@ -95,8 +97,9 @@ hilo_heredados: $P
 # sigue
 EOF
 HILO=$(python3 "$BIN/pendientes_afines.py" "$M/sessions/2026-10-27-sigue.md" --hilo --hoy 2026-10-27)
-chk "H1 en el hilo" "1" "$(printf '%s\n' "$HILO" | grep -c "$H1")"
-chk "H3 en el hilo" "1" "$(printf '%s\n' "$HILO" | grep -c "$H3")"
+chk "H1 no esta en el hilo" "0" "$(printf '%s\n' "$HILO" | grep -c "$H1")"
+chk "H3 no esta en el hilo" "0" "$(printf '%s\n' "$HILO" | grep -c "$H3")"
+chk "el paso recibido si" "1" "$(printf '%s\n' "$HILO" | grep -c "^$P ")"
 
 echo "== A3. el paso escrito es un pendiente viejo: no se liga nada =="
 fixture
@@ -172,6 +175,43 @@ chk "hilo_paso con el id del paso" "1" "$(printf '%s\n' "$FM" | grep -c '^hilo_p
 chk "hilo_heredados con paso y quedan" "1" "$(printf '%s\n' "$FM" | grep -c '^hilo_heredados: p-0123456789, p-9876543210$')"
 chk "no sella si el argumento no empieza por Retomamos" "sellado=0 motivo=la-sesion-no-arranco-con-Retomamos" \
   "$(sello 'el agente me dio esto Proximo paso: p-0123456789')"
+
+echo "== B3. Proyecto: delante de Retomamos: (prompt del recordatorio de calendario, p-4f193d27aa) =="
+# Forma real (otro proyecto, 2026-11-21): mensaje pegado, `Proyecto: <nombre> — <ruta>`
+# y debajo `Retomamos: … id: p-…`, sin `Proximo paso:`. El sello lo daba por «no arranco con
+# Retomamos» y la sesion quedaba sin hilo_paso.
+mkp() {  # mkp RUTA TEXTO: un mensaje de usuario normal (no comando) y la escritura de la ficha
+  python3 - "$1" "$2" <<'PY3'
+import json, sys
+ruta, txt = sys.argv[1], sys.argv[2].replace("\\n", "\n")
+with open(ruta, "w", encoding="utf-8") as fh:
+    fh.write(json.dumps({"type": "user", "timestamp": "2026-10-14T15:00:00Z",
+                         "message": {"role": "user", "content": txt}}) + "\n")
+    fh.write(json.dumps({"type": "assistant", "timestamp": "2026-10-14T15:10:00Z", "message": {"content": [
+        {"type": "tool_use", "name": "Write", "input": {"file_path": "/p/memory/sessions/2026-10-14-hoy.md",
+                                                         "content": "x"}}]}}) + "\n")
+PY3
+}
+CAL='\n\n<pasted_content id="1">\nProyecto: demo — /p/demo\nRetomamos: medir la consulta nueva id: p-0a0a0a0a01\nContexto: memory/sessions/2026-10-13-ayer.md\nComprueba: que siga en 200. Despues: p-0b0b0b0b02\n</pasted_content>'
+mkp "$T/p1.jsonl" "$CAL"
+chk "Proyecto: + Retomamos: pegado devuelve el snippet desde Retomamos:" "Retomamos: medir la consulta nueva id: p-0a0a0a0a01" \
+  "$(snip "$T/p1.jsonl" | head -1)"
+mkp "$T/p2.jsonl" 'Proyecto: demo\nRetomamos: demo.\n\nProximo paso: arreglar p-0a0a0a0a01 ya.'
+chk "Proyecto: + Retomamos: con Proximo paso" "Retomamos: demo." "$(snip "$T/p2.jsonl" | head -1)"
+mkp "$T/p3.jsonl" 'Proyecto: demo\nrevisa p-0a0a0a0a01 por favor'
+chk "Proyecto: sin Retomamos: debajo no es snippet" "NONE" "$(snip "$T/p3.jsonl")"
+mkp "$T/p4.jsonl" 'mira esto\nProyecto: demo\nRetomamos: demo p-0a0a0a0a01'
+chk "Retomamos: mas abajo de otro texto no es snippet" "NONE" "$(snip "$T/p4.jsonl")"
+mkt "$T/p5.jsonl" 'Proyecto: demo\nRetomamos: demo.\n\nProximo paso: arreglar p-0a0a0a0a01 ya.'
+chk "comando con Proyecto: + Retomamos: de argumento" "Retomamos: demo." "$(snip "$T/p5.jsonl" | head -1)"
+printf -- '---\ntype: session\ndate: 2026-10-14\n---\n# hoy\n' > "$M/sessions/2026-10-14-hoy.md"
+mkp "$T/s3.jsonl" "$CAL"
+chk "stamp-hilo sella con Proyecto: delante" "sellado=1 motivo=sellada" \
+  "$(python3 "$BIN/stamp-hilo.py" "$M/sessions/2026-10-14-hoy.md" --transcript "$T/s3.jsonl" 2>/dev/null)"
+FM=$(sed -n '1,/^---$/p' "$M/sessions/2026-10-14-hoy.md" | sed '1d')
+chk "hilo_paso con el id de la linea Retomamos (no el de Despues:)" "1" \
+  "$(printf '%s\n' "$FM" | grep -c '^hilo_paso: p-0a0a0a0a01$')"
+chk "sin hilo_objetivo: arranco con Retomamos" "0" "$(printf '%s\n' "$FM" | grep -c '^hilo_objetivo:')"
 
 echo
 echo "== resumen: $pass ok, $fail fallas =="

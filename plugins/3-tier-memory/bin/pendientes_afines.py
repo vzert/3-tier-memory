@@ -7,13 +7,12 @@ dejaba junto a un Alta no volvia a ningun snippet salvo que venciera su `_revisa
 las 8 ultimas fichas de este repo y de otro proyecto: p-f667380493, p-95d33b9363, p-b0b80cfb23 y
 p-564b0bdc82 no volvieron nunca). Y un Alta corta no traia nada con que completar la sesion.
 
-Que hace: toma los anclas que cita la linea `Proximo paso:` de `## Como retomar` (ids `p-…` y
-slugs `plan-…`) y devuelve hasta 2 pendientes abiertos Alta o Media ligados a ellos por el campo
-`_relacionado:` (journal-emit `--relacionado` / `pendiente.relate`), en CUALQUIER direccion:
-  - el candidato cita un ancla en su `_relacionado:`, o
-  - un pendiente ancla cita al candidato en su `_relacionado:`, o
-  - el candidato y un pendiente ancla citan el mismo `plan-…`.
-Sin importar de que sesion vengan: el arrastre entre sesiones es justo el punto.
+Que hace (desde 2.70.0): devuelve hasta 2 pendientes abiertos Alta o Media del hilo PROPIO de la
+sesion (ver hilo(): lo que nacio en ella, el paso que recibio, lo que trabajo y los pendientes de
+los planes que edito), fuera del `Proximo paso`. Hasta 2.69.x los tomaba de los anclas que cita el
+`Proximo paso:` y de sus ligados por `_relacionado:` en cualquier direccion o por plan compartido;
+ese arrastre le pasaba a una sesion pendientes de otro hilo (auditoria de otro proyecto,
+2026-11-10/11).
 
 Nunca devuelve uno con `_bloqueado:` (salvo que su `_revisar` ya paso, 2.63.32), uno con
 `_revisar` futuro (ya tiene su recordatorio de calendario), uno que vence hoy (lo muestra la capa 🔔 de print-pendiente-opcional.py), uno cuyo
@@ -53,7 +52,8 @@ TEXTO_MAX = 90
 ID = re.compile(r"_id:\s*(p-[0-9a-f]{10})(?![0-9a-f])")
 ID_CUALQUIERA = re.compile(r"(?<![0-9A-Za-z-])p-[0-9a-f]{10}(?![0-9a-f])")
 PLAN_CUALQUIERA = re.compile(r"(?<![0-9A-Za-z-])plan-[A-Za-z0-9][A-Za-z0-9._-]*")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# La hora es opcional (2.123.0) y aqui no cuenta: este script trabaja por dia.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})?_")
 CREADO = re.compile(r"_creado:\s*(\d{4}-\d{2}-\d{2})_")
 BLOQUEADO = re.compile(r"—\s*_bloqueado:")
 ORIGEN = re.compile(r"_origen:\s*\[\[sessions/([^\]|]+)")
@@ -76,7 +76,8 @@ def fecha_futura(texto, hoy):
     Es la red de 2.56.0 para el trabajo que espera una fecha y no trae `_revisar`. La usan la
     linea de afines (excluye el pendiente) y checkpoint-audit.py (`snippet.proximo_paso`). No ve
     fechas escritas de otra forma ("manana", "14-oct", "tras la revision"): esas siguen
-    dependiendo de que el pendiente nazca con `--revisar` o `_bloqueado:`."""
+    dependiendo de que el pendiente nazca con `--revisar` o `_bloqueado:`, salvo las dos formas
+    de `espera_uso` (2.71.0: "los proximos dias", medir la version recien publicada)."""
     texto = texto or ""
     for m in FECHA_ISO.finditer(texto):
         f = m.group(1)
@@ -87,9 +88,94 @@ def fecha_futura(texto, hoy):
     return None
 
 
+# La espera de uso real (2.71.0, decision del usuario del 2026-11-12). `fecha_futura` solo ve una
+# fecha `AAAA-MM-DD`; la regla 216 dejaba dicho que una espera sin fecha ISO dependia de
+# `--revisar`. Caso real (este repo, cierre de 2.70.0 del 2026-11-11): el paso fue "medir con las
+# fichas y transcripciones de los proximos dias cuantos choques quedan con 2.70.0", el pendiente
+# nacio sin `--revisar`, la auditoria dio HECHO y la sesion siguiente no tenia ni un cierre con
+# 2.70.0 que medir. Dos formas, las dos de FORMATO:
+#   - tiempo: el paso espera que pasen dias o se junten datos ("los proximos dias", "tras unos
+#     dias", "cuando haya cierres").
+#   - version recien publicada: el paso pide medir u observar una version `X.Y.Z` que la misma
+#     ficha publico (su titulo, o una linea de `## Cambios realizados` que la nombra como version,
+#     bump, CHANGELOG, release o publicada). Eso necesita sesiones que arranquen con ella instalada.
+# No cuenta lo que la sesion siguiente si puede hacer sola: "tras /reload-plugins", "tras
+# reiniciar", "en una sesion nueva" (la sesion siguiente ya es una sesion nueva), ni la prueba
+# montada a proposito (PRUEBA_MONTADA). "en 30 dias" tampoco: casi siempre es el rango de los
+# datos ("sin fichas en 30 dias"), no una espera (4 de 6 aciertos de tiempo en las fichas reales).
+ESPERA_TIEMPO = re.compile(
+    r"\bproxim[oa]s\s+(?:\S+\s+)?(?:dias|semanas|cierres|sesiones)\b"
+    r"|\bdentro\s+de\s+(?:unos|unas|varios|varias|algunos|algunas|\d+)\s+(?:dias|semanas)\b"
+    r"|\b(?:tras|despues\s+de|luego\s+de)\s+(?:unos|unas|varios|varias|algunos|algunas|\d+)\s+"
+    r"(?:dias|semanas|cierres|sesiones)\b"
+    r"|\b(?:\d+|unos|varios|algunos)\s+dias\s+de\s+(?:uso|datos)\b"
+    r"|\bcuando\s+(?:haya|existan|se\s+acumulen|lleguen)\s+(?:\S+\s+){0,2}?"
+    r"(?:datos|cierres|sesiones|fichas|transcripciones)\b"
+    r"|\b(?:acumular|juntar|reunir)\s+(?:\S+\s+){0,2}?(?:datos|cierres|sesiones|fichas)\b",
+    re.I)
+VERSION = re.compile(r"(?<![\w.])(\d+\.\d+\.\d+)(?![\w.]*\d)")
+# El verbo y la version en la misma clausula (sin `;` ni `—` entre ellos, a menos de 200
+# caracteres): "medir con datos de X; en paralelo, adaptar a 2.52.1" no mide 2.52.1.
+MIDE_VERSION = re.compile(
+    r"\b(?:medir|observar|contar|vigilar|monitorear)\b[^;—]{0,200}?(?<![\w.])(\d+\.\d+\.\d+)(?![\w.]*\d)",
+    re.I)
+SESION_NUEVA = re.compile(
+    r"\btras\s+(?:/reload-plugins|recargar|reiniciar|/plugin)\b|\ben\s+una\s+sesion\s+(?:\S+\s+)?nueva\b",
+    re.I)
+# Una prueba montada a proposito (un banco, un repo desechable, una suite plantada) se hace ya: no
+# espera a que otro use la version. Medido en las fichas reales: 4 de 12 casos de version eran eso.
+PRUEBA_MONTADA = re.compile(
+    r"\b(?:banco|desechable|sandbox|plantar|plantad[oa]|simular|simulad[oa]|fixture|de\s+prueba)\b", re.I)
+PUBLICA_VERSION = re.compile(r"\b(?:version|bump|changelog|release|publicad[oa]|tag)\b", re.I)
+
+
+def versiones_publicadas(ficha_texto):
+    """Las versiones `X.Y.Z` que la ficha dice haber publicado: las de su titulo `# …` y las de una
+    linea de `## Cambios realizados` que la nombra como version, bump, CHANGELOG, release o tag."""
+    t = _sin_tildes(ficha_texto or "")
+    out = set()
+    m = re.search(r"^# (.+)$", t, re.M)
+    if m:
+        out |= set(VERSION.findall(m.group(1)))
+    c = re.search(r"^## Cambios realizados[^\n]*\n(.*?)(?=^## |\Z)", t, re.M | re.S)
+    if c:
+        for l in c.group(1).splitlines():
+            if PUBLICA_VERSION.search(l):
+                out |= set(VERSION.findall(l))
+    return out
+
+
+def espera_uso(paso, ficha_texto=""):
+    """Por que `paso` espera uso real o tiempo y no se puede hacer en la sesion siguiente, o None.
+
+    Red de FORMATO (ver ESPERA_TIEMPO). La usa checkpoint-audit.py (`snippet.proximo_paso`, SALTADO
+    desde DESDE_ESPERA_USO) y journal-emit.py (aviso al nacer un pendiente sin `--revisar`).
+    `ficha_texto=None` es "no hay ficha todavia" (un `pendiente.add` que corre antes de que exista
+    la ficha de su `--origen`, como el del caso real): entonces cualquier version que el texto mida
+    cuenta, y el motivo lo dice como pregunta. Solo journal-emit, que solo avisa, la llama asi."""
+    p = _sin_tildes(paso or "")
+    if SESION_NUEVA.search(p):
+        return None
+    m = ESPERA_TIEMPO.search(p)
+    if m:
+        return f"espera que pase el tiempo o se junten datos (\"{m.group(0).strip()}\")"
+    if not PRUEBA_MONTADA.search(p):
+        medidas = set(MIDE_VERSION.findall(p))
+        if ficha_texto is None:
+            if medidas:
+                return (f"mide u observa {', '.join(sorted(medidas))}: si es la version que publica "
+                        "esta sesion, hacen falta sesiones que arranquen con ella instalada")
+            return None
+        nuevas = sorted(medidas & versiones_publicadas(ficha_texto))
+        if nuevas:
+            return (f"mide u observa {', '.join(nuevas)}, que publico esta misma sesion: hacen falta "
+                    "sesiones que arranquen con esa version instalada")
+    return None
+
+
 # El marco del `Proximo paso` (2.60.0, p-88a7cc28c2 + p-3d1c7ab131, research
 # hilo-pendientes-relacionados-medicion, Anexo 2). Redes de FORMATO, no juicio: lo que avisan es un
-# POR-DISENO que el hook de cierre pone en la revision, nunca un SALTADO (decision de Victor del
+# POR-DISENO que el hook de cierre pone en la revision, nunca un SALTADO (decision del usuario del
 # 2026-10-14). La via principal de una espera sigue siendo `_bloqueado:` (regla 216).
 # Una espera escrita solo en el texto: el paso depende de que otro decida, responda o actue.
 # Medido en 163 snippets con respuesta util (de 211): 27 % de problema contra 8 % de un paso
@@ -151,12 +237,15 @@ def senales_marco(paso):
     return out
 
 
+def seccion_retomar(ficha_texto):
+    """El cuerpo de `## Como retomar`, o "" si la ficha no la tiene."""
+    m = re.search(r"^## Como retomar[^\n]*\n(.*?)(?=^## |\Z)", ficha_texto, re.M | re.S)
+    return m.group(1) if m else ""
+
+
 def proximo_paso(ficha_texto):
     """La linea `Proximo paso:` de `## Como retomar`, o None."""
-    m = re.search(r"^## Como retomar[^\n]*\n(.*?)(?=^## |\Z)", ficha_texto, re.M | re.S)
-    if not m:
-        return None
-    for l in m.group(1).splitlines():
+    for l in seccion_retomar(ficha_texto).splitlines():
         s = l.strip().strip("*").strip().lower()
         if s.startswith(("proximo paso:", "próximo paso:")):
             return l
@@ -236,7 +325,7 @@ def pendientes(path):
 
 
 # --- El hilo (2.57.0, p-b282a8cfc4) -----------------------------------------------------------
-# Decidido por Victor el 2026-10-13 sobre la medicion de research/hilo-pendientes-relacionados-
+# Decidido por el usuario el 2026-10-13 sobre la medicion de research/hilo-pendientes-relacionados-
 # medicion: la linea de afines de 2.55.0 dependia solo de `_relacionado`, y ese campo estaba en 3 de
 # 617 pendientes. Lo que se perdia no era el paso: era el paso recibido que no se cerraba (se caia
 # del snippet siguiente y no volvia, 8 casos), los hermanos que se separaban (61 de 119 sesiones) y
@@ -246,17 +335,17 @@ def pendientes(path):
 #       (2.66.1) si el paso que la sesion ESCRIBE es uno de sus pendientes nuevos, marcar-retomar.py
 #       liga a el los demas nuevos de la sesion que no tengan
 #       `_relacionado` (Step 8a2);
-#   (2) hilo = lo que la sesion recibio + lo que nacio en ella + el paso que escribe, mas sus
-#       vecinos directos por `_relacionado` en las dos direcciones (los `plan-…`, un solo salto: un
-#       plan con 30 pendientes volveria el hilo el backlog entero). Hasta 2.61.0 era el cierre
-#       transitivo; desde 2.62.0 es un salto, y solo por ids abiertos (ver hilo());
-#   (3) orden: prioridad; en empate el nuevo antes que el heredado, salvo el heredado que lleva 2
-#       sesiones seguidas saltado (`hilo_saltos` del sello), que va antes que todos;
-#   (4) el paso recibido que no se cerro sigue en el hilo (es un heredado mas);
+#   (2) hilo = el trabajo PROPIO de la sesion (2.70.0, ver hilo()): lo que nacio en ella, el
+#       paso que recibio, lo que trabajo y los pendientes de los planes que edito. Hasta 2.69.x
+#       entraban tambien lo heredado no tocado, el paso que la ficha escribe y los vecinos por
+#       `_relacionado`, y eso le pasaba a una sesion pendientes de otro hilo;
+#   (3) orden: prioridad; en empate el nuevo antes que el resto (sin la prioridad "saltado 2+
+#       sesiones", que se quito en 2.70.0);
+#   (4) el paso recibido que no se cerro sigue en el hilo;
 #   (5) hasta 2 extras (Alta > Media > Baja; la Baja solo cuando no queda Alta ni Media) y una linea
 #       `quedan N en el hilo: <ids>` con el resto.
-# Lo que la sesion recibio NO se lee aqui de la transcripcion: se lee del sello que stamp-hilo.py
-# deja en el frontmatter de la ficha (`hilo_paso`, `hilo_heredados`, `hilo_saltos`). El hook de
+# Lo que la sesion recibio y lo que trabajo NO se lee aqui de la transcripcion: se lee del sello que
+# stamp-hilo.py deja en el frontmatter de la ficha (`hilo_paso`, `hilo_trabajados`, `hilo_planes`). El hook de
 # cierre vuelve a correr print-como-retomar.py en otro entorno; si esto leyera la transcripcion, su
 # salida podria no ser la del Step 8b.
 
@@ -266,10 +355,74 @@ QUEDAN = re.compile(r"^quedan\s+\d+\s+en\s+el\s+hilo\b", re.I)
 # Las etiquetas del snippet de Step 8a. Un campo va desde su etiqueta hasta la siguiente o hasta
 # una linea en blanco: los snippets viejos parten el `Proximo paso` en varias lineas (medido: 4 de
 # los 10 pasos "mas cortos" eran cortes si se leia solo la primera).
-ETIQUETA = re.compile(r"^\s*\**\s*(retomamos:|lee\s|pr[oó]ximo paso:|pr[oó]xima acci[oó]n:|"
-                      r"no repitas:|terminas cuando:|antes de actuar|si ese paso es corto|"
-                      r"quedan\s+\d+\s+en\s+el\s+hilo)", re.I)
+ETIQUETA = re.compile(r"^\s*\**\s*(retomamos:|tarea principal:|lee\s|pr[oó]ximo paso:|"
+                      r"pr[oó]xima acci[oó]n:|no repitas:|terminas cuando:|antes de actuar|"
+                      r"si ese paso es corto|quedan\s+\d+\s+en\s+el\s+hilo|"
+                      # F5 entrega 2: el prompt del recordatorio de calendario (Step 8c) lleva
+                      # `Tarea principal:` seguida de `Contexto:` y `Comprueba: … Despues: p-…`;
+                      # sin cortar ahi, los ids de `Comprueba` entraban en `hilo_paso`.
+                      r"contexto:|comprueba:)", re.I)
 LEE_FICHA = re.compile(r"memory/sessions/([^\s`)\]]+?)\.md")
+
+# --- El cierre de una linea (F5 del plan de hilos, entrega 1) ---------------------------------
+# Diseno [[research/diseno-cierre-hilos-f3]] §3.3, aprobado por el usuario el 2026-12-02: si hoy no hay
+# nada que hacer, `## Como retomar` es UNA linea sin bloque que empieza por el estado del hilo.
+# Hasta F5 la unica forma era `Ninguno — …`, y `Ninguno` escondia trabajo aparcado (H1). Las cuatro
+# formas son estas; `Ninguno` queda solo para el hilo cerrado. Las lee checkpoint-audit.py (las
+# guardias del colapso); print-como-retomar.py imprime cualquier linea sin bloque igual, asi que no
+# la necesita. Se compara sin tildes, sin mayusculas y con los espacios colapsados.
+FORMAS_UNA_LINEA = (("ninguno", "ninguno"), ("aparcado hasta ", "aparcado"),
+                    ("esperando a ", "esperando"), ("lo lleva otra sesion", "otra_sesion"))
+# Lo que cada forma tiene que llevar, ademas de su palabra (§3.3 del diseno). Sin esto, `Aparcado
+# hasta mañana` o `Lo lleva otra sesión` sin la ficha pasaban por buenas (adversario externo de F5):
+#   aparcado    -> la fecha de vuelta, `AAAA-MM-DD`, justo tras `hasta`;
+#   esperando   -> la fecha en que mirar si ya llego: `revisar AAAA-MM-DD` (otra fecha, p. ej. la de
+#                  envio, no dice cuando volver);
+#   otra_sesion -> la ficha de esa sesion, `[[sessions/<ficha>]]`, con nombre.
+# Y una etiqueta del snippet escondida debajo cuenta tambien tras una vineta o un numero
+# (`- Proximo paso: …`, `1. Proximo paso: …`). Adversario externo de F5, rondas 1 y 2.
+FECHA_TRAS_HASTA = re.compile(r"^aparcado hasta \d{4}-\d{2}-\d{2}(?![\d])")
+FECHA_REVISAR = re.compile(r"\brevisar:? \d{4}-\d{2}-\d{2}(?![\d])")
+FICHA_SESION = re.compile(r"\[\[sessions/[^\]\s|]+")
+VINETA = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+# F5 entrega 2 (p-891d36d7bd): el texto de la plantilla sin rellenar (`<quién>`, `<hilo>`,
+# `[[sessions/<ficha>]]`, `AAAA-MM-DD`). `Lo lleva otra sesión — … en [[sessions/<ficha>]]` pasaba
+# FICHA_SESION y la linea salia por buena sin nombrar a nadie.
+# Marcadores de plantilla (Step 8a, 8c, §3.3 del diseno): cualquier `<…>` de varias palabras (el
+# HTML no lleva espacios sin `=` ni comillas) y los de una palabra que usan las plantillas. Una lista
+# cerrada de una sola palabra, no cualquier `<palabra>`: `<head>` en un snippet real no es plantilla
+# (revisor r1 de 2.79.0); y no solo esa lista: `<lo que falte decir en media linea>` (revisor r2).
+# test-tarea-principal.sh saca los marcadores de la plantilla y comprueba que todos casan.
+PLANTILLA = re.compile(r"<[a-záéíóúñ][a-záéíóúñ0-9-]*(?: [a-záéíóúñ0-9-]+)+>|"
+                       r"<(?:qui[eé]n|hilo|tarea|id|ids|ficha|qu[eé]|estado|plan|n|fecha|slug|recibido|"
+                       r"proyecto|nombre|motivo|padre|mes|basename|x)>|\bAAAA-MM-DD\b", re.I)
+
+
+def forma_una_linea(seccion):
+    """La forma del cierre de una linea (`ninguno`, `aparcado`, `esperando`, `otra_sesion`), o None
+    si la seccion `## Como retomar` tiene bloque de codigo, esta vacia, empieza por otra cosa, le
+    falta el dato de su forma (fecha, ficha), o esconde debajo otra etiqueta del snippet (un
+    `Proximo paso:` en la segunda linea no es una linea de estado: es un paso sin bloque)."""
+    s = (seccion or "").strip()
+    if not s or "```" in s:
+        return None
+    if any(ETIQUETA.match(VINETA.sub("", l)) for l in s.splitlines()[1:]):
+        return None
+    crudo = s
+    if PLANTILLA.search(crudo):
+        return None
+    s = " ".join(_sin_tildes(s.replace("*", "")).lower().split())
+    for prefijo, forma in FORMAS_UNA_LINEA:
+        if not s.startswith(prefijo):
+            continue
+        if forma == "aparcado" and not FECHA_TRAS_HASTA.match(s):
+            return None
+        if forma == "esperando" and not FECHA_REVISAR.search(s):
+            return None
+        if forma == "otra_sesion" and not FICHA_SESION.search(crudo):
+            return None
+        return forma
+    return None
 
 
 def campo(snippet, inicio):
@@ -288,11 +441,35 @@ def campo(snippet, inicio):
     return None
 
 
-def recibido(snippet):
-    """Lo que trae un snippet `Retomamos:`: {paso, heredados, retoma}.
+SIGUE = re.compile(r"\bcerrad[oa]s?\b[^\n]*?\bsigue\b", re.I)
+CERRADA = re.compile(r"\bcerrad[oa]s?\b", re.I)
 
-    paso      = ids `p-…` y `plan-…` (canonicos) del `Proximo paso` (o `Proxima accion`);
-    heredados = ids `p-…` del paso, de la linea de extras y de la linea `quedan N en el hilo`;
+
+def tarea_viva(linea):
+    """La parte de `Tarea principal:` que nombra el trabajo abierto. Con el estado `cerrada; sigue
+    <id>` (diseno de F3 §3.1) el id de antes de `sigue` ya se cerro: el hilo sigue en el de despues.
+    Solo con `cerrada`/`cerrado` delante: un `sigue aparcada …` no corta nada. Si tras ese `sigue`
+    no hay ningun id ni plan, la linea entera (no se pierde el ancla)."""
+    if not linea:
+        return linea
+    partes = SIGUE.split(linea)
+    if len(partes) > 1:
+        ids, planes = anclas(partes[-1])
+        if ids or planes:
+            return partes[-1]
+    return linea
+
+
+def recibido(snippet):
+    """Lo que trae un snippet `Retomamos:`: {paso, hoy, recibidos, heredados, retoma}.
+
+    paso      = ids `p-…` y `plan-…` (canonicos) de la TAREA PRINCIPAL: la linea `Tarea principal:`
+                si cita alguno (F5, diseno de F3 §3.1); si no, el `Proximo paso` (o `Proxima
+                accion`), como hasta 2.74.x;
+    hoy       = con `Tarea principal:`, los ids del `Proximo paso` (lo hacible hoy, que puede ser
+                otra cosa: caso 3 del diseno). Sin ella, []: el paso ya es la tarea principal;
+    recibidos = paso + hoy, sin repetir: todo lo que la sesion recibio como trabajo;
+    heredados = ids `p-…` de la tarea principal, de la linea de extras y de `quedan N en el hilo`;
     retoma    = el slug de la ficha que el snippet manda leer (la sesion que lo escribio); lo usa
                 stamp-hilo.py para leer los `hilo_saltos` de esa ficha."""
     paso = campo(snippet, "proximo paso:") or campo(snippet, "próximo paso:") \
@@ -306,13 +483,25 @@ def recibido(snippet):
         paso = next((l for l in (snippet or "").splitlines()
                      if l.strip().strip("*").strip().lower().startswith("retomamos:")), None)
     ids_paso, planes = anclas(paso)
+    hoy = []
+    # F5: el `Proximo paso` es lo de hoy y puede no ser la tarea principal (caso 3 del diseno de F3:
+    # sellarlo como paso recibido repetia H2 en el sello). Un `Tarea principal:` sin ids no cambia
+    # nada: no hay de donde anclar el hilo.
+    ids_tp, planes_tp = anclas(tarea_viva(campo(snippet, "tarea principal:")))
+    if ids_tp or planes_tp:
+        hoy = sorted(ids_paso) + sorted({canonica(x) for x in planes if canonica(x)})
+        ids_paso, planes = ids_tp, planes_tp
     planes_c = sorted({canonica(x) for x in planes if canonica(x)})
     heredados = set(ids_paso)
     for inicio in ("si ese paso es corto", "quedan"):
         heredados |= anclas(campo(snippet, inicio))[0]
     m = LEE_FICHA.search(snippet or "")
-    return {"paso": sorted(ids_paso) + planes_c, "heredados": sorted(heredados),
-            "retoma": m.group(1) if m else None}
+    paso_l = sorted(ids_paso) + planes_c
+    # Caso 2 del diseno: la tarea principal ES el paso de hoy. Lo que ya esta en `paso` no se repite
+    # en `hoy`, asi que ese snippet se sella igual que uno sin `Tarea principal:`.
+    hoy = [x for x in hoy if x not in paso_l]
+    return {"paso": paso_l, "hoy": hoy, "recibidos": paso_l + hoy,
+            "heredados": sorted(heredados), "retoma": m.group(1) if m else None}
 
 
 def frontmatter(texto):
@@ -350,6 +539,15 @@ def sello(ficha_texto):
     return lista(fm.get("hilo_paso")), lista(fm.get("hilo_heredados")), saltos(fm.get("hilo_saltos"))
 
 
+def recibidos_sello(ficha_texto):
+    """Todo lo que la sesion recibio segun su sello: `hilo_paso` (la tarea principal) y, desde F5,
+    `hilo_hoy` (el `Proximo paso` recibido cuando era otra cosa), sin repetir. Lo usan los que
+    preguntan "¿esto lo recibio la sesion?" (el hilo, marcar-retomar, snippet-vigente, el audit)."""
+    fm = frontmatter(ficha_texto)
+    paso = lista(fm.get("hilo_paso"))
+    return paso + [x for x in lista(fm.get("hilo_hoy")) if x not in paso]
+
+
 def hacible(p, hoy):
     """Se puede hacer en la sesion siguiente: sin `_revisar` de hoy o futuro (tiene su
     recordatorio), sin una fecha `AAAA-MM-DD` futura en el texto, y sin `_bloqueado` salvo que su
@@ -365,52 +563,206 @@ def hacible(p, hoy):
 
 
 def hilo(ficha_texto, pend_path, slug=None, hoy=None):
-    """Los pendientes hacibles del hilo de la ficha, en el orden de la regla (3). [] sin datos."""
+    """Los pendientes hacibles del hilo PROPIO de la ficha, en el orden de la regla (3). [] sin datos.
+
+    Desde 2.70.0 (decision del usuario del 2026-11-11, auditoria de otro proyecto del 2026-11-10/11)
+    el hilo es solo el trabajo de la sesion:
+      - lo que nacio en ella (`_origen` = la ficha);
+      - el `Proximo paso` que recibio en su snippet (`hilo_paso`): era su tarea, aunque sus
+        comandos no nombren el id (medido: 2 de 2 continuaciones reales no lo nombraban);
+      - lo que trabajo (`hilo_trabajados`, de stamp-hilo.py: lo creo, lo pidio el usuario, lo
+        corrigio o cerro, o edito fuera de memory/ un archivo cuya ruta lo nombra y no es temporal
+        (.goalspec/, scratchpad, el temp del sistema), fuera del cierre);
+      - los pendientes de los planes que edito (`hilo_planes`) o que recibio como paso.
+    Ya NO entran: el paso que la propia ficha escribe (hacia circular el chequeo: un paso ajeno
+    quedaba "en el hilo" por estar escrito), los extras y `quedan N` heredados que la sesion no
+    toco, los vecinos por `_relacionado` y los planes de cualquier pieza ligada. Tampoco hay
+    prioridad para el heredado "saltado 2+ sesiones": en el caso real hizo que una sesion de
+    secretos de n8n propusiera como paso rotar llaves IAM, que nunca toco, y dos ventanas
+    terminaron sobre el mismo pendiente."""
     hoy = hoy or datetime.date.today().isoformat()
     if not os.path.isfile(pend_path):
         return []
     todos = pendientes(pend_path)
-    paso_rec, heredados, salt = sello(ficha_texto)
-    ids_pp, planes_pp = anclas(proximo_paso(ficha_texto))
+    # F5: tambien `hilo_hoy`, el `Proximo paso` recibido junto a una `Tarea principal:` distinta.
+    paso_rec = recibidos_sello(ficha_texto)
+    _heredados = sello(ficha_texto)[1]  # no entran (2.70.0); la mutacion hilo-con-heredados los suma
+    fm = frontmatter(ficha_texto)
+    trabajados = set(lista(fm.get("hilo_trabajados")))
     nuevos = {p["id"] for p in todos if slug and p["origen"] == slug}
-    miembros = set(heredados) | nuevos | ids_pp | {x for x in paso_rec if x.startswith("p-")}
-    por_id = {p["id"]: p for p in todos}
-    nucleo = set(miembros)  # antes de los planes: lo que entra por un plan no abre otro salto
-    # Los planes: los del paso que la ficha escribe, los del paso recibido y los que citan las
-    # semillas. Un solo salto: no se expande por los planes de los que entran despues.
-    planes = set(planes_pp) | {x for x in paso_rec if x.startswith("plan-")}
-    for i in miembros:
-        if i in por_id:
-            planes |= {x for x in por_id[i]["rel"] if x.startswith("plan-")}
+    miembros = nuevos | trabajados | {x for x in paso_rec if x.startswith("p-")}
+    planes = set(lista(fm.get("hilo_planes"))) | {x for x in paso_rec if x.startswith("plan-")}
     planes = {canonica(x) or x for x in planes}
-    for p in todos:
-        if {canonica(x) or x for x in p["rel"] if x.startswith("plan-")} & planes:
-            miembros.add(p["id"])
-    # Un solo salto de `_relacionado` desde las semillas, y solo por ids ABIERTOS (2.62.0, regla de
-    # Victor del 2026-10-15; reemplaza el "a cualquier distancia" de 2.57.0). El cierre transitivo
-    # cruzaba de un tema a otro: en un proyecto real una sesion de indices llego en 7 saltos, uno
-    # por un pendiente ya cerrado, a la sombrilla de un trabajo que llevaba otro agente, y la propuso
-    # como `Proximo paso` (y el audit `snippet.hilo` la exigia). Un id cerrado o que ya no esta en
-    # `_pendientes.md` no liga nada: su trabajo termino, y lo que lo cita es de quien lo cite.
-    semillas = {i for i in nucleo if i in por_id}
-    for p in todos:
-        ids_rel = {x for x in p["rel"] if x.startswith("p-") and x in por_id}
-        if p["id"] in semillas:
-            miembros |= ids_rel
-        elif ids_rel & semillas:
-            miembros.add(p["id"])
-
-    def grupo(p):
-        if p["id"] not in nuevos and salt.get(p["id"], 0) >= 2:
-            return 0
-        return 1 if p["id"] in nuevos else 2
+    if planes:
+        for p in todos:
+            if {canonica(x) or x for x in p["rel"] if x.startswith("plan-")} & planes:
+                miembros.add(p["id"])
 
     out = [p for p in todos if p["id"] in miembros and hacible(p, hoy)]
     for p in out:
-        # 0 = heredado saltado 2+ sesiones, 1 = nuevo, 2 = heredado (lo lee checkpoint-audit.py)
-        p["grupo"] = grupo(p)
+        # 1 = nuevo, 2 = del hilo sin ser nuevo (lo lee checkpoint-audit.py). El 0 ("heredado
+        # saltado 2+ sesiones") ya no sale desde 2.70.0.
+        p["grupo"] = 1 if p["id"] in nuevos else 2
     out.sort(key=lambda p: (PRIORIDAD_HILO[p["prio"]], p["grupo"], p["creado"], p["fila"]))
     return out
+
+
+# --- La tarea principal (F5 del plan de hilos, entrega 2) --------------------------------------
+# Diseno [[research/diseno-cierre-hilos-f3]] §2, §3.1 y §6, aprobado por el usuario el 2026-12-02: la
+# tarea principal es el HILO anclado en el paso recibido (`hilo_paso`). El cierre la nombra siempre
+# salvo con el hilo cerrado, con su estado; lo hacible hoy va aparte en `Proximo paso`. Estas
+# funciones son puras (reciben la lista de pendientes, no la leen): las usa checkpoint-audit.py
+# (`snippet.tarea_principal`, que bloquea) y el replay del criterio de cierre de F5, que les pasa el
+# estado de los pendientes en la fecha de cada cierre (reconstruido del journal), no el de hoy.
+ESTADO_CON_FECHA = re.compile(r"\baparcad[oa]s? hasta \d{4}-\d{2}-\d{2}|\besperando\b.*?\brevisar:? "
+                              r"\d{4}-\d{2}-\d{2}|\bla lleva\b|\blo lleva otra sesion\b", re.I)
+FECHA_DE_LINEA = re.compile(r"^aparcado hasta (\d{4}-\d{2}-\d{2})|\brevisar:? (\d{4}-\d{2}-\d{2})")
+
+
+def miembros_abiertos(ficha_texto, todos, slug=None, amplio=False):
+    """Los pendientes ABIERTOS del hilo de la ficha, en cualquier estado (con fecha, bloqueados,
+    hacibles): mismos miembros que hilo() pero sin el filtro de hacible(), porque una tarea aparcada
+    sigue siendo del hilo. `todos` = la lista de pendientes() (o la del replay, con el estado de la
+    fecha). Con `amplio`, tambien los que citan en `_relacionado` un pendiente recibido (§2 del
+    diseno: «por `_relacionado` o paraguas»; 2.70.0 lo saco de hilo(), asi que se mide aparte)."""
+    recibidos = set(recibidos_sello(ficha_texto))
+    fm = frontmatter(ficha_texto)
+    ids_rec = {x for x in recibidos if x.startswith("p-")}
+    planes_rec = {canonica(x) or x for x in recibidos if x.startswith("plan-")}
+    planes_rec |= {canonica(x) or x for x in lista(fm.get("hilo_planes"))}
+    propios = ids_rec | set(lista(fm.get("hilo_trabajados")))
+    out = []
+    for p in todos:
+        planes_p = {canonica(x) or x for x in p["rel"] if x.startswith("plan-")}
+        es = (p["id"] in propios or (slug is not None and p["origen"] == slug)
+              or bool(planes_p & planes_rec) or (amplio and bool(p["rel"] & ids_rec)))
+        if es:
+            out.append(p)
+    return out
+
+
+def vuelta(p, hoy):
+    """Cuando vuelve un pendiente abierto: ('hoy', hoy) si es hacible; ('esperando', revisar) si esta
+    bloqueado; ('aparcado', fecha) si tiene `_revisar` futuro o una fecha futura en el texto."""
+    if hacible(p, hoy):
+        return "hoy", hoy
+    if p["bloqueado"]:
+        return "esperando", p["revisar"]
+    return "aparcado", p["revisar"] if p["revisar"] and p["revisar"] >= hoy else fecha_futura(p["texto"], hoy)
+
+
+def estado_hilo(ficha_texto, todos, slug=None, hoy=None, amplio=False):
+    """{abiertos, forma, fecha, id, empates}: la forma que toca al cierre segun el estado del hilo.
+    forma = `ninguno` (nada abierto del hilo), `hoy` (algo hacible: va un bloque), o la del hijo que
+    vuelve antes (regla 6 de §3.1): `aparcado` / `esperando`, con su fecha y su id.
+    empates (2.87.0, d93): las formas (`aparcado`/`esperando`) de todos los hijos que vuelven esa
+    misma fecha. Con un aparcado y un esperando el mismo dia las dos son ciertas y las dos valen; hasta
+    2.86 solo valia la primera por orden alfabetico (p-30c927d042)."""
+    hoy = hoy or datetime.date.today().isoformat()
+    abiertos = miembros_abiertos(ficha_texto, todos, slug, amplio)
+    if not abiertos:
+        return {"abiertos": [], "forma": "ninguno", "fecha": None, "id": None, "empates": set()}
+    vueltas = sorted(((vuelta(p, hoy), p["id"]) for p in abiertos),
+                     key=lambda v: (v[0][0] != "hoy", v[0][1] or "9999-99-99", v[0][0]))
+    (forma, fecha), pid = vueltas[0]
+    empates = {f for (f, d), _ in vueltas if fecha and d == fecha and f in ("aparcado", "esperando")}
+    return {"abiertos": [p["id"] for p in abiertos], "forma": forma, "fecha": fecha, "id": pid,
+            "empates": empates}
+
+
+def revisar_tarea_principal(seccion, ficha_texto, todos, slug=None, hoy=None):
+    """(estado, detalle, lineas, corrige) del cierre frente a la tarea principal (§6 del diseno).
+    estado = `ok`, `bloquea` o `no_aplica`. Mecanico sobre ids y fechas: nunca compara palabras."""
+    hoy = hoy or datetime.date.today().isoformat()
+    sec = seccion or ""
+    paso_sellado = sello(ficha_texto)[0]
+    ids_rec = {x for x in paso_sellado if x.startswith("p-")}
+    planes_rec = {canonica(x) or x for x in paso_sellado if x.startswith("plan-")}
+    objetivo = frontmatter(ficha_texto).get("hilo_objetivo")
+    if not (ids_rec or planes_rec or objetivo):
+        return "no_aplica", "la sesion no recibio paso ni guarda su primera orden", [], ""
+    eh = estado_hilo(ficha_texto, todos, slug, hoy)
+    del_hilo = set(eh["abiertos"]) | ids_rec
+    hilo_abierto = bool(eh["abiertos"]) or bool(planes_rec)
+    sugerida = {"ninguno": "`Ninguno — <hilo> cerrado: …`",
+                "hoy": "un bloque con `Tarea principal:` y el `Proximo paso` de hoy",
+                "aparcado": f"`Aparcado hasta {eh['fecha']} — <hilo>: <tarea> ({eh['id']})`",
+                "esperando": f"`Esperando a <quien> (revisar {eh['fecha']}) — <hilo>: <tarea> ({eh['id']})`"
+                }[eh["forma"]]
+    cita = lambda ids, planes: bool(ids & ids_rec) or bool({canonica(x) or x for x in planes} & planes_rec)
+    if "```" not in sec:
+        forma = forma_una_linea(sec)
+        if forma is None or not (ids_rec or planes_rec):
+            return "no_aplica", "no es una linea de estado, o no hay paso recibido con id", [], ""
+        if forma == "ninguno":
+            if eh["abiertos"]:
+                return ("bloquea", f"`Ninguno` con {len(eh['abiertos'])} pendiente(s) abierto(s) del hilo",
+                        eh["abiertos"], f"el hilo no esta cerrado: escribe {sugerida}")
+            return "ok", "`Ninguno` con el hilo cerrado", [], ""
+        ids_l, planes_l = anclas(sec)
+        if not (cita(ids_l, planes_l) or ids_l & del_hilo):
+            return ("bloquea", "la linea de estado no nombra la tarea principal",
+                    [f"recibio {', '.join(sorted(ids_rec | planes_rec))}"],
+                    "cita el paso recibido, o `<recibido> cerrado; sigue <id>` con el pendiente del hilo que sigue")
+        if forma in ("aparcado", "esperando") and eh["forma"] in ("aparcado", "esperando") and eh["fecha"]:
+            plano = " ".join(_sin_tildes(sec.replace("*", "")).lower().split())
+            m = FECHA_DE_LINEA.search(plano)
+            fecha_l = m and (m.group(1) or m.group(2))
+            if forma not in (eh["empates"] or {eh["forma"]}) or fecha_l != eh["fecha"]:
+                return ("bloquea", "la linea de estado no lleva el estado del hijo que vuelve antes",
+                        [f"vuelve antes {eh['id']}: {eh['forma']} {eh['fecha']}; la linea dice {forma} {fecha_l}"],
+                        f"empieza por {sugerida}")
+        return "ok", f"linea de estado `{forma}` que nombra la tarea principal", [], ""
+    tp = campo(sec, "tarea principal:")
+    if tp is None:
+        if (ids_rec or planes_rec) and not hilo_abierto:
+            return "ok", "sin `Tarea principal:` con el hilo cerrado", [], ""
+        return ("bloquea", "el bloque no lleva `Tarea principal:` y el hilo sigue abierto",
+                eh["abiertos"] or [f"hilo_objetivo: {objetivo}"],
+                "anade `Tarea principal: <que> (<id>) — <estado>` (Step 8a)")
+    if PLANTILLA.search(tp):
+        return ("bloquea", "`Tarea principal:` trae el texto de la plantilla sin rellenar", [tp],
+                "rellena que, id y estado")
+    if not (ids_rec or planes_rec):
+        return "ok", "`Tarea principal:` presente (sesion sin paso con id)", [], ""
+    ids_tp, planes_tp = anclas(tp)
+    if not cita(ids_tp, planes_tp):
+        return ("bloquea", "`Tarea principal:` no cita el paso recibido (H2: otro trabajo subio a su lugar)",
+                [f"recibio {', '.join(sorted(ids_rec | planes_rec))}; la linea cita "
+                 f"{', '.join(sorted(ids_tp | planes_tp)) or 'nada'}"],
+                "la tarea principal es el paso recibido: citalo, o `<recibido> cerrada; sigue <id del hilo>`")
+    viva = tarea_viva(tp)
+    if viva is not tp:
+        ids_v = anclas(viva)[0]
+        # El que sigue puede ser el paraguas o un pendiente ligado por `_relacionado` al recibido
+        # (§2 del diseno): aqui vale el hilo amplio. La regla 4 (`Ninguno`) usa el estricto.
+        sigue_ok = {p["id"] for p in miembros_abiertos(ficha_texto, todos, slug, amplio=True)} | ids_rec
+        if ids_v and not ids_v & sigue_ok:
+            return ("bloquea", "`cerrada; sigue <id>` apunta a un pendiente que no es del hilo",
+                    [f"sigue {', '.join(sorted(ids_v))}; del hilo: {', '.join(sorted(del_hilo)) or 'nada'}"],
+                    "el id tras `sigue` tiene que ser un pendiente abierto del hilo")
+    # 2.87.0 (d94, p-ab7bf93ed0): `<recibido> cerrada.` sin un `sigue <id>` valido, con el recibido
+    # cerrado y otro hijo del hilo (estricto, como `Ninguno`) abierto, deja el hilo vivo sin nombre.
+    # Solo con un recibido `p-`: es el que se puede ver cerrado en _pendientes.md. Con un plan como
+    # recibido, `cerrada` suele hablar de una fase (revisor r1 de 2.87.0) y la regla no aplica.
+    otros = [x for x in eh["abiertos"] if x not in ids_rec]
+    if (viva is tp and ids_rec and otros and not ids_rec & set(eh["abiertos"])
+            and CERRADA.search(_sin_tildes(tp))):
+        return ("bloquea", "`cerrada` sin `sigue <id>` y el hilo sigue abierto",
+                [f"abiertos del hilo: {', '.join(otros)}"],
+                f"`<recibido> cerrada; sigue <tarea> ({eh['id'] if eh['id'] in otros else otros[0]})`")
+    # `ver también p-…` es una referencia, no otro objetivo (VER_TAMBIEN; revisor r1 de 2.79.0).
+    ids_pp, planes_pp = anclas(VER_TAMBIEN.sub("", campo(sec, "proximo paso:") or campo(sec, "próximo paso:") or ""))
+    # 2.125.0: un plan del paso no es «otra cosa» si el paso cita un pendiente que la tarea principal
+    # ya cita: es el plan de ese pendiente (4 falsos bloqueos reales, research/tarea-principal-uso-real).
+    otros_planes = set() if ids_pp & ids_tp else (
+        {canonica(x) or x for x in planes_pp} - {canonica(x) or x for x in planes_tp})
+    otra = (ids_pp - ids_tp) or otros_planes
+    if otra and not ESTADO_CON_FECHA.search(_sin_tildes(tp)):
+        return ("bloquea", "el `Proximo paso` cita otra cosa y la tarea principal no lleva estado con fecha",
+                [tp], "pon su estado: `aparcada hasta AAAA-MM-DD`, `esperando a <quien>, revisar "
+                      "AAAA-MM-DD` o `la lleva <sesion>`")
+    return "ok", "`Tarea principal:` cita el paso recibido", [], ""
 
 
 PASTED = re.compile(r"</?pasted_content[^>]*>")
@@ -437,11 +789,13 @@ def snippet_de_transcripcion(ruta):
     """El snippet `Retomamos:` con el que arranco una sesion, o None.
 
     Es el PRIMER mensaje de usuario con texto (sin los avisos del harness, sin `isMeta`, sin
-    resultados de herramientas). Si ese no empieza por `Retomamos:`, la sesion no retomo nada: no
+    resultados de herramientas). Si ese no empieza por `Retomamos:` (o por `Proyecto: …` seguido de
+    `Retomamos:`, ver abajo), la sesion no retomo nada: no
     se busca un `Retomamos:` mas abajo (seria un snippet pegado para otra cosa). El envoltorio
     `<pasted_content …>` se quita: asi llega un snippet pegado como bloque. Un comando cuyo
     argumento empieza por `Retomamos:` (`/goalspec:interview Retomamos: …`) cuenta como el snippet
-    (2.66.1)."""
+    (2.66.1). Una linea `Proyecto: …` justo delante de `Retomamos:` (el prompt del recordatorio de
+    calendario) tambien: se devuelve desde `Retomamos:` (p-4f193d27aa)."""
     import json
     try:
         fh = open(ruta, encoding="utf-8", errors="replace")
@@ -463,14 +817,228 @@ def snippet_de_transcripcion(ruta):
             # Un comando cuyo argumento es el snippet cuenta como el snippet. Uno con otro
             # argumento (o sin el) se salta como antes.
             m_args = ARGS_COMANDO.search(crudo)
-            if m_args and PASTED.sub("", m_args.group(1)).strip().startswith("Retomamos:"):
-                return PASTED.sub("", m_args.group(1)).strip()
+            if m_args and _desde_retomamos(PASTED.sub("", m_args.group(1)).strip()):
+                return _desde_retomamos(PASTED.sub("", m_args.group(1)).strip())
             texto = RUIDO.sub("", crudo)
             texto = PASTED.sub("", texto).strip()
             if not texto:
                 continue
-            return texto if texto.startswith("Retomamos:") else None
+            return _desde_retomamos(texto)
     return None
+
+
+def _desde_retomamos(texto):
+    """`texto` si empieza por `Retomamos:`; si empieza por una linea `Proyecto: …` seguida de
+    `Retomamos:`, el texto desde `Retomamos:`; si no, None. p-4f193d27aa: dos sesiones reales
+    de otro proyecto abrieron con el prompt del recordatorio de calendario (`Proyecto:` delante)
+    y quedaron sin `hilo_paso`."""
+    if texto.startswith("Retomamos:"):
+        return texto
+    m = PROYECTO_RETOMAMOS.match(texto)
+    return texto[m.end() - len("Retomamos:"):] if m else None
+
+
+# F4 del plan de hilos (p-50866d76cb): la primera orden de la sesion, para `hilo_objetivo`.
+COMANDO = re.compile(r"<command-name>\s*(/[^<\s]+)\s*</command-name>")
+PEER = re.compile(r"<cross-session-message\b[^>]*>(.*?)(?:</cross-session-message>|\Z)", re.S)
+# El id de un mensaje de bandeja: AAAA-MM-DD-<cuenta>-<8 hex> (memory/comms/<id>.md).
+ID_BANDEJA = re.compile(r"\b(\d{4}-\d\d-\d\d-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0-9a-f]{8})\b")
+# El enlace a un mensaje de bandeja termina en `/m/<id>` (sin fijar el dominio).
+URL_BANDEJA = re.compile(r"/m/\d{4}-\d\d-\d\d-[A-Za-z0-9_-]+-[0-9a-f]{8}\b")
+PROYECTO_RETOMAMOS = re.compile(r"Proyecto:[^\n]*\n\s*Retomamos:")
+# Al principio de linea, o tras el numero de linea que pone la herramienta Read (`     3→`).
+TEMA_BANDEJA = re.compile(r"^(?:[ \t]*\d+\u2192)?bandeja_tema:[ \t]*(\S.*?)[ \t]*$", re.M)
+# El tema en la misma linea que el id, en un listado: `<id> | bandeja_tema: X | ...`.
+TEMA_EN_LINEA = re.compile(r"bandeja_tema:[ \t]*([^|\s]+)")
+# Lo que puede ir entre la mencion del id y su tema: lineas de frontmatter (`---`, `bandeja_*:`,
+# con el numero de linea de Read delante) y vacias. Prosa o un separador `===` en medio dicen que el
+# tema es de otro archivo.
+LINEA_DE_CABECERA = re.compile(r"^(?:[ \t]*\d+\u2192)?[ \t]*(?:---+|bandeja_\w+:[^\n]*)?[ \t]*$")
+# Lo que puede seguir al id en una mencion que es cabecera de su archivo: `.md`, `:`, `=`, `-`.
+RESTO_DE_CABECERA = re.compile(r"^(?:\.md)?[ \t:=\-]*$")
+# Una linea que empieza un campo `bandeja_*:` (con el numero de linea de Read delante).
+CAMPO_BANDEJA = re.compile(r"(?:[ \t]*\d+\u2192)?[ \t]*bandeja_\w+:")
+# Un archivo de bandeja nombrado en un tool_use: `<id>.md`, o `<id>*.md` (un `ls` con comodin).
+ID_MD = re.compile(r"\b(\d{4}-\d\d-\d\d-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0-9a-f]{8})\*?\.md\b")
+LARGO_OBJETIVO = 200
+
+
+def _en_campo(txt, pos):
+    """Si la mencion en `pos` va dentro de un campo `bandeja_*:` (el `bandeja_responde_a: <id>.md`
+    de OTRO mensaje): no es la cabecera del archivo del id, y el tema que sigue es de ese otro."""
+    ini = txt.rfind("\n", 0, pos) + 1
+    return bool(CAMPO_BANDEJA.match(txt, ini, pos))
+
+
+def _tema_tras_id(txt, ident, con_frontmatter=True):
+    """El `bandeja_tema` que sigue a una mencion de `ident` en `txt`: en su misma linea
+    (`<id> | bandeja_tema: X`, un listado) o, con `con_frontmatter`, al principio de una linea
+    posterior cuando la mencion es una cabecera (`<ruta>/<id>.md`, `=== <id>`: tras el id solo
+    `.md`, `:`, `=`, `-` o espacios; no dentro de un campo `bandeja_*:`) y entre las dos solo hay
+    `LINEA_DE_CABECERA`. Una mencion
+    en prosa, una linea de prosa o un separador (`=====`, `=== <otro id>`) en medio dicen que el
+    tema es de otro mensaje (medido contra el tema real de 1359 ids: 6 errores asi)."""
+    for mi in re.finditer(re.escape(ident), txt):
+        fin = txt.find("\n", mi.end())
+        resto = txt[mi.end():] if fin == -1 else txt[mi.end():fin]
+        m = TEMA_EN_LINEA.search(resto)
+        if m:
+            if all(o.group(1) == ident for o in ID_BANDEJA.finditer(resto, 0, m.start())):
+                return m.group(1)
+            continue
+        if not con_frontmatter or not RESTO_DE_CABECERA.match(resto) or _en_campo(txt, mi.start()):
+            continue
+        m = TEMA_BANDEJA.search(txt, mi.end())
+        if m and all(LINEA_DE_CABECERA.match(x) for x in txt[mi.end():m.start()].split("\n")[1:]):
+            return m.group(1)
+    return None
+
+
+def _tema_bandeja(lineas, ident):
+    """El `bandeja_tema` del mensaje `ident`, si la sesion leyo su archivo. Mejor esfuerzo: None si
+    no lo leyo o no se sabe cual de los temas leidos es el suyo. En un tool_result vale:
+      - el tema que sigue al id en el propio texto (`_tema_tras_id`); el de un frontmatter, solo
+        si el tool_use no nombra archivos `<id>.md` de bandeja o menciona `ident` (si solo nombra
+        otros, el frontmatter es de ellos y el id salio de otra orden), o
+      - si el tool_use que lo pidio nombra N archivos `<id>.md` (un `cat` por SSH, un Read) y el
+        resultado trae exactamente N temas, todos al principio de linea, el que ocupa el lugar de
+        `ident` entre esos archivos (p-bc86e28041: 8 de 19 sesiones reales lo traian asi y
+        salian sin tema). Si no cuadran (un archivo sin tema, un listado) no adivina."""
+    import json
+    usos = {}
+    for linea in lineas:
+        if ident not in linea and "bandeja_" not in linea:
+            continue
+        try:
+            d = json.loads(linea)
+        except ValueError:
+            continue
+        msg = d.get("message") if isinstance(d, dict) else None
+        c = msg.get("content") if isinstance(msg, dict) else None
+        for b in c if isinstance(c, list) else []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use":
+                if b.get("id"):
+                    entrada = json.dumps(b.get("input"), ensure_ascii=False)
+                    usos[b["id"]] = (list(dict.fromkeys(ID_MD.findall(entrada))), ident in entrada)
+                continue
+            if b.get("type") != "tool_result":
+                continue
+            txt = b.get("content")
+            if isinstance(txt, list):
+                txt = "\n".join(x.get("text", "") for x in txt if isinstance(x, dict))
+            if not isinstance(txt, str) or "bandeja_tema" not in txt:
+                continue
+            nombrados, lo_nombra = usos.get(b.get("tool_use_id")) or ([], False)
+            tema = _tema_tras_id(txt, ident, con_frontmatter=not nombrados or lo_nombra)
+            if tema:
+                return tema
+            if ident in nombrados:
+                temas = [m.group(1) for m in TEMA_BANDEJA.finditer(txt)]
+                if len(temas) == len(nombrados) == txt.count("bandeja_tema:"):
+                    return temas[nombrados.index(ident)]
+    return None
+
+
+def _forma_bandeja(texto, resto):
+    m = ID_BANDEJA.search(texto)
+    if not m:
+        return ("bandeja", "bandeja: " + texto)
+    tema = _tema_bandeja(resto, m.group(1))
+    return ("bandeja", f"bandeja: {tema} ({m.group(1)})" if tema else f"bandeja: {m.group(1)}")
+
+
+def primera_orden(ruta):
+    """La primera orden de la sesion como (forma, texto), o None si arranco con `Retomamos:` o con
+    `Proyecto: …` + `Retomamos:` (ahi manda `hilo_paso`) o no hay orden. Tabla de §5 del diseno de F3 (aprobada 2026-12-02):
+
+      libre          el primer mensaje del humano (sin avisos del harness ni envoltorio de pegado)
+      comando        `/x <texto>`: el texto del argumento
+      mantenimiento  `/x-3t` sin argumento: el comando. Otro comando sin argumento se salta (la
+                     orden viene detras); si no hay mas, queda el comando
+      bandeja        un mensaje con el id de un mensaje de bandeja y la palabra o su enlace
+                     (`/m/<id>`), o `/bandeja`:
+                     «bandeja: <tema> (<id>)», «bandeja: <id>» o «bandeja: <orden>»
+      agente         un mensaje de otra sesion (`origin.kind == "peer"`, que llega con `isMeta`):
+                     «de <remitente>: <pedido>». Un hand-back de subagente no cuenta.
+
+    Se saltan: `isMeta` que no es de otra sesion, resultados de herramientas, `task-notification`
+    y los comandos locales (`/clear`, `/mcp`): Claude Code los anota tras un `local-command-caveat`
+    (medido en un proyecto del usuario: los 8 locales lo traen, los 154 del plugin no)."""
+    import json
+    try:
+        with open(ruta, encoding="utf-8", errors="replace") as fh:
+            lineas = fh.readlines()
+    except OSError:
+        return None
+    caveat, respaldo = False, None
+    for n, linea in enumerate(lineas):
+        try:
+            d = json.loads(linea)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or d.get("type") != "user" or not isinstance(d.get("message"), dict):
+            continue
+        crudo = _texto_usuario(d["message"].get("content"))
+        origen = d.get("origin") if isinstance(d.get("origin"), dict) else {}
+        if origen.get("kind") == "peer":
+            if origen.get("handback"):
+                continue
+            m = PEER.search(crudo)
+            cuerpo = m.group(1) if m else (origen.get("body") or "")
+            de = origen.get("name") or origen.get("from") or "otra sesion"
+            if cuerpo.strip():
+                return ("agente", f"de {de}: {cuerpo}")
+            continue
+        if d.get("isMeta"):
+            caveat = caveat or "<local-command-caveat>" in crudo
+            continue
+        if not crudo.strip() or origen.get("kind") == "task-notification" or "<task-notification>" in crudo:
+            continue
+        local, caveat = caveat, False
+        m_cmd = COMANDO.search(crudo)
+        if m_cmd:
+            if local or "<local-command-caveat>" in crudo:
+                continue
+            m_args = ARGS_COMANDO.search(crudo)
+            args = PASTED.sub("", m_args.group(1)).strip() if m_args else ""
+            if _desde_retomamos(args):
+                return None
+            if m_cmd.group(1).lstrip("/").split(":")[0] == "bandeja":
+                return _forma_bandeja(args or m_cmd.group(1), lineas[n + 1:])
+            if args:
+                return ("comando", args)
+            # Sin texto: un comando de mantenimiento del plugin (`/triage-3t`) es la orden. Otro
+            # (`/goalspec:interview` solo) espera la orden en el mensaje siguiente; si no llega,
+            # queda el comando.
+            if m_cmd.group(1).endswith("-3t"):
+                return ("mantenimiento", m_cmd.group(1))
+            respaldo = respaldo or ("mantenimiento", m_cmd.group(1))
+            continue
+        texto = PASTED.sub("", RUIDO.sub("", crudo)).strip()
+        if not texto:
+            continue
+        # Un snippet con una linea `Proyecto: …` delante sigue siendo un `Retomamos:` (manda el
+        # sello, que lo lee con `_desde_retomamos` desde 2.74.4).
+        if texto.startswith("Retomamos:") or PROYECTO_RETOMAMOS.match(texto):
+            return None
+        if ID_BANDEJA.search(texto) and ("bandeja" in texto.lower() or URL_BANDEJA.search(texto)):
+            return _forma_bandeja(texto, lineas[n + 1:])
+        return ("libre", texto)
+    return respaldo
+
+
+def valor_objetivo(texto):
+    """`texto` como valor de `hilo_objetivo`: una linea, espacios colapsados, recortado a
+    LARGO_OBJETIVO y entre comillas dobles (JSON, que YAML lee igual). Una linea `---` del mensaje
+    no puede cortar el frontmatter, y `: ` o `#` no lo rompen para un lector YAML."""
+    import json
+    # Un surrogate suelto (`\ud800`) tumbaba la escritura de la ficha y, con ella, `hilo_trabajados`.
+    linea = " ".join(texto.encode("utf-8", "replace").decode("utf-8").split())
+    if len(linea) > LARGO_OBJETIVO:
+        linea = linea[:LARGO_OBJETIVO - 1].rstrip() + "…"
+    return json.dumps(linea, ensure_ascii=False)
 
 
 def transcripcion_de(session_id, dirs_proyecto=(), projects_root=None):
@@ -536,6 +1104,49 @@ def escribio_la_ficha(transcripcion, nombre):
     return False
 
 
+def creo_la_ficha(transcripcion, nombre):
+    """Si la transcripcion tiene un `Write` (la herramienta que CREA el fichero) sobre
+    `sessions/<nombre>` QUE SE APLICO: su `tool_result` existe y no trae `is_error`. Mas estrecha
+    que `escribio_la_ficha`: un Edit, un MultiEdit o una redireccion de Bash no cuentan, y tampoco
+    un Write que fallo ("File has not been read yet": justo lo que pasa al escribir sobre la ficha
+    de otra sesion) o que el usuario rechazo. Existe para el sello de `session_id` (2.72.0): ahi la
+    evidencia decide un sello sobre una ficha cuya fecha no es la local, y un Edit primero, y un
+    Write fallido despues, bastaban para sellar la ficha de otra sesion (revisor independiente,
+    tres rondas). Falla cerrado: sin resultado legible, no cuenta."""
+    import json
+    try:
+        fh = open(transcripcion, encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    pedidos = set()   # ids de los Write sobre esa ficha, a la espera de su resultado
+    with fh:
+        for linea in fh:
+            if nombre not in linea and not (pedidos and "tool_result" in linea):
+                continue
+            try:
+                d = json.loads(linea)
+                tipo = d.get("type")
+                bloques = d["message"].get("content")
+            except (ValueError, AttributeError, KeyError, TypeError, RecursionError):
+                continue
+            if tipo not in ("assistant", "user") or not isinstance(bloques, list):
+                continue
+            for b in bloques:
+                if not isinstance(b, dict):
+                    continue
+                if tipo == "assistant" and b.get("type") == "tool_use" and b.get("name") == "Write":
+                    inp = b.get("input")
+                    ruta = str(inp.get("file_path") or "").replace("\\", "/") if isinstance(inp, dict) else ""
+                    if (ruta == "sessions/" + nombre or ruta.endswith("/sessions/" + nombre)) \
+                            and isinstance(b.get("id"), str) and b["id"]:
+                        pedidos.add(b["id"])
+                elif tipo == "user" and b.get("type") == "tool_result" \
+                        and isinstance(b.get("tool_use_id"), str) \
+                        and b.get("tool_use_id") in pedidos and not b.get("is_error"):
+                    return True
+    return False
+
+
 def ficha_de_la_sesion(ficha_path, transcripcion, session_id):
     """Si la ficha es de la sesion de esa transcripcion: no esta sellada con OTRO `session_id`, su
     fecha (la del nombre) cae dentro de las fechas de la transcripcion, con un dia de margen (los
@@ -579,8 +1190,9 @@ def ficha_de_la_sesion(ficha_path, transcripcion, session_id):
 
 
 def paso_recibido_de(ficha_path=None, transcripcion=None):
-    """Los ids del `Proximo paso` que la sesion recibio (pieza 1). Primero el sello de la ficha
-    (`hilo_paso`, si stamp-hilo.py ya corrio); si no, la transcripcion. [] si nada."""
+    """Los ids de la tarea principal que la sesion recibio (pieza 1): su `Tarea principal:` si el
+    snippet la traia (F5), si no su `Proximo paso`. Primero el sello de la ficha (`hilo_paso`, si
+    stamp-hilo.py ya corrio); si no, la transcripcion. [] si nada."""
     if ficha_path and os.path.isfile(ficha_path):
         with open(ficha_path, encoding="utf-8", errors="replace") as fh:
             fm = frontmatter(fh.read())
@@ -596,7 +1208,7 @@ def paso_recibido_de(ficha_path=None, transcripcion=None):
 # esperaban un OK, una decision, una prueba en vivo o una sesion real no cerraron ninguno y dieron 5
 # de las 7 fricciones (el usuario pregunta que es, o el agente los reporta como "no avanzaron"). Y en
 # 3 snippets la linea sugeria un id que el `Terminas cuando` del MISMO snippet mandaba a otra sesion.
-# Decidido por Victor el 2026-10-15: esos salen de la linea de extras y van a `quedan N`. No salen
+# Decidido por el usuario el 2026-10-15: esos salen de la linea de extras y van a `quedan N`. No salen
 # del hilo: `checkpoint-audit.py` (`snippet.hilo`) sigue viendo el mismo orden. Sobre esa muestra el
 # filtro, con el texto que cada pendiente tenia en la fecha de su sesion, saca 9 de 35: 3 de las 7
 # fricciones y 1 de los 7 cerrados (uno que el `No repitas` de su snippet mandaba a otro PR); las
@@ -616,7 +1228,7 @@ EN_VIVO = re.compile(
     re.I)
 # Espera un OK o una decision de otro. Tiene que nombrar el OK o a quien decide: `ESPERA_AJENA` (del
 # marco del paso) sobre el texto de un pendiente casaba "si se quiere", "decidir con datos" o "si
-# GitHub lo acepta", trabajo que el agente si puede hacer. "OK de Victor para el <fecha>" ya dado
+# GitHub lo acepta", trabajo que el agente si puede hacer. "OK del usuario para el <fecha>" ya dado
 # no cuenta: la fecha la cubre `fecha_futura`.
 ESPERA_OK = re.compile(
     r"\b(?:falta|faltan|espera|esperan|esperar|requiere|necesita|pendiente\s+de)\s+"
@@ -629,7 +1241,7 @@ ESPERA_OK = re.compile(
     r"|\bdepende\s+de\s+que\s+(?:victor|el\s+usuario|user)\s+(?:lo\s+|la\s+)?"
     r"(?:decida|apruebe|autorice|responda|confirme)\b"
     r"|\b(?:pedir(?:le)?|solicitar)\s+(?:el\s+|su\s+)?(?:ok|permiso|autorizacion|aprobacion|visto\s+bueno)\b"
-    # "decision de Victor" a secas casi siempre cita una ya tomada ("por decision de Victor del …").
+    # "decision de <nombre>" a secas casi siempre cita una ya tomada ("por decision de <nombre> del …").
     r"|\bdecision\s+(?:de\s+)?victor\s+pendiente\b|\bpide\s+(?:la\s+|una\s+)?decision\b",
     re.I)
 
@@ -721,7 +1333,7 @@ def main():
         # Step 8, casos 2-3: el primero es el `Proximo paso`.
         # Desde 2.61.0 dice tambien cual no ira en la linea de extras y por que: el agente que
         # escribe el snippet ve antes de cerrar que un id de su `Terminas cuando` sale a `quedan N`.
-        etiqueta = {0: "heredado, saltado 2+ sesiones", 1: "nuevo", 2: "heredado"}
+        etiqueta = {1: "nuevo", 2: "del hilo"}
         citados = citados_fuera_del_paso(texto)
         for p in hilo(texto, pend, slug, hoy):
             motivo = motivo_no_extra(p, citados)

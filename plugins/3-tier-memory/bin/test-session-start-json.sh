@@ -133,6 +133,32 @@ check "la persona ve el backfill con su comando" \
 check "el agente tambien" \
   "$(python3 "$TMP/leer.py" "$TMP/ob" additionalContext | grep -c 'BACKFILL PENDIENTE: 2')" "1"
 
+echo "3c. una sesion con ficha SELLADA no cuenta como backfill pendiente (2.89.0)"
+# El checkpoint sella `session_id` en la ficha y no toca .backfill-progress.json. Antes el aviso
+# contaba esas sesiones y /backfill-3t luego no tenia nada que hacer. Tres transcripciones:
+#   A: su id esta en el FRONTMATTER de una ficha -> resuelta, no cuenta;
+#   B: su id solo aparece en el CUERPO de otra ficha -> sigue contando (no es un sello);
+#   C: ningun rastro -> sigue contando.
+PS="$TMP/ps"; nuevo_proyecto "$PS"
+ENCS=$(echo "$PS" | sed 's/[^A-Za-z0-9]/-/g')
+mkdir -p "$FH/.claude/projects/$ENCS"
+A=aaaaaaaa-0000-4000-8000-00000000000a
+B=bbbbbbbb-0000-4000-8000-00000000000b
+C=cccccccc-0000-4000-8000-00000000000c
+for s in $A $B $C; do : > "$FH/.claude/projects/$ENCS/$s.jsonl"; done
+printf -- '---\ntype: session\nsession_id: %s\n---\n# Sesion A\n' "$A" > "$PS/memory/sessions/2026-12-01-a.md"
+printf -- '---\ntype: session\n---\n# Sesion X\n\nsession_id: %s\n' "$B" > "$PS/memory/sessions/2026-12-02-x.md"
+printf '%s' "{\"cwd\":\"$PS\",\"source\":\"startup\",\"hook_event_name\":\"SessionStart\"}" \
+  | HOME="$FH" CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$BIN/session-start.sh" 2>/dev/null > "$TMP/os"
+check "cuenta B y C, no A (sellada)" \
+  "$(python3 "$TMP/leer.py" "$TMP/os" additionalContext | grep -o 'BACKFILL PENDIENTE: [0-9]*')" "BACKFILL PENDIENTE: 2"
+# Con B tambien sellada en su frontmatter y C en el progreso, no queda nada y no hay aviso.
+printf -- '---\ntype: session\nsession_id: %s\n---\n# Sesion B\n' "$B" > "$PS/memory/sessions/2026-12-03-b.md"
+printf '{"processed":["%s.jsonl"],"skipped":[]}' "$C" > "$FH/.claude/projects/$ENCS/.backfill-progress.json"
+printf '%s' "{\"cwd\":\"$PS\",\"source\":\"startup\",\"hook_event_name\":\"SessionStart\"}" \
+  | HOME="$FH" CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" bash "$BIN/session-start.sh" 2>/dev/null > "$TMP/os2"
+check "todo resuelto: sin aviso de backfill" "$(grep -c 'BACKFILL PENDIENTE' "$TMP/os2")" "0"
+
 echo "4. source=clear: la persona no recibe nada, el AGENTE SI (regresion del matcher)"
 correr "$PA" clear > "$TMP/o2"
 check "sin systemMessage" "$(python3 "$TMP/leer.py" "$TMP/o2" claves)" "hookSpecificOutput"

@@ -39,7 +39,7 @@ Que NO hace:
     journal-compact.py al aplicar un evento real); si falta, se reporta `no_plans_table=1` y no se
     hace nada mas.
   - no toca ninguna otra tabla del archivo, ni filas huerfanas sin cabecera (`orphan_pipe_rows`
-    en journal-compact.py) — ver p-df5d259317, un hallazgo distinto (paperclip: filas de plan sin
+    en journal-compact.py) — ver p-df5d259317, un hallazgo distinto (proyecto-agentes: filas de plan sin
     cabecera de tabla en absoluto), fuera de alcance aqui.
   - no fusiona ni borra ninguna fila. Idempotente: una segunda corrida no encuentra nada que
     reparar y no escribe.

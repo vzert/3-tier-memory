@@ -7,7 +7,7 @@ Por que existe: el snippet `Retomamos:` de Step 8 se copia y se pega a mano. Si 
 el snippet se olvida, el paso queda enterrado entre los demas pendientes: el mod pendientes solo ve
 el `Proximo paso` de la ULTIMA ficha, y otra sesion que cierre despues lo desplaza. Con la marca, el
 mod saca ese pendiente en PLANES ACTIVOS (una fila por ficha, con si su sesion sigue abierta) hasta
-que se cierre, y el clic pega el snippet de la ficha nombrada en la marca. Decision de Victor
+que se cierre, y el clic pega el snippet de la ficha nombrada en la marca. Decision del usuario
 (d65-d68, 2026-10-16; seccion propia y no VENCEN desde el mod 0.3.0, d372).
 
 Por que un campo aparte y no `_revisar`: con `_revisar` = hoy, el 🔔 de 8e de CUALQUIER cierre del
@@ -38,7 +38,22 @@ cuyo paso escrito es uno de sus propios pendientes, los hermanos seguian en el h
 siguiente solo si su snippet se sellaba (caso real de otro proyecto, 2026-10-26: un paso y tres
 hermanos sin liga). Un paso viejo no liga nada: lo que nacio aqui ya lo liga la liga al nacer.
 
+Si en vez de un bloque la ficha cierra con `Esperando a <quien> (revisar F) — …` o `Aparcado hasta F
+— …`, no hay paso que marcar, pero el pendiente que nombra la linea tiene que quedar aparcado de
+verdad: si no lo esta, emite `pendiente.block --bloqueado-por <quien> --revisar F` o
+`pendiente.window --revisar F`. Asi quien lee solo los campos (un despertador, el mod) ve la fecha y
+ningun `_retomar` de hoy. Solo el primer pendiente abierto de la linea, que es el de la tarea
+principal: los demas van detras con su propio estado. Si ya tiene un `_revisar` futuro distinto, o
+la fecha de la linea no es futura, avisa y no toca nada.
+Un `Proximo paso` con `_bloqueado` cuya espera sigue viva (sin `_revisar`, o de hoy) tampoco se
+marca; con el `_revisar` ya pasado si, porque el paso es mirar si llego lo que esperaba
+(pendientes_afines.hacible).
 Salida: una linea por id. Codigo 0 salvo error de uso o de escritura.
+
+Ademas (p-f6e7be7f35, sobre el «tomado por» de 2.88.0): si OTRA sesion viva tiene marcado en
+`.tomados.json` un id del `Proximo paso`, lo avisa con `⚠ tomado por: …` (tomados.consulta). Solo
+lee la marca y solo avisa: la eleccion del paso no cambia. Necesita el `session_id` del frontmatter
+de la ficha para no contar la marca propia; sin el no consulta.
 
 Uso:  marcar-retomar.py SESSION_FILE [--hoy YYYY-MM-DD] [--memory-dir DIR]
 """
@@ -56,7 +71,9 @@ for _flujo in (sys.stdout, sys.stderr):
 
 BIN = os.path.dirname(os.path.abspath(__file__))
 ID_LINEA = re.compile(r"_id:\s*(p-[0-9a-f]{10})(?![0-9a-f])")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# Con su hora, si la trae (2.123.0): como texto, "2026-12-18 10:30" > "2026-12-18", asi que una
+# ventana de hoy con hora cuenta como futura.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)_")
 RETOMAR = re.compile(r"_retomar:\s*(\d{4}-\d{2}-\d{2})\s+(\S+?)_\s*(?=—|$)")
 
 
@@ -111,6 +128,61 @@ def fecha_hoy(valor):
     raise ValueError(valor)
 
 
+ESPERANDO = re.compile(r"^esperando a\s+(.+?)\s*\(\s*revisar:?\s*(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)\s*\)", re.I)
+APARCADO = re.compile(r"^aparcad[oa] hasta\s+(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)(?!\d)", re.I)
+
+
+def aparcar(seccion, vivos, hoy, pa):
+    """(id, args de journal-emit | None, mensaje) de una linea de estado con fecha, o None si la
+    seccion no lo es o no nombra un pendiente abierto."""
+    forma = pa.forma_una_linea(seccion)
+    if forma not in ("esperando", "aparcado"):
+        return None
+    texto = " ".join(seccion.replace("*", "").split())
+    m = (ESPERANDO if forma == "esperando" else APARCADO).match(texto)
+    if not m:
+        return None
+    fecha = m.group(m.lastindex)
+    pid = next((i for i in pa.ID_P.findall(texto[m.end():]) if i in vivos), None)
+    if pid is None:
+        return None
+    linea = vivos[pid]
+    rev = REVISAR.search(linea)
+    rev = rev.group(1) if rev else None
+    try:
+        datetime.datetime.strptime(fecha, "%Y-%m-%d %H:%M" if " " in fecha else "%Y-%m-%d")
+    except ValueError:
+        return pid, None, f"⚠ {pid}: la linea de estado dice {fecha}, que no es una fecha real"
+    if fecha <= hoy:
+        return pid, None, (f"⚠ {pid}: la linea de estado dice {fecha}, que ya llego: no aparca nada. "
+                           "Pon la fecha en que hay que volver a mirar")
+    if rev and rev > hoy and rev != fecha:
+        return pid, None, (f"⚠ {pid}: la linea de estado dice {fecha} y el pendiente tiene _revisar "
+                           f"{rev}; no se cambia. Corrige la que este mal")
+    if forma == "esperando" and not pa.BLOQUEADO.search(linea):
+        return (pid, ["--type", "pendiente.block", "--bloqueado-por", m.group(1), "--revisar", fecha],
+                f"⏳ {pid}: bloqueado, espera a {m.group(1)} hasta {fecha}")
+    if rev != fecha or RETOMAR.search(linea):
+        return (pid, ["--type", "pendiente.window", "--revisar", fecha],
+                f"⏳ {pid}: aparcado hasta {fecha}")
+    return None
+
+
+def avisar_tomados(ids, sid, memory_dir):
+    """Imprime `⚠ tomado por: …` por cada id del paso que otra sesion viva tiene marcado. Falla
+    abierto: cualquier error no imprime nada y no cambia el codigo de salida."""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import tomados
+        ruta = tomados.ruta_marcas(memory_dir)
+        dir_sesiones = os.path.join(os.environ.get("HOME") or os.path.expanduser("~"), ".claude",
+                                    "sessions")
+        for linea in tomados.consulta(ids, sid, ruta, dir_sesiones):
+            print(linea)
+    except Exception:
+        pass
+
+
 def main(argv):
     args, hoy, memory_dir = [], None, None
     i = 0
@@ -151,9 +223,14 @@ def main(argv):
     pa = _afines()
     ids = ids_del_paso(pa.proximo_paso(texto), pa)
     fm = pa.frontmatter(texto)
+    avisar_tomados(ids, str(fm.get("session_id") or "").strip(), memory_dir)
     retoma = (fm.get("hilo_retoma") or "").strip()
-    consumidos = [i for i in pa.lista(fm.get("hilo_paso")) if i.startswith("p-")] if retoma else []
-    if not ids and not consumidos:
+    # F5: la marca `_retomar` va en los ids del `Proximo paso`; con `Tarea principal:` esos quedan
+    # en `hilo_hoy`, no en `hilo_paso` (pendientes_afines.recibidos_sello lee los dos).
+    consumidos = [i for i in pa.recibidos_sello(texto) if i.startswith("p-")] if retoma else []
+    seccion = pa.seccion_retomar(texto)
+    estado = pa.forma_una_linea(seccion) in ("esperando", "aparcado")
+    if not ids and not consumidos and not estado:
         return 0
     if not os.path.isfile(pend_path):
         print(f"⚠ marcar-retomar.py: no existe {pend_path}", file=sys.stderr)
@@ -162,6 +239,20 @@ def main(argv):
     vivos = abiertos(pend_path)
     emitidos = 0
     marcados = set()
+    aparca = aparcar(seccion, vivos, hoy, pa) if estado else None
+    if aparca:
+        pid, evento, mensaje = aparca
+        if evento:
+            r = subprocess.run([sys.executable, os.path.join(BIN, "journal-emit.py"),
+                                "--memory-dir", memory_dir, "--id", pid] + evento,
+                               capture_output=True, text=True, encoding="utf-8")
+            if r.returncode != 0:
+                print(f"⚠ marcar-retomar.py: journal-emit fallo con {pid}: {r.stderr.strip()}",
+                      file=sys.stderr)
+                return 1
+            emitidos += 1
+            marcados.add(pid)        # el evento ya quita su _retomar: no hace falta --quitar
+        print(mensaje)
     for pid in ids:
         linea = vivos.get(pid)
         if linea is None:
@@ -171,6 +262,10 @@ def main(argv):
         if rev and rev.group(1) > hoy:
             print(f"⚠ {pid}: tiene _revisar futuro ({rev.group(1)}); no se marca. Step 8 no elige "
                   "trabajo de fecha futura: revisa el Proximo paso")
+            continue
+        if pa.BLOQUEADO.search(linea) and not (rev and rev.group(1) < hoy):
+            print(f"⚠ {pid}: esta _bloqueado y su espera sigue viva; no se marca. Rehaz el cierre con "
+                  "otro paso o con `Esperando a <quien> (revisar AAAA-MM-DD) — …`")
             continue
         ret = RETOMAR.search(linea)
         if ret and ret.group(1) == hoy and ret.group(2) == ficha:

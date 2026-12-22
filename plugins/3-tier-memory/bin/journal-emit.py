@@ -17,7 +17,7 @@ Tipos de evento:
                     [--titulo TT]   (2.63.47, p-206fd62e68) Tier 2 lleva SOLO TT (<=200 caracteres)
                     y --text va entero a la fila mensual (Tier 3) como detalle. El id es el hash de
                     TT. Sin --titulo y con --text de mas de 200 caracteres avisa por stderr.
-                    [--revisar YYYY-MM-DD]   (ventana declarada; la lee expire-pendientes.py)
+                    [--revisar "YYYY-MM-DD[ HH:MM]"]   (ventana declarada; la lee expire-pendientes.py)
                     [--bloqueado-por "QUE"]  (espera a algo FUERA de la sesion: otra
                     instalacion, un peer, un PR ajeno; nunca una decision del usuario,
                     que va en el `Proximo paso`; checkpoint-audit.py rechaza un
@@ -51,7 +51,7 @@ Tipos de evento:
                     Rechaza --nota: no tiene donde guardarla; va en el --text o en resolve --nota.
   pendiente.expire  --id ID --dias N [--line "<linea verbatim>"]   (caducidad por edad)
   pendiente.reopen  --id ID [--prioridad P]             (reversa de expire y de resolve)
-  pendiente.window  --id ID --revisar YYYY-MM-DD                  (pone/actualiza la ventana)
+  pendiente.window  --id ID --revisar "YYYY-MM-DD[ HH:MM]"        (pone/actualiza la ventana)
   pendiente.retomar --id ID --retomar YYYY-MM-DD --ficha sessions/<slug>
                     Pone o cambia `_retomar: FECHA sessions/<slug>_`: el pendiente que cita el
                     `Proximo paso` de esa ficha, para que el mod pendientes lo saque en PLANES ACTIVOS.
@@ -129,13 +129,20 @@ Tipos de evento:
                     Van al final de la linea como comentario HTML: el recall indexa las frases y
                     no las muestra. Medido en F4: no subieron el recall de prompt al criterio.
   learning.retire   --topic T --match-prefix P --motivo obsoleta|duplicada|superada
-                    [--por N] [--nota "<una linea>"] [--quickref-prefix QP]           (2.45.0)
+                    [--por N | --por-prefijo P] [--nota "<una linea>"] [--quickref-prefix QP]
+                                                                                       (2.45.0)
                     Retira una regla SIN borrarla ni renumerarla: anade al final de su linea
-                    `— ⊘ RETIRADA (FECHA, <motivo>[ por #N]): <nota>`. El recall deja de
-                    servirla. --por (la regla viva que la reemplaza) es obligatorio con
-                    duplicada|superada y no se admite con obsoleta. --quickref-prefix quita su
-                    linea del Quick Reference (sin renumerar el resto). Imprime l-topic-<T>.
-  learning.patch    (--topic T --match-prefix P | --quickref-prefix QP)
+                    `— ⊘ RETIRADA (FECHA, <motivo>[ por #N| por «P»]): <nota>`. El recall deja
+                    de servirla. La regla viva que la reemplaza es obligatoria con
+                    duplicada|superada y no se admite con obsoleta: --por N por su numero, o
+                    --por-prefijo P por el inicio de su texto (2.91.0; la via para una regla
+                    escrita como vineta, que no tiene numero). Con --por-prefijo la marca dice
+                    `por #N` si la regla es numerada con un numero unico, y si no `por «P»`,
+                    con P sin enfasis, comillas invertidas, parentesis, comillas angulares ni
+                    corchetes, y cortado a 80 caracteres. --quickref-prefix quita su linea del
+                    Quick Reference (sin renumerar el resto). Imprime l-topic-<T>.
+  learning.patch    (--topic T --match-prefix P | --quickref-prefix QP
+                     | --seccion "<Titulo>" --match-prefix P)
                     --viejo "<trozo>" --nuevo "<trozo>"                                  (2.69.0)
                     Cambia un trozo LITERAL de la primera linea de una regla, sin tocar su
                     numero, vineta, marca de retirada ni comentarios. Es la via para las reglas
@@ -143,7 +150,12 @@ Tipos de evento:
                     bloque-multilinea o codigo-antes). El trozo viejo tiene que salir una vez en
                     el texto de la regla y el nuevo ninguna; ninguno lleva saltos de linea,
                     vallas (``` ~~~), `<!--`, `-->` ni ⊘, y --nuevo no puede estar dentro de
-                    --viejo. Se comprueba al emitir y otra vez al compactar.
+                    --viejo ni llevar [[learnings/<topic>]] sin cambiar (2.84.0). Se comprueba
+                    al emitir y otra vez al compactar.
+                    --seccion (2.78.0) busca la regla en la seccion '## <Titulo>' de
+                    _learnings.md (las legacy de vinetas); el titulo casa entero y no puede
+                    ser Quick Reference, Topic Files ni Related. Imprime l-indice. Sirve
+                    para darle a una linea el [[learnings/x]] que migrar-tier2 le pide.
   learning.update   --topic T [--match-prefix P --text "<nuevo>"]
                     [--quickref-prefix QP --quickref "<nuevo>"] [--title TT] [--when W]
                     [--match-prefix P --disparadores "<frases=...>"]                     (2.48.0)
@@ -557,9 +569,50 @@ def fecha_real(v):
         return False
 
 
+VENTANA_RE = re.compile(r"(\d{4}-\d{2}-\d{2})(?: (?:[01]\d|2[0-3]):[0-5]\d)?")
+
+
+def ventana_real(v):
+    """True si `v` sirve de `_revisar`: AAAA-MM-DD, con hora opcional ` HH:MM` (2.123.0, hora local).
+    La hora es para quien despierta al pendiente; los demas scripts solo miran el dia."""
+    m = VENTANA_RE.fullmatch(v) if isinstance(v, str) else None
+    return bool(m) and fecha_real(m.group(1))
+
+
 # 2.63.32: ventana de un bloqueado que nace sin fecha. Es la regla 2 de Step 3b de /checkpoint-3t
 # ("en cualquier otro caso, 5 dias"), el mismo numero, para que dos agentes lleguen a la misma fecha.
 DIAS_BLOQUEADO = 5
+
+
+def avisar_espera_uso(texto, origen="", memory_dir=None):
+    """2.71.0: un pendiente que nace sin `--revisar` y cuyo texto espera uso real o tiempo ("los
+    proximos dias", "cuando haya cierres"). Sin la ventana, Step 8 lo deja de `Proximo paso` y la
+    sesion siguiente no lo puede hacer (caso real: p-fdfc2fa06c, 2026-11-11). Solo avisa: la
+    deteccion es de formato (pendientes_afines.espera_uso) y nunca falla un `pendiente.add`."""
+    import importlib.util
+    try:
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pendientes_afines.py")
+        spec = importlib.util.spec_from_file_location("pendientes_afines", ruta)
+        af = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(af)
+        # La ficha de --origen, si ya existe, dice que version publico la sesion. Si no existe (Step
+        # 3b puede correr antes de escribirla, como en el caso real), None: cualquier version medida
+        # avisa, como pregunta.
+        ficha = None
+        m = re.search(r"\[\[sessions/([^\]|]+)", origen or "")
+        if m and memory_dir:
+            ruta_f = os.path.join(memory_dir, "sessions", m.group(1).strip() + ".md")
+            if os.path.isfile(ruta_f):
+                with open(ruta_f, encoding="utf-8", errors="replace") as fh:
+                    ficha = fh.read()
+        motivo = af.espera_uso(texto, ficha)
+    except Exception:
+        return
+    if motivo:
+        print(f"journal-emit: AVISO el pendiente espera uso real o tiempo ({motivo}) y nace sin "
+              f"--revisar: si no se puede hacer en la sesion siguiente, ponle la fecha en que habra "
+              f"datos (`--type pendiente.window --id <id> --revisar YYYY-MM-DD`, hoy+5 si nadie dijo "
+              f"otra) y no lo dejes de `Proximo paso`", file=sys.stderr)
 
 
 def revisar_por_defecto():
@@ -603,7 +656,7 @@ def limpiar_relacionados(valores, propio=None):
 def paso_recibido(origen, memory_dir, transcript=None):
     """Pieza 1 del hilo (2.57.0, p-b282a8cfc4): los ids del `Proximo paso` que esta sesion recibio
     en su snippet `Retomamos:`. Un pendiente que nace aqui se liga a ellos solo, sin criterio del
-    agente (decision de Victor, 2026-10-13: `_relacionado` estaba en 3 de 617 pendientes cuando
+    agente (decision del usuario, 2026-10-13: `_relacionado` estaba en 3 de 617 pendientes cuando
     dependia de que el agente lo pusiera).
 
     Fuente: el sello `hilo_paso` de la ficha de `--origen` (stamp-hilo.py) y, si no esta, la
@@ -1100,8 +1153,9 @@ FLAGS_DE = {
     "learning.update": {"topic", "text", "quickref", "match_prefix", "quickref_prefix", "title",
                         "when", "disparadores", "sin_disparadores", "quickref_regla",
                         "last_verified"},
-    "learning.retire": {"topic", "match_prefix", "motivo", "por", "nota", "quickref_prefix"},
-    "learning.patch": {"topic", "match_prefix", "quickref_prefix", "viejo", "nuevo"},
+    "learning.retire": {"topic", "match_prefix", "motivo", "por", "por_prefijo", "nota",
+                        "quickref_prefix"},
+    "learning.patch": {"topic", "match_prefix", "quickref_prefix", "viejo", "nuevo", "seccion"},
     "plan.upsert": {"slug", "parent", "inline", "promote", "title", "status", "date", "sesion",
                     "pendientes", "learnings"},
     "plan.reopen": {"slug", "title"},
@@ -1201,6 +1255,7 @@ def main():
     # learning.retire / learning.add --supersedes (2.45.0)
     ap.add_argument("--motivo", default="")
     ap.add_argument("--por", default="")
+    ap.add_argument("--por-prefijo", dest="por_prefijo", default="")
     ap.add_argument("--supersedes", default="")
     # learning.add: dedup al emitir (2.47.0)
     ap.add_argument("--decision", default="")
@@ -1216,6 +1271,8 @@ def main():
     # learning.patch: trozo literal de la primera linea de una regla (2.69.0)
     ap.add_argument("--viejo", default=None)
     ap.add_argument("--nuevo", default=None)
+    # learning.patch: seccion legacy de _learnings.md fuera del Quick Reference (2.78.0)
+    ap.add_argument("--seccion", default=None)
     pasados = flags_pasados(ap)
     a = ap.parse_args()
 
@@ -1277,8 +1334,8 @@ def main():
         if not fecha_real(creado):
             sys.exit("journal-emit: --creado debe ser una fecha real YYYY-MM-DD")
         revisar = (a.revisar or "").strip()
-        if revisar and not fecha_real(revisar):
-            sys.exit("journal-emit: --revisar debe ser una fecha real YYYY-MM-DD")
+        if revisar and not ventana_real(revisar):
+            sys.exit("journal-emit: --revisar debe ser una fecha real YYYY-MM-DD, con hora opcional HH:MM")
         # `revisar` NO entra en el hash: es la ventana, no la identidad. Anadirla cambiaria el id
         # de un pendiente que ya existe y el compactador lo veria como uno nuevo.
         pid = pendiente_id(text, creado, origen)
@@ -1292,6 +1349,8 @@ def main():
             revisar = revisar_por_defecto()
             print(f"journal-emit: bloqueado sin --revisar: ventana por defecto {revisar} "
                   f"(hoy+{DIAS_BLOQUEADO})", file=sys.stderr)
+        if not revisar:
+            avisar_espera_uso(text + " " + (detalle or ""), origen, memory_dir_de(a))
         # `relacionado` tampoco: es un enlace, no la identidad.
         relacionado = limpiar_relacionados(a.relacionado, pid)
         # Pieza 1 del hilo: se suma el paso recibido a lo que el agente haya pasado.
@@ -1426,23 +1485,29 @@ def main():
         mprefix = normalize_text(a.match_prefix or "")
         motivo = (a.motivo or "").strip().lower()
         por = numero_regla(a.por, "--por")
+        por_prefijo = normalize_text(a.por_prefijo or "")
         if not mprefix:
             sys.exit("journal-emit: learning.retire necesita --match-prefix (el prefijo del texto "
                      "ACTUAL de la regla) — una regla no tiene id, sin ancla no se sabe cual retirar")
         if motivo not in MOTIVOS_RETIRO:
             sys.exit(f"journal-emit: --motivo debe ser uno de {MOTIVOS_RETIRO}")
-        if motivo == "obsoleta" and por:
-            sys.exit("journal-emit: --motivo obsoleta no lleva --por (nada la reemplaza); si otra "
-                     "regla la reemplaza, el motivo es duplicada o superada")
-        if motivo != "obsoleta" and not por:
-            sys.exit(f"journal-emit: --motivo {motivo} necesita --por N (la regla viva que la "
-                     f"reemplaza, en el mismo topic)")
+        if por and por_prefijo:
+            sys.exit("journal-emit: --por y --por-prefijo no van juntos: nombra la regla que la "
+                     "reemplaza de una sola forma")
+        if motivo == "obsoleta" and (por or por_prefijo):
+            sys.exit("journal-emit: --motivo obsoleta no lleva --por ni --por-prefijo (nada la "
+                     "reemplaza); si otra regla la reemplaza, el motivo es duplicada o superada")
+        if motivo != "obsoleta" and not (por or por_prefijo):
+            sys.exit(f"journal-emit: --motivo {motivo} necesita --por N o --por-prefijo P (la "
+                     f"regla viva que la reemplaza, en el mismo topic; --por-prefijo para una "
+                     f"regla escrita como vineta)")
         base["payload"] = {
             "topic": topic,
             "match_prefix": mprefix,
             "numero": numero_por_prefijo(memory_dir, topic, mprefix),
             "motivo": motivo,
             "por": por,
+            "por_prefijo": por_prefijo,
             "nota": una_linea(a.nota or ""),
             "quickref_prefix": normalize_text(a.quickref_prefix or ""),
             "fecha": date.today().isoformat(),
@@ -1455,24 +1520,48 @@ def main():
         # Los trozos van LITERALES (sin normalize_text): tienen que casar byte a byte con el fichero.
         mprefix = normalize_text(a.match_prefix or "")
         qprefix = normalize_text(a.quickref_prefix or "")
-        if bool(mprefix) == bool(qprefix):
+        jc = _compactador()
+        seccion = ""
+        if a.seccion is not None:
+            mal = jc.problema_seccion(a.seccion)
+            if mal:
+                sys.exit(f"journal-emit: {mal.replace(chr(39) + 'seccion' + chr(39), '--seccion')}")
+            if qprefix or a.topic:
+                sys.exit("journal-emit: --seccion busca en _learnings.md: va sola con --match-prefix, "
+                         "sin --topic ni --quickref-prefix")
+            if not mprefix:
+                sys.exit("journal-emit: --seccion necesita --match-prefix (el principio de la linea)")
+            seccion = jc.titulo_seccion(a.seccion)
+        elif bool(mprefix) == bool(qprefix):
             sys.exit("journal-emit: learning.patch necesita --match-prefix (regla del topic, con "
-                     "--topic) o --quickref-prefix (linea del Quick Reference), uno de los dos")
-        topic = check_slug(a.topic, "--topic") if (mprefix or a.topic) else ""
+                     "--topic, o de una --seccion de _learnings.md) o --quickref-prefix (linea del "
+                     "Quick Reference), uno de los dos")
+        topic = check_slug(a.topic, "--topic") if ((mprefix and not seccion) or a.topic) else ""
         if a.viejo is None or a.nuevo is None or not a.viejo.strip() or not a.nuevo.strip():
             sys.exit("journal-emit: learning.patch necesita --viejo y --nuevo, los dos con texto")
-        jc = _compactador()
         for flag, v in (("--viejo", a.viejo), ("--nuevo", a.nuevo)):
             mal = jc.problema_trozo(v, flag)
             if mal:
                 sys.exit(f"journal-emit: {mal}")
+        mal = jc.problema_nuevo(a.nuevo, "--nuevo")
+        if mal:
+            sys.exit(f"journal-emit: {mal}")
         if a.nuevo in a.viejo:
             sys.exit("journal-emit: --nuevo esta dentro de --viejo: el compactador no distinguiria el "
                      "replay del primer cambio. Alarga --nuevo con texto vecino (p. ej. --viejo "
                      "'foo (ver #1) bar' --nuevo 'foo bar')")
         # Se comprueba ya contra el fichero de hoy, para que el error salga donde se puede corregir
         # (el compactador repite todo: es su propia frontera de confianza).
-        if mprefix:
+        salida = f"l-topic-{topic}" if topic else ("l-indice" if seccion else "l-quickref")
+        if seccion:
+            path = os.path.join(memory_dir, "_learnings.md")
+            lines = jc.read_lines(path) if os.path.isfile(path) else []
+            try:
+                start, end = jc.seccion_indice(lines, seccion)
+            except jc.Quarantine as e:
+                sys.exit(f"journal-emit: {e}")
+            donde = f"'## {seccion}'"
+        elif mprefix:
             path = os.path.join(memory_dir, "learnings", topic + ".md")
             if not os.path.isfile(path):
                 sys.exit(f"journal-emit: learnings/{topic}.md no existe")
@@ -1498,7 +1587,7 @@ def main():
             sys.exit(f"journal-emit: {e}")
         if ya:
             print("journal-emit: la regla ya tiene el trozo nuevo; no se emite nada", file=sys.stderr)
-            print(f"l-topic-{topic}" if topic else "l-quickref")
+            print(salida)
             return
         base["payload"] = {
             "topic": topic,
@@ -1507,8 +1596,10 @@ def main():
             "viejo": a.viejo,
             "nuevo": a.nuevo,
         }
+        if seccion:
+            base["payload"]["seccion"] = seccion
         write_event(memory_dir, base)
-        print(f"l-topic-{topic}" if topic else "l-quickref")
+        print(salida)
         return
 
     if a.type == "learning.update":
@@ -1706,9 +1797,12 @@ def main():
         if not ID_RE.match(pid):
             sys.exit("journal-emit: --id debe tener la forma p-<10 hex>")
         rev = (a.revisar or "").strip()
-        if not fecha_real(rev):
+        if not ventana_real(rev):
             sys.exit("journal-emit: pendiente.window necesita --revisar con una fecha real")
-        base["payload"] = {"id": pid, "revisar": rev, "fecha": date.today().isoformat()}
+        # `quita_retomar`: una ventana futura aparca el pendiente y la marca `_retomar` sobra. El
+        # campo distingue este evento de los anteriores, que no la tocaban y se aplican igual.
+        base["payload"] = {"id": pid, "revisar": rev, "fecha": date.today().isoformat(),
+                           "quita_retomar": True}
         write_event(memory_dir, base)
         print(pid)
         return
@@ -1755,8 +1849,8 @@ def main():
             sys.exit("journal-emit: pendiente.block necesita --bloqueado-por \"QUE\" o "
                      "--desbloquear (uno de los dos)")
         rev = (a.revisar or "").strip()
-        if rev and not fecha_real(rev):
-            sys.exit("journal-emit: --revisar debe ser una fecha real YYYY-MM-DD")
+        if rev and not ventana_real(rev):
+            sys.exit("journal-emit: --revisar debe ser una fecha real YYYY-MM-DD, con hora opcional HH:MM")
         base["payload"] = {"id": pid, "bloqueado": bloqueado}
         if not bloqueado:
             # 2.63.32: el `_revisar` de un bloqueado es la fecha de mirar si llego la espera; sin
@@ -1773,6 +1867,7 @@ def main():
             base["payload"]["revisar"] = rev or revisar_por_defecto()
             base["payload"]["revisar_defecto"] = not rev
             base["payload"]["fecha"] = date.today().isoformat()
+            base["payload"]["quita_retomar"] = True     # como en pendiente.window
             if not rev:
                 print(f"journal-emit: bloqueado sin --revisar: ventana por defecto "
                       f"{base['payload']['revisar']} (hoy+{DIAS_BLOQUEADO}) si la linea no trae "

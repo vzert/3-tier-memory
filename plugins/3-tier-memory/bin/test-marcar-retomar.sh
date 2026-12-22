@@ -4,7 +4,7 @@
 # Que tiene que cumplir, y por que:
 # - El pendiente que cita el `Proximo paso` de una ficha queda con `_retomar: HOY sessions/<slug>_`,
 #   escrito por evento (nunca a mano), para que el mod pendientes lo saque en PLANES ACTIVOS y no se pierda
-#   si el snippet no se pega (decision de Victor d65-d68, 2026-10-16).
+#   si el snippet no se pega (decision del usuario d65-d68, 2026-10-16).
 # - Es un campo APARTE de `_revisar`: con `_revisar` = hoy el 🔔 de 8e de cualquier cierre del dia
 #   sacaba el paso de otra sesion y `hacible()` lo sacaba del hilo. El caso 6 mide que con
 #   `_retomar` eso no pasa y que con `_revisar` si pasaria (si no, el caso no discrimina).
@@ -260,6 +260,25 @@ python3 "$BIN/marcar-retomar.py" "$M/sessions/2026-10-17-dos.md" --hoy 2026-10-1
 chk "A apunta a la ficha nueva" "1" "$(linea "$A" | grep -c '_retomar: 2026-10-17 sessions/2026-10-17-dos_')"
 chk "con un solo campo" "1" "$(linea "$A" | grep -o '_retomar:' | wc -l | tr -d ' ')"
 
+echo "== 12-bis. F5: el paso recibido junto a una Tarea principal (hilo_hoy) tambien se consume =="
+# Con `Tarea principal:` stamp-hilo.py sella la tarea principal en `hilo_paso` y el `Proximo paso`
+# recibido en `hilo_hoy`. La marca `_retomar` estaba en el `Proximo paso` (A): si solo se leia
+# `hilo_paso` (F), A seguia marcado y el mod volvia a pegar un snippet ya hecho.
+fixture
+ficha 2026-10-16-uno "hacer $A (el paso A)."
+marcar "$M/sessions/2026-10-16-uno.md" >/dev/null
+ficha 2026-10-17-dos "medir $B."
+sellar 2026-10-17-dos "$F" 2026-10-16-uno
+python3 -I - "$M/sessions/2026-10-17-dos.md" "$A" <<'PY'
+import sys
+ruta, hoy = sys.argv[1], sys.argv[2]
+t = open(ruta, encoding="utf-8").read()
+open(ruta, "w", encoding="utf-8").write(t.replace("hilo_retoma:", f"hilo_hoy: {hoy}\nhilo_retoma:", 1))
+PY
+OUT=$(python3 "$BIN/marcar-retomar.py" "$M/sessions/2026-10-17-dos.md" --hoy 2026-10-17)
+chk "A, que llego en hilo_hoy, ya no tiene _retomar" "0" "$(linea "$A" | grep -c '_retomar:' || true)"
+chk "lo dice en una linea" "1" "$(printf '%s\n' "$OUT" | grep -c "🧹 $A: sin _retomar")"
+
 echo "== 13. una marca que otra sesion ya movio a su ficha no se toca =="
 fixture
 ficha 2026-10-16-uno "hacer $A (el paso A)."
@@ -332,6 +351,84 @@ emit --type pendiente.retomar --id "$A" --quitar --ficha sessions/2026-10-16-uno
 compact --quiet >/dev/null
 chk "al quitar al final: la linea termina en el campo de antes" "1" "$(linea "$A" | grep -cE "_id: ${A}_\$" || true)"
 chk "sin cuarentena" "0" "$(cuarentena)"
+
+# 18-21: lo que espera a otra persona queda con fecha en _revisar y sin _retomar. Secuencias reales
+# de otro proyecto: p-b6bde73d40 (marcado en el cierre, bloqueado una hora despues) y p-54f8fec0dc
+# (bloqueado al dia siguiente, luego `pendiente.window` dos veces): la marca quedaba como «toca hoy»,
+# y en el segundo duro casi dos meses. Fechas futuras: 9999-12-31 (regla 424).
+FUT=9999-12-31
+sin_retomar() { linea "$1" | grep -c '_retomar:' || true; }
+marcado() { fixture; ficha 2026-10-16-uno "hacer $A (el paso A)."; marcar "$M/sessions/2026-10-16-uno.md" >/dev/null; }
+estado() {  # estado SLUG "linea de estado"
+  printf -- '---\ntype: session\ndate: %s\n---\n# demo\n\n## Como retomar\n\n%s\n\n## Related\n- x\n' "$HOY" "$2" > "$M/sessions/$1.md"
+}
+
+echo "== 18. bloquear o fechar a futuro quita la marca =="
+marcado
+emit --type pendiente.block --id "$A" --bloqueado-por "dev: issue" >/dev/null 2>&1; compact --quiet >/dev/null
+chk "block (fecha por defecto): sin _retomar" "0" "$(sin_retomar "$A")"
+chk "block: queda _bloqueado y _revisar" "1" "$(linea "$A" | grep -c '_bloqueado: dev: issue_ — _revisar: ' || true)"
+marcado
+emit --type pendiente.window --id "$A" --revisar "$FUT" >/dev/null; compact --quiet >/dev/null
+chk "window futura: sin _retomar" "0" "$(sin_retomar "$A")"
+marcado
+emit --type pendiente.window --id "$A" --revisar 2026-10-01 >/dev/null; compact --quiet >/dev/null
+chk "window pasada: la marca se queda" "1" "$(sin_retomar "$A")"
+marcado
+emit --type pendiente.block --id "$A" --bloqueado-por "dev" --revisar 2026-10-01 >/dev/null; compact --quiet >/dev/null
+chk "block con fecha pasada: la marca se queda" "1" "$(sin_retomar "$A")"
+marcado
+emit --type pendiente.block --id "$A" --bloqueado-por "dev" --revisar "$FUT" >/dev/null
+python3 -I - "$M/.journal/pending" <<'PY'
+import glob, json, sys
+for f in glob.glob(sys.argv[1] + "/*.json"):
+    d = json.load(open(f, encoding="utf-8")); d["payload"].pop("quita_retomar", None)
+    json.dump(d, open(f, "w", encoding="utf-8"))
+PY
+compact --quiet >/dev/null
+chk "un evento anterior (sin quita_retomar) no toca la marca" "1" "$(sin_retomar "$A")"
+chk "y si se aplico" "1" "$(linea "$A" | grep -c "_revisar: ${FUT}_" || true)"
+
+echo "== 19. 'Esperando a' y 'Aparcado hasta' aparcan el pendiente de la linea =="
+marcado
+estado 2026-10-16-esp "Esperando a proveedor (revisar $FUT) — orquestador: leer su respuesta ($A). Aparte, $B."
+OUT=$(marcar "$M/sessions/2026-10-16-esp.md")
+chk "lo dice" "1" "$(printf '%s\n' "$OUT" | grep -c "⏳ $A: bloqueado, espera a proveedor hasta $FUT")"
+chk "bloqueado por quien y con su fecha" "1" "$(linea "$A" | grep -c "_bloqueado: proveedor_ — _revisar: ${FUT}_" || true)"
+chk "sin _retomar" "0" "$(sin_retomar "$A")"
+chk "el segundo id de la linea no se toca" "0" "$(linea "$B" | grep -c '_bloqueado:\|_revisar:' || true)"
+chk "segunda pasada: callada" "" "$(marcar "$M/sessions/2026-10-16-esp.md")"
+marcado
+estado 2026-10-16-apa "Aparcado hasta $FUT — demo: medir ($A). Hoy no hay nada."
+marcar "$M/sessions/2026-10-16-apa.md" >/dev/null
+chk "aparcado: _revisar sin bloquear" "1" "$(linea "$A" | grep -c "_revisar: ${FUT}_" || true)"
+chk "aparcado: no bloquea" "0" "$(linea "$A" | grep -c '_bloqueado:' || true)"
+chk "aparcado: sin _retomar" "0" "$(sin_retomar "$A")"
+fixture
+estado 2026-10-16-cer "Esperando a dev (revisar $FUT) — demo: p-0000000000 cerrado; sigue medir ($A)."
+marcar "$M/sessions/2026-10-16-cer.md" >/dev/null
+chk "salta el id cerrado y aparca el que sigue" "1" "$(linea "$A" | grep -c '_bloqueado: dev_' || true)"
+
+echo "== 20. con datos que no cuadran avisa y no toca nada =="
+fixture
+estado 2026-10-16-pas "Esperando a dev (revisar $HOY) — demo: medir ($A)."
+chk "fecha que ya llego: avisa" "1" "$(marcar "$M/sessions/2026-10-16-pas.md" | grep -c "⚠ $A: la linea de estado dice $HOY")"
+chk "y no bloquea" "0" "$(linea "$A" | grep -c '_bloqueado:' || true)"
+estado 2026-10-16-dif "Esperando a dev (revisar $FUT) — demo: revisar ($F)."
+chk "otro _revisar futuro: avisa" "1" "$(marcar "$M/sessions/2026-10-16-dif.md" | grep -c "⚠ $F: .*tiene _revisar 2026-10-30")"
+chk "y lo conserva" "1" "$(linea "$F" | grep -c '_revisar: 2026-10-30_' || true)"
+chk "sin cuarentena" "0" "$(cuarentena)"
+
+echo "== 21. un paso bloqueado: no se marca si la espera sigue viva; con la fecha pasada si =="
+fixture
+detras "$A" " — _bloqueado: dev_"
+detras "$B" " — _bloqueado: dev_ — _revisar: 2026-10-10_"
+ficha 2026-10-16-blo "hacer $A."
+chk "sin _revisar: avisa" "1" "$(marcar "$M/sessions/2026-10-16-blo.md" | grep -c "⚠ $A: esta _bloqueado")"
+chk "sin _revisar: sin marca" "0" "$(sin_retomar "$A")"
+ficha 2026-10-16-ven "mirar si ya llego $B."
+marcar "$M/sessions/2026-10-16-ven.md" >/dev/null
+chk "_revisar pasado: se marca" "1" "$(sin_retomar "$B")"
 
 echo
 echo "pass=$pass fail=$fail"

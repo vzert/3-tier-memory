@@ -1,8 +1,8 @@
 import io, sys
 # Snippet con paso ajeno (2.63.43, auditoria de 101 fichas del 2026-10-22). Cada mutacion apaga una
 # pieza y su aserto tiene que caer: (1) paso_ajeno.py, que lee el trabajo de la sesion y las otras
-# ventanas; (2) checkpoint-audit.py, los avisos snippet.titulo_paso / paso_no_trabajado /
-# paso_otra_ventana; (3) checkpoint-close-guard.sh, que pasa el transcript y lleva el aviso a la
+# ventanas; (2) checkpoint-audit.py, los avisos paso_no_trabajado / paso_otra_ventana
+# (snippet.titulo_paso se retiro en 2.79.0); (3) checkpoint-close-guard.sh, que pasa el transcript y lleva el aviso a la
 # revision del cierre.
 #
 # Uso: m_paso_ajeno.py <fichero> <mutacion>
@@ -10,8 +10,8 @@ import io, sys
 # Cada sustitucion tiene que calzar EXACTAMENTE una vez; si no, imprime 0 -> SIN PROBAR.
 M = {
     # paso_ajeno.py
-    "ajeno-cierre-cuenta": [("                        if TRABAJO.search(cmd) and not en_cierre:",
-                             "                        if TRABAJO.search(cmd):")],
+    "ajeno-cierre-cuenta": [("                        if i in hecho and not en_c:",
+                             "                        if i in hecho:")],
     "ajeno-mensaje-cuenta": [('                if b.get("type") == "tool_use" and b.get("name") in HERRAMIENTAS_ACCION \\',
                               '                if b.get("type") == "tool_use" \\')],
     "ajeno-sin-ventana": [("                    or ahora - _epoch(r, mtime) > horas * 3600:",
@@ -22,12 +22,18 @@ M = {
     "ajeno-memoria-otra-cuenta": [("                        and not _es_memoria((b.get(\"input\") or {}).get(\"file_path\")):",
                                    "                        and True:")],
     "ajeno-cualquier-proyecto": [('glob.escape(base) + "*"', '"*"')],
+    # 2.70.0: recibir un id en los extras del snippet no es trabajarlo; el audit bloquea desde
+    # DESDE_PASO_PROPIO; un id del hilo propio no es ajeno.
+    "ajeno-extras-cuentan": [("                    if paso_recibido is not None and k == primero and i not in paso_recibido:",
+                              "                    if False:")],
+    "audit-no-bloquea": [("            bloquea = fecha_ficha >= DESDE_PASO_PROPIO", "            bloquea = False")],
+    "hilo-exige-ocupado": [('            orden = [p for p in orden if p["id"] not in ocupados]', "            pass")],
+    "audit-hilo-no-libra": [("for i in ids_paso if propio and not propio[i][0] and i not in del_hilo]",
+                             "for i in ids_paso if propio and not propio[i][0]]")],
     # checkpoint-audit.py
     "audit-sin-paso-no-trabajado": [("            elif ajenos:", "            elif False:")],
     "audit-ilegible-afirma": [("            if propio is None:", "            if False:")],
     "audit-sin-otra-ventana": [("            if choques:", "            if False:")],
-    "audit-titulo-sin-liga": [("            ligados = any(", "            ligados = False and any(")],
-    "audit-sin-titulo-paso": [("            if ligados:", "            if True:")],
     # checkpoint-close-guard.sh
     "guard-sin-ajeno": [("        if avisos_ajeno:", "        if False:")],
     "guard-sin-transcript": [('                           + (["--transcript", tpath] if tpath else []),',

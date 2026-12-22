@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.130.0] - 2026-12-22
 `repair-dualwrite` leia como pendiente cualquier fila de tabla del mensual, tambien las de las
 tablas que algunas sesiones dejan debajo («Entregado esta sesion» con `Trabajo | Resultado |
 Sesion`, «Actualizados» con `Pendiente | Cambio`). Cada fila, cabecera incluida, salia GRAVE "no se
@@ -19,6 +19,1168 @@ danado.
   con `|` crudo). Solo la fila corta de pendientes sale GRAVE, `unrepairable=0`, `--apply
   --fix-pipes` deja el fichero igual, y una fila sin cabecera sigue sin adivinarse. Con el codigo
   anterior fallan tres de los cinco asertos (`unaligned_rows=5`, `unrepairable=1`).
+
+## [2.129.0] - 2026-12-22
+`platforms` volvio a rojo en Windows al juntar 2.117.0 (#133) y 2.127.0 (#142): `test-scan-secrets-cache`
+exige que `scan-secrets.py` → `dir_estado()` sea la carpeta de `tomados.ruta_marcas()`, y ya no lo era.
+
+### Fixed
+- `dir_estado()` lee `HOME` primero, como `ruta_marcas()` y los hooks. En Windows `expanduser` ignora
+  `HOME` y toma `USERPROFILE`: las dos funciones daban carpetas distintas. En Linux y macOS nada cambia.
+- `test-scan-secrets-cache.sh` reproduce el caso en Linux: un `expanduser` que no lee `HOME`. Mutacion
+  `estado-sin-home`.
+
+## [2.128.0] - 2026-12-21
+Integra cuatro PR que solo chocaban con main en la version y el CHANGELOG: #129, #130 y #131
+(migrar-tier2), #132 (candado de run-tests) y #133 (test-step8-tomados en Windows). Cada uno conserva
+su entrada abajo, con la version que traia.
+
+### PR #129 (era 2.109.0)
+`/migrar-tier2-3t` mandaba texto de `_learnings.md` al fichero equivocado. `destino_de()` solo miraba
+`<!-- regla: -->` y el primer `[[learnings/x]]` de la linea, y nunca el enlace propio con que abre
+una linea de indice (`- [Titulo](learnings/x.md) — ...`). Medido en otro proyecto el 2026-12-09:
+14 de 63 lineas migrables iban a un tema ajeno (el citado de paso) y 153 de 156 lineas con solo
+enlace propio salian `no-migrable`, aunque su fichero existia.
+
+#### Fixed
+- `migrar-tier2.py`: el destino de una linea de `_learnings.md` es su enlace propio
+  `[T](learnings/x.md)`. Sin el, en un punto de lista manda el `[[...]]` final (donde lo ponen
+  `learning.add` y la orden de enlace) y en una fila de tabla la primera celda-enlace.
+  El enlace propio vale tambien con `./learnings/x.md` y con `learnings/x.md#ancla`.
+- `migrar-tier2.py` `titulo()`: no corta dentro de un enlace `[texto](ruta)`. Con un titulo de
+  enlace largo, el corte caia dentro y la linea acortada perdia su ruta; ahora el enlace queda
+  entero aunque la linea pase del limite. El defecto ya existia, pero el arreglo anterior hace
+  migrables muchas lineas que abren con enlace propio, y es ahi donde aparece.
+- `test-migrar-tier2.sh` seccion 11: enlace propio + `[[otro]]` de paso, solo enlace propio, punto
+  del Quick Reference que termina en `Ver [[tema]]`, una fila de tabla de control, `#ancla`, `./`
+  y un titulo de enlace largo. Cinco mutaciones nuevas en `m_migrar_tier2.py`.
+
+### PR #131 (era 2.112.0)
+#### Fixed
+- `migrar-tier2.py --aviso` ignoraba un `--destinos` mal formado y salia 0 sin decir nada
+  (p-d55711dd7d). Ahora valida la lista como el plan, tambien sin carpeta de memoria y con un
+  prefijo que casa con dos lineas largas de `_learnings.md`, y escribe el mismo error por stderr
+  (`migrar-tier2: --destinos: ...`). Sigue saliendo 0: un aviso no tumba el arranque, y el
+  arranque de sesion no pasa `--destinos`.
+
+### PR #130 (era 2.110.0, va dentro de #131)
+`migrar-tier2.py` dejaba lineas largas de `_learnings.md` sin ninguna via soportada, y al migrar
+filas de una tabla sin cabecera escribia etiquetas falsas en Tier 3. Medido el 2026-12-09 en un
+proyecto real: 59 lineas atrapadas (filas de tabla sin enlace y parrafos de secciones legacy
+fechadas) y unas 330 etiquetas falsas en unos 175 topics tras un solo `--apply` de 2.89.0.
+
+#### Fixed
+- `cabecera_de_tabla()` solo toma la primera fila del bloque `|` como cabecera si la sigue una fila
+  separadora (`|---|`). Antes, en la tabla de Topic Files (sin cabecera) la primera fila es una
+  regla, y cada celda movida se escribia como `> **<regla ajena entera>:** texto`. Sin cabecera, la
+  cita va sin etiqueta. Una tabla con `|---|` sigue llevando el nombre de su columna.
+- Un parrafo de prosa de una seccion `## ` (`**Titulo.** cuerpo`, sin vineta) ya es migrable, con
+  o sin enlace propio. No cuentan los encabezados (un `## ` largo es el ancla de
+  `learning.patch --seccion`), las tablas, citas, comentarios, lineas sangradas, bloques de codigo,
+  el preambulo antes del primer `## ` ni Quick Reference, Topic Files y Related. El aviso de
+  arranque cuenta lo mismo.
+- Si el corte del titulo deja fuera el enlace de la linea (un parrafo con `[[learnings/x]]` en el
+  caracter 1277), el enlace se anade al final de la linea corta, o de la ultima celda recortada:
+  la linea no pierde su destino.
+
+#### Added
+- `--destinos <tsv>`: filas `<prefijo><TAB><topic>` que dan destino a lineas largas sin enlace. La
+  linea acortada lleva `[[learnings/<topic>]]` en la misma escritura y con el mismo respaldo.
+  Sale 2 sin escribir con un TSV mal formado (sin TAB, `<topic>` sin cambiar, topic inexistente,
+  prefijo de menos de 8 caracteres o que casa con dos lineas largas). Un prefijo que ya no casa
+  solo avisa, asi que la misma lista se puede pasar otra vez.
+- El dry-run imprime, bajo cada fila de tabla o parrafo sin enlace, la fila lista para el TSV
+  (`    destino (fila para --destinos, cambia <topic>): ...`). `/migrar-tier2-3t` la ensena, pide el
+  topic a la persona y repite el dry-run con `--destinos` antes del si. Sus bloques de Step 1 y
+  Step 3 pasan la lista (`--destinos`) cuando existe, y Step 0 borra la de una corrida anterior.
+- Una linea con TAB: la fila propuesta usa solo el texto antes del primer TAB (un campo del TSV no
+  puede llevarlo); si ese trozo no da un prefijo unico, no hay fila.
+- `test-migrar-tier2.sh` secciones 11 y 12 (la 12 ejecuta los bloques de la plantilla) y un caso
+  de cabecera en la 9. Con el `migrar-tier2.py` de
+  2.89.0 (y su plantilla) fallan 30 comprobaciones.
+
+### PR #132 (era 2.114.0)
+El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas las suites.
+
+#### Fixed
+- `tools/run-tests.sh` ya no quita el candado de una corrida viva desde otro espacio de pids
+  (`p-d4a09292da`). Caso real, 2026-12-09: el sandbox de codex (bwrap `--unshare-pid`) comparte
+  `/tmp` con el anfitrion. Dentro, el pid de una corrida viva del anfitrion no existia: `kill -0` lo
+  dio por muerto, le quito el candado y dejo escrito su propio pid, 2, que en el anfitrion es
+  kthreadd; las corridas del anfitrion lo quitaban luego por «reusado». Dos suites a la vez y un
+  mutation-check de 7,6 h. Volvio a pasar el 2026-12-11, con la suite de otra rama. Ahora el
+  candado guarda tambien el espacio de pids de su dueno (`ns`), y el dueno toca un `latido` cada 2 s.
+  Si el dueno muere sin soltarlo (kill -9), su latido, que lo ve en su espacio, quita el candado. Al
+  salir, una corrida suelta el candado solo si es suyo por pid Y por espacio: en dos sandboxes el
+  mismo numero (2, el del bwrap) es de procesos distintos, y una corrida que esperaba borraba al
+  morir el candado vivo de la otra.
+  - Mismo espacio, o sin `/proc/self/ns` (macOS, Git Bash): como antes.
+  - Desde el espacio raiz, un candado de otro espacio: se busca en `/proc` el proceso de ese
+    espacio con ese pid de dentro (`NSpid`); si esta, se espera, sin comparar su hora (un dueno en un
+    sandbox con el `/proc` del anfitrion guarda la de otro proceso); si no, se quita. Un
+    candado sin `ns` cuyo pid y hora casan con un proceso anidado es de una corrida vieja dentro de
+    un sandbox: se espera.
+  - Desde dentro de un sandbox no se ven los demas espacios: un candado de otro espacio, o sin `ns`
+    (del anfitrion con una version vieja), se espera y nunca se quita, tampoco con el latido parado:
+    un dueno congelado (Ctrl-Z al grupo) y uno muerto con todo su sandbox se ven igual, y robar al
+    congelado dejaria dos corridas a la vez (decision del usuario, d214). El aviso dice como quitarlo
+    a mano si su dueno ya no existe.
+- `tools/test-run-tests.sh`: seccion nueva. Lector en un sandbox: dueno vivo con `ns`, dueno vivo
+  sin `ns`, latido viejo (espera y dice como quitarlo a mano), latido fresco (y al matar al lector,
+  con el mismo pid que el dueno, el candado ajeno sigue) y dueno muerto con kill -9 cuyo latido
+  quita el candado. Lector en el anfitrion (solo en el espacio raiz; si no,
+  SKIP): dueno vivo en un sandbox, ese dueno muerto, dueno viejo sin `ns` dentro de un sandbox, y
+  dueno vivo en un sandbox sin `/proc` propio.
+  Mas dos asertos: el dueno guarda su `ns` y su latido. Crea el otro espacio con `unshare -Urpf` o
+  con un bwrap (el del PATH o el que trae codex); sin ninguno, SKIP. Los candados de prueba que
+  imitan a una corrida de hoy llevan `ns`, asi la suite tambien pasa dentro de un sandbox. Contra el
+  `run-tests.sh` de 2.103.0 fallan 18 asertos.
+- `tools/mutation-check.sh`: once mutaciones nuevas del espacio de pids y del latido; las de
+  «candado muerto bloquea» y «pid reusado espera» apuntan a las lineas nuevas.
+
+#### Limites
+- Los turnos de la cola no guardan su espacio de pids: un sandbox puede borrar el turno vivo de
+  una corrida del anfitrion y desordenar la cola. El candado sigue dejando una corrida a la vez.
+- Un candado sin `ns` (de una version vieja) cuyo dueno murio no lo quita un lector dentro de un
+  sandbox: un sandbox no quita un candado que no ve como suyo (decision del usuario, d214). Lo
+  quita la siguiente corrida del anfitrion, o a mano: el aviso dice como.
+- Si muere el sandbox entero de un dueno (con su latido), un lector dentro de otro sandbox espera
+  hasta que una corrida del anfitrion lo quite (al momento) o alguien lo borre a mano; el aviso
+  dice como.
+
+### PR #133 (era 2.117.0)
+`test-step8-tomados.sh` en verde en Windows. Tras 2.104.0 (el aviso del Step 8), platforms en main
+(run 49135746772) daba 4 fallas de 15 en Windows: la prueba aislaba el home con `HOME`, pero
+`tomados.ruta_marcas` usaba `os.path.expanduser("~")`, que en Windows ignora `HOME` y toma
+`USERPROFILE`; y la prueba calculaba la ruta esperada en forma de Git Bash (`/tmp/...`) mientras
+Python la ve nativa (`C:\...`).
+
+#### Fixed
+- `tomados.ruta_marcas` y la carpeta de sesiones de `marcar-retomar.py` leen `HOME` si esta puesto,
+  como el hook `tomado-por.sh` (`$HOME/.claude/projects`), y normalizan la ruta con `abspath`.
+- `test-step8-tomados.sh` codifica el proyecto y compara las rutas de la seccion 8 en forma nativa
+  en Windows (`cygpath -w`), la misma que ve el hook con el cwd nativo de Claude Code.
+## [2.127.0] - 2026-12-21
+El arranque de sesion tardaba 7-9 s con memorias grandes y se cortaba a los 10 s: medido en uso real, el
+9,3 % de los arranques de 30 dias (90 de 969) empezo sin reglas ni avisos. El tiempo estaba en tres
+scripts que releian o recalculaban de mas. La salida no cambia.
+
+### Changed
+- `scan-secrets.py`: un prefiltro salta el texto que no puede contener ningun patron, y una cache salta
+  los archivos que ya salieron limpios. Un patron nuevo o editado sin literal declarado apaga el
+  prefiltro entero y se barre todo. La cache va por ruta, tamano, mtime, ctime e inodo, y se tira si
+  cambia el script.
+- `journal-compact.py`: al buscar un pendiente en los mensuales solo parsea las filas que citan su id.
+- `journal-compact.py` y `learnings-migracion.py`: el primer bloque de codigo se busca una vez por
+  archivo, no una vez por regla.
+
+### Added
+- `THREET_SCAN_CACHE=0` apaga la cache y el prefiltro de `scan-secrets.py`: el barrido de antes.
+- `tools/bench/`: compara dos versiones del plugin (misma salida, `ident.py`; tiempo, `hooks_paired.py`)
+  sobre memorias sinteticas (`mkfixture.py`). Comandos en `tools/bench/README.md`.
+- `test-scan-secrets-cache.sh`, `test-monthly-rows-solo.sh`, `test-regla-reescribible.sh` y 21 casos en
+  `mutation-check.sh`.
+
+### Notas
+- Cambia una garantia: `scan-secrets.py` escribe su cache aun con `--count` o en seco. Va en
+  `~/.claude/projects/<proyecto>/.scan-secrets-cache.json`, nunca en `memory/`, y no guarda texto ni
+  secretos. En Windows la cache va apagada a proposito: ahi Python da la fecha de creacion como ctime, y
+  una edicion con el mtime restaurado pasaria sin verse. El prefiltro si corre.
+- Arranque completo, mediana de 15 rondas intercaladas en una maquina Linux con carga, sobre copias de
+  memorias reales: 3,6 a 2,1 s (28 MB), 8,9 a 3,1 s (59 MB) y 9,6 a 2,7 s (95 MB). La de 95 MB no llega a
+  la meta de 2,5 s que nos pusimos. Una memoria pequena no cambia (1,5 s). El primer arranque tras
+  actualizar llena la cache: 8,5 a 4,1 s (59 MB, 5 rondas). macOS y Windows: sin medir.
+- Esas memorias y los registros de uso real son privados. Con memorias sinteticas, que cualquiera puede
+  generar (`mkfixture.py` y `hooks_paired.py --target session-start --reps 15`): L, 9,9 a 3,5 s; XL, 11,9
+  a 4,1 s.
+- Misma salida que 2.124.0 en 13 casos por memoria, sobre 4 memorias (`tools/bench/ident.py`); 2.125.0 y
+  2.126.0 no tocan esos scripts. Los comparadores de hooks por evento y de `/checkpoint-3t` aun no estan en
+  `tools/bench/`.
+
+## [2.126.0] - 2026-12-21
+`hilo_objetivo` lleva el tema del mensaje de bandeja que abrio la sesion (`p-bc86e28041`, F4 del
+plan de hilos). `_tema_bandeja` exigia `<id>.md` y `bandeja_tema` en el mismo tool_result, y en 8
+de 19 sesiones reales de un proyecto del usuario la ficha salia `bandeja: <id>` sin tema aunque la
+sesion habia leido el mensaje: el id iba en el tool_use (un `cat` por SSH), salia despues del
+frontmatter, sin `.md` (`=== <id>`) o en un listado `<id> | bandeja_tema: X`. Ademas tomaba el
+primer tema que hubiera detras del id, y ese podia ser el del archivo siguiente.
+
+### Fixed
+- `_tema_bandeja` vale, en este orden: el tema en la misma linea del id (una palabra); el de un
+  frontmatter, si la mencion es cabecera (`<ruta>/<id>.md`, `=== <id>`; no dentro de un campo
+  `bandeja_*:` de otro mensaje), entre las dos solo hay lineas `---`, `bandeja_*:` o vacias, y el
+  tool_use no nombra solo otros `<id>.md`; o, si el tool_use nombra N archivos `<id>.md` (o
+  `<id>*.md`) y la respuesta trae N temas al principio de linea, el del lugar del id. Lee tambien las lineas numeradas de Read. Si nada cuadra, no adivina.
+- Medido en 1392 lecturas (un id de bandeja en una transcripcion; 523 ids distintos) de 119
+  transcripciones de ese proyecto. Las 313 lecturas que salen con tema, con el codigo viejo o el
+  nuevo, se compararon con el `bandeja_tema` real: 257 bien y 0 mal (2.103.0: 107 bien y 39 mal).
+  De las primeras ordenes de bandeja, 19 de 19 con su tema (antes 11). 28 lecturas que el codigo
+  viejo acertaba sin evidencia quedan sin tema.
+
+### Added
+- `test-hilo-objetivo.sh` seccion 7b (19 casos; 11 caen sobre 2.103.0) y 16 mutaciones
+  `objetivo-bandeja-*` en `tools/mutaciones/m_hilo.py`.
+
+## [2.125.0] - 2026-12-20
+`snippet.tarea_principal` ya no frena un `Proximo paso` que cita el mismo pendiente que la `Tarea
+principal:` y, ademas, su plan. Medido en un proyecto del usuario (2026-12-07 a 2026-12-20): de 41
+cierres con el check en SALTADO, 4 eran este caso. El agente solo copio el plan a la linea, sin cambiar
+la tarea ni el estado.
+
+### Fixed
+- El plan del `Proximo paso` no cuenta como «otra cosa» si el paso cita un pendiente que la `Tarea
+  principal:` ya cita. Un paso que cita solo un plan, u otro pendiente, sigue frenando.
+
+Repetidos los 20 cierres reales de esa regla: dejan de frenar los 4 falsos y 2 mas en los que la regla
+disparo por el plan. En esos 2 el agente mejoro el estado al corregir, pero esta regla no es la que
+detecta ese defecto. Ningun otro bloqueo cambia.
+
+## [2.124.0] - 2026-12-19
+El hook de cierre callaba si no reconocia la ficha, y el snippet no se pegaba: la plantilla manda
+esperar a que el hook lo pida. El hueco es de 2.33.0, pero se noto a diario desde el 2026-12-18, cuando
+los agentes pasaron a escribir la ficha por Bash en vez de con Write. Medido en un proyecto del usuario:
+426 cierres desde el 2026-11-20, 31 sin snippet, 23 de ellos por este hueco (16 el 2026-12-19).
+
+### Fixed
+- `checkpoint-close-guard.sh` resuelve `$PWD`, `$(pwd)`, `$HOME` y `$CLAUDE_PROJECT_DIR` en la ruta de la
+  ficha (14 de los 23).
+- Con un `/checkpoint-3t` y sin ficha reconocida, la busca por el `session_id` de su frontmatter: el
+  script dentro de un bucle, o un segundo checkpoint que no lo vuelve a correr (9 de los 23). No la toma
+  si sigue con el placeholder de Step 8 o no cambio desde que empezo el checkpoint: va a la mitad.
+- Si Step 8b corrio y tampoco aparece, bloquea una vez y pide la ruta literal, en vez de callar.
+
+Repetidas 859 paradas reales: las 23 se detectan, y las que ya se revisaban no cambian.
+
+## [2.123.0] - 2026-12-19
+`_revisar` admite una hora (`_revisar: 2026-12-18 10:30_`) y la ficha guarda el `session_id` de la
+sesion que retoma. Los pide un servicio que cada 15 minutos despierta los pendientes que vencen.
+
+### Added
+- `pendiente.add`, `pendiente.window` y `pendiente.block` aceptan `--revisar "AAAA-MM-DD HH:MM"` (hora
+  local). El emisor y el compactador rechazan una hora irreal. `_creado` y `_retomar` siguen sin hora.
+- `marcar-retomar.py` la acepta en la linea de estado: `Esperando a <quien> (revisar AAAA-MM-DD HH:MM)`.
+- `stamp-hilo.py` escribe `retoma: <session_id>` junto a `hilo_retoma`, si la ficha anterior lo tiene.
+- `test-revisar-hora.sh`. Su caso 4 recorre las regex de `_revisar:` de bin/ y falla si una no ve la hora.
+
+### Fixed
+- Cinco lectores exigian `_` justo tras la fecha: con hora, el pendiente quedaba «sin fecha» en
+  silencio. Los que trabajan por dia ignoran la hora.
+
+Un compactador anterior a esta version manda a cuarentena un evento con hora: actualiza todas las
+instalaciones que escriben en la misma memoria antes de usarla.
+
+## [2.122.0] - 2026-12-19
+Lo que espera a otra persona queda con fecha en `_revisar` y sin `_retomar`. Antes, un pendiente
+marcado en un cierre y bloqueado despues conservaba la marca con la fecha de aquel dia, y quien lee
+solo los campos lo veia como «toca hoy» sin nada que hacer. Dos casos reales de otro proyecto: uno
+bloqueado una hora despues de marcarlo, y otro al dia siguiente que llevaba casi dos meses asi.
+
+### Changed
+- `pendiente.block` y `pendiente.window` quitan `_retomar` si la linea queda con un `_revisar`
+  posterior a la fecha del evento. Los eventos llevan `quita_retomar`; los anteriores, sin ese
+  campo, se aplican como antes.
+- `marcar-retomar.py` (Step 8a2) lee tambien la linea de estado: con `Esperando a <quien> (revisar
+  F) — …` bloquea el pendiente hasta F, y con `Aparcado hasta F — …` le pone esa ventana, si no lo
+  estaba ya (`⏳`). Si la fecha ya llego o el pendiente tiene otro `_revisar` futuro, solo avisa.
+- `marcar-retomar.py` no marca un paso `_bloqueado` cuya espera sigue viva. Con el `_revisar` ya
+  pasado si lo marca: el paso es mirar si llego lo que esperaba.
+
+Las marcas que ya existen en pendientes bloqueados no se limpian solas.
+
+## [2.107.0] - 2026-12-10
+`test-checkpoint-close-guard.sh` fallaba en macOS desde 2.99.0 (platforms en main): el bash 3.2
+de macOS entregaba roto el JSON de los casos MCP, escrito con comillas escapadas dentro de `"$(…)"`,
+y `json.loads` fallaba en cinco casos. Solo cambia la prueba; el plugin no cambia de conducta.
+
+### Fixed
+- Los casos MCP de la guarda de trabajo posterior guardan su JSON en variables y lo pasan ya
+  expandido. En bash 5 cada entrada sale identica byte a byte a la de antes.
+
+## [2.105.0] - 2026-12-10
+`test-tomado-por.sh` en verde en macOS y en Windows. Tras 2.88.0, el job de macOS de platforms en main fallaba
+con «rc=0 sin linea de resumen»: los 42 asertos pasaban, pero el bash 3.2 de macOS imprimia
+«Terminated: 15 sleep 600» al matar, en el trap de salida, el `sleep` que hace de pid vivo, y esa
+linea salia DESPUES de `RESULTADO`.
+
+### Fixed
+- El `sleep` que hace de pid vivo se lanza fuera de la tabla de trabajos de la shell
+  (`VIVO=$(sh -c 'sleep 600 >/dev/null 2>&1 & echo $!')`): el trap lo sigue matando y bash ya no
+  avisa de su fin. Las demas pruebas de bin/ y tools/ que lanzan un `sleep` de fondo lo matan con
+  `kill` y `wait … 2>/dev/null`, que calla ese aviso; esta era la unica que lo mataba en el trap sin `wait`.
+- En Windows fallaban los 3 asertos «cierre (prompt)»: el helper `prompt()` pasaba el texto como
+  argumento a python3 y Git Bash convierte un argumento que empieza por `/` en una ruta de Windows,
+  asi que `/checkpoint-3t` no llegaba como tal. Ahora va por stdin, que no se convierte (un prompt
+  real llega asi, por el stdin del hook). Simulando esa conversion en Linux, la prueba vieja da esas 3
+  fallas y la nueva 42/42.
+
+## [2.104.0] - 2026-12-10
+El cierre avisa si el `Proximo paso` que elige ya lo trabaja otra ventana viva (`p-f6e7be7f35`,
+sobre el «tomado por» de 2.88.0). Antes el snippet podia mandar a la sesion siguiente a un pendiente
+que otra ventana tenia marcado en `.tomados.json`, y nadie lo veia hasta que la otra llegaba.
+
+### Added
+- `tomados.consulta` y `tomados.ruta_marcas`: leen las marcas sin tomar el candado ni escribir, y
+  devuelven `⚠ tomado por: p-…, el Proximo paso, lo trabaja la ventana viva «<nombre>» desde las
+  <hora>` por cada id del paso que tenga marcado otra sesion viva. No cuentan la marca propia (por
+  el `session_id` de la ficha; sin el no consultan), la de una sesion muerta ni la de una que ya
+  cerro con session.add. Falla abierto.
+- `marcar-retomar.py` (Step 8a2) llama a la consulta con los ids del paso. Solo avisa: la marca
+  `_retomar` y el codigo de salida no cambian.
+- `test-step8-tomados.sh` (15 asertos; 4 caen sobre 2.88.0) y 7 mutaciones en
+  `tools/mutaciones/m_step8_tomados.py`.
+
+## [2.103.0] - 2026-12-10
+El repo es publico y entradas viejas del CHANGELOG nombraban proyectos privados del usuario y su
+nombre de pila, igual que comentarios, plantillas, textos de prueba y fixtures (`p-77b0a5fc34`).
+El plugin solo cambia de texto, no de conducta; `tools/run-tests.sh` corre una prueba nueva.
+
+### Fixed
+- CHANGELOG: 52 lineas con el nombre de un proyecto, y 10 que nombraban una instalacion por el
+  nombre de su producto, dicen ahora «un proyecto del usuario» (o «proyecto A», «B»... en la tabla
+  de 2.11.0, que compara varios); 57 lineas con el nombre de pila, con o sin tilde, dicen «el usuario». Sin reflujo: el archivo conserva sus lineas
+  y las citas literales de `tools/recall-bench` siguen en su sitio. Las versiones viejas siguen en
+  el historial de git; el historial no se reescribio.
+- Comentarios y textos de prueba de `checkpoint-close-guard.sh`, `journal-compact.py`,
+  `paso_ajeno.py`, `pendientes_afines.py`, `test-learning-retire.sh`, `test-learning-update.sh` y
+  `tools/mutaciones/m_learning_retire.py`, y los fixtures `cierre-5790b9f2` y `cierre-9ce2e917`.
+  Donde el codigo citaba esa instalacion por el nombre del producto (`journal-compact.py`,
+  `print-pendientes-alcance.py`, `repair-plans-index.py`, `test-anchor-heal.sh`) dice ahora
+  `proyecto-agentes`, como los `proyecto-edge` y `proyecto-docs` que ya usaba. El producto, sus
+  agentes y su variable de entorno se siguen llamando por su nombre.
+- El nombre de pila del usuario sale de 31 ficheros mas (comentarios, plantillas de
+  `/checkpoint-3t`, textos y etiquetas de prueba, y la del caso que usa `tools/mutation-check.sh`).
+  Queda solo, en minusculas, en el patron `ESPERA_OK` de `pendientes_afines.py`, que reconoce esa
+  palabra en las notas: quitarla cambiaria que esperas detecta, y el usuario decidio dejarla.
+
+### Added
+- `tools/test-sin-nombres-privados.sh`, en `tools/run-tests.sh`: falla si un fichero trackeado
+  nombra un proyecto de la lista. La lista no va en el repo: se lee de `NOMBRES_PRIVADOS` o de
+  `$XDG_CONFIG_HOME/3-tier-memory/nombres-privados.txt` (fuera del repo; si esta dentro, falla). Sin lista
+  sale SKIP. Antes de buscar planta un nombre en un temporal y exige encontrarlo.
+
+## [2.99.0] - 2026-12-09
+El aviso de trabajo posterior al checkpoint (H6, 2.73.0) cuenta las escrituras por MCP
+(`p-7dfbd3f709`, opcion A de la decision d79). Medido en uso real: una sesion cambio produccion con
+siete `chatbase_update_source` despues de su checkpoint y el aviso salio solo por un Bash de backup.
+
+### Changed
+- `checkpoint-close-guard.sh` → `es_trabajo`: una herramienta `mcp__<servidor>__<nombre>` aplicada
+  (con resultado y sin error) cuenta como trabajo si el PRIMER verbo conocido de su nombre (partido
+  por `_`, `-`, `.` y camelCase) es de escritura: update, create, delete, send, publish, upload,
+  archive, add, set… Si es de lectura (get, list, search, read, query…), no cuenta. El nombre del
+  servidor no se lee.
+- Sin verbo conocido (opcion B, decision del supervisor): `execute_workflow` (correr un flujo de n8n)
+  cuenta siempre; cualquier otra cuenta si su entrada trae `method: POST|PUT|PATCH|DELETE` y esa
+  peticion no va a GraphQL. El metodo se lee dentro de un texto (`method: 'POST'` en un codigo) o
+  como clave de la entrada (`{"method": "POST"}`). `run` y `execute` no son verbos de escritura:
+  medido el 2026-12-07 en transcripciones reales (el corpus crece, y una sesion reanudada se cuenta
+  dos veces), hay ~400 llamadas a `execute` de la API de Cloudflare y ~25 % escriben; el resto son GET
+  o POST a GraphQL, y contarlas todas daria unos 300 avisos de mas. Con la regla de la entrada
+  cuentan esas escrituras, ~40 `execute_workflow` y ~400 `javascript_tool` del navegador que hacen
+  fetch con un metodo que escribe (en la muestra, correr, archivar o cambiar flujos de n8n).
+
+### Limites conocidos
+- Una herramienta generica que escribe sin `method:` en su entrada (un `exec` de SQL, un cliente con
+  `.post(` ) no cuenta.
+- GraphQL se reconoce por la palabra `graphql` a menos de 120 caracteres del `method:`; una mutacion
+  GraphQL no cuenta.
+- `tabs_create_mcp` (abrir una pestana del navegador) cuenta: un aviso de mas posible. Lo mismo un
+  nombre con `pin`, `label` o `post` como sustantivo.
+## [2.97.0] - 2026-12-09
+`test-expire-reopen.sh` con fechas relativas a hoy: la suite tenia una bomba de tiempo.
+
+### Fixed
+- El pendiente "nuevo" del fixture llevaba `_creado: 2026-09-10` fijo y la prueba lo caduca con
+  `--days 90`: el 2026-12-10 UTC cumplio 91 dias y la suite fallo ("el nuevo sigue", "indice byte a
+  byte"), en el CI de main y de todos los PR. Con la hora de Mexico aun pasaba, por eso no se vio en
+  local. Ahora es hoy menos 10 dias.
+- El `_revisar` "futuro" del caso de la valvula era `2027-01-01` y habria fallado igual desde esa
+  fecha. Ahora es hoy mas un ano.
+
+## [2.91.0] - 2026-12-07
+`learning.retire --motivo duplicada|superada` exigia `--por N`, el numero de la regla que queda. Un
+topic escrito con vinetas no tiene numeros: `--por` no podia nombrar esa regla y el compactador iba a
+cuarentena («no hay regla #N»). En el proyecto que lo reporto hubo que retirar 3 vinetas duplicadas como
+`obsoleta`, que no era el motivo real (`p-38dff6817d`).
+
+### Added
+- `learning.retire --por-prefijo P`: nombra la regla que queda por el inicio de su texto, igual que
+  `--match-prefix` (sin enfasis, sin mayusculas). Tiene que casar una sola regla del mismo topic,
+  distinta de la que se retira y viva; si no, cuarentena `ambiguous`, `ciclo` o `no-anchor`, sin
+  escribir nada. La marca dice `por #N` si la regla es numerada con un numero unico (la misma
+  marca que `--por N`), y si no `por «P»`, con P sin enfasis, comillas invertidas, parentesis,
+  comillas angulares ni corchetes, y cortado a 80 caracteres. `--por` y `--por-prefijo` no van juntos; `obsoleta`
+  no lleva ninguno.
+- `test-learning-retire.sh` seccion 16 (roja antes del arreglo) y 3 mutaciones en
+  `m_learning_retire.py`: sin comprobar que sea otra regla, que sea una sola o que siga viva.
+  `/consolidate-3t`, `/checkpoint-3t` y el pie del recall nombran `--por-prefijo`.
+
+## [2.89.0] - 2026-12-07
+El aviso de arranque `BACKFILL PENDIENTE` contaba las sesiones ya cerradas con `/checkpoint-3t`.
+El checkpoint sella `session_id` en la ficha, pero no escribe en `.backfill-progress.json`, y el
+aviso solo leia ese fichero. Despues `/backfill-3t` no encontraba nada que importar, porque si lee
+el sello. Medido en este repo el 2026-12-07: el aviso decia 28 y solo 7 estaban pendientes de verdad.
+
+### Fixed
+- `session-start.sh` descuenta las transcripciones cuyo id esta sellado en el frontmatter de una
+  ficha de `memory/sessions/`. Usa el mismo patron y la misma ventana de 600 caracteres que
+  `match-session-file.py`, y solo cuenta el sello dentro del frontmatter: un `session_id:` citado
+  en el cuerpo no silencia una sesion. Una ficha que no se puede leer no descuenta su sesion; si falla el bloque entero, no descuenta ninguna.
+- `test-session-start-json.sh` seccion 3c: ficha sellada, id solo en el cuerpo, sin rastro, y el
+  caso todo resuelto.
+
+## [2.88.0] - 2026-12-07
+«Tomado por» (`p-fdfc2fa06c`, C1 de `plan-tomado-por`): cuando dos ventanas vivas del mismo proyecto
+trabajan el mismo pendiente, ahora lo saben las dos. La que llega recibe «⚠ tomado por: p-… lo
+trabaja también la ventana <nombre> desde las <hora>»; la que ya estaba recibe, una sola vez por
+ventana, «⚠ te lo tomaron: la ventana <nombre> tomó p-… a las <hora>; lo que haga ahí es suyo».
+Solo avisa, nunca bloquea. Medido el 2026-12-05 en 395 sesiones de una maquina: 3 choques reales,
+uno con daño (una sesion borro el pool de prueba de otra que lo tenia); la que borro habia tomado
+el pendiente primero, por eso el aviso llega tambien a la que ya estaba (decision d24).
+
+### Added
+- `bin/tomados.py` y el hook `bin/tomado-por.sh` (UserPromptSubmit y PostToolUse de
+  Bash|Edit|Write|MultiEdit|NotebookEdit|Skill). La marca vive fuera de memory/, en
+  `~/.claude/projects/<proyecto>/.tomados.json`, con un candado y escritura atomica porque la
+  escriben varias sesiones a la vez.
+- Marca lo mismo que cuenta como trabajo `paso_ajeno.trabajo_propio`: el id en el prompt (de un
+  snippet `Retomamos:`, solo la tarea recibida, no los extras), un `pendiente.add`/`update`/`resolve`
+  que salio bien, y un Edit/Write con el id en la ruta, fuera de memory/ y de un temporal (regla de
+  2.77.0). Leer, grep, relate, block, window, retomar, marcar-retomar, un commit, un mensaje de otra
+  sesion o un update que fallo no marcan. Como en `trabajo_propio`, nada de lo que se hace en el
+  turno de `/checkpoint-3t` (tecleado o lanzado con la herramienta Skill) marca, hasta el siguiente
+  prompt: el cierre corrige y cierra pendientes ajenos, y eso es ordenar, no trabajar. Las marcas
+  que la sesion ya tenia siguen hasta su `session.add`; un `session.add` que salio bien las quita
+  (archivo `.tomados.cerradas.json`). Lo destapo el replay de las transcripciones reales: en el
+  caso 12 un solo Bash del cierre hacia `resolve` y `session.add`, y el aviso salia otra vez.
+- Vida: la sesion vive si su `pid` en `~/.claude/sessions/*.json` (archivo interno de Claude Code,
+  sin documentar) vive; sin ese archivo, o en Windows, si se movio en las ultimas 2 h. Una marca de
+  una sesion muerta se borra.
+- `test-tomado-por.sh`: los casos 3, 7, 12 y 13 de la medicion, reconstruidos como eventos de hook
+  con ids inventados; 8 procesos que marcan a la vez; falla abierto; lo que no marca; el cierre.
+  Contra 2.77.0 falla en 22 de 42 asertos (los otros 20 esperan silencio). Doce mutaciones nuevas
+  en `tools/mutation-check.sh` (`m_tomados.py`). En Windows Python escribe CRLF (2.83.0): dentro de la prueba, `python3`
+  sale sin `\r`; con la salida en CRLF simulada en Linux pasa entera. Ademas, un replay local de las transcripciones
+  reales de los cuatro casos (no publicado: son datos privados) da los avisos a las horas de la medicion
+  del plan, con unos segundos de diferencia: caso 3, la que llega a las 00:00:58 y la que borro despues a las 00:02:41;
+  caso 7, las dos a las 06:05; caso 12, 21:59:37 y 00:52:40; caso 13, 21:47:27 y 21:51:04.
+
+### Limites
+- No ve otra maquina (el VPS) ni una sesion que trabaja sin nombrar el id. Un pid reutilizado hace
+  pasar por viva a una sesion muerta. Una sesion cerrada sin `/checkpoint-3t` cuyo archivo de pid ya
+  no existe cuenta como viva hasta 2 h tras su ultimo movimiento.
+- Un pane abierto antes de actualizar el plugin no carga el hook nuevo: el aviso sale en las
+  sesiones que arrancan despues.
+- No avisa antes de borrar (C2, decision d29: no por ahora).
+
+## [2.87.0] - 2026-12-07
+Dos ajustes de `snippet.tarea_principal` (2.79.0), decididos por el usuario (d93, d94). La regla
+frena el cierre de una sesion cuyo `## Como retomar` no nombra bien la tarea principal del hilo.
+
+### Changed
+- Empate de fechas (`p-30c927d042`, d93): con un hijo del hilo aparcado y otro esperando que
+  vuelven la misma fecha, la linea de estado puede empezar por `Aparcado hasta` o por `Esperando a`.
+  Hasta 2.86 solo pasaba `Aparcado`, por el orden alfabetico de `estado_hilo`, que ahora devuelve
+  tambien `empates` (las formas de todos los hijos que vuelven esa fecha).
+- `cerrada` sin `sigue` (`p-ab7bf93ed0`, d94): `Tarea principal: <recibido> — cerrada.` sin un
+  `sigue <id>` frena si el recibido esta cerrado y otro pendiente del hilo sigue abierto; la
+  correccion propone `cerrada; sigue <id>`. Con el hilo cerrado, `cerrada.` sola sigue pasando. Solo
+  aplica a un recibido con id `p-`: con el recibido abierto, o con un plan como recibido (sin id
+  `p-`), no frena, porque un `cerrado` que habla de otra cosa (una fase) no es el estado de la tarea.
+- Plantilla `checkpoint-3t-step8.md`: las dos reglas, donde describe lo que exige el audit.
+
+### Tests
+- `test-tarea-principal.sh`: 13 asertos nuevos (53 en total); 4 rojos contra 2.83.0 y verdes con
+  el cambio. Mutaciones `tp-empate-primero`, `tp-empate-cualquier-fecha`, `tp-cerrada-sin-sigue`,
+  `tp-cerrada-rec-abierto`, `tp-cerrada-plan`, `tp-cerrada-mayuscula`; `tp-hijo-antes` sigue la linea nueva.
+
+## [2.84.0] - 2026-12-07
+La orden de enlace que imprime `migrar-tier2.py` (2.78.0) lleva `[[learnings/<topic>]]` para que la
+persona ponga el topic. Si se corria sin cambiar `<topic>`, `learning.patch` la aceptaba y el indice
+quedaba con un enlace roto (`p-ea6b380abe`).
+
+### Fixed
+- `learning.patch` rechaza un `--nuevo` que lleve `[[learnings/<topic>` sin cambiar (tambien con
+  alias, `[[learnings/<topic>|x]]`). El emisor sale con error y no escribe evento; el compactador
+  pone en cuarentena un evento escrito a mano con ese texto. Un `--viejo` con el marcador si pasa:
+  es lo que arregla un enlace que ya se rompio.
+- `test-learning-patch.sh` seccion 10 y 2 mutaciones nuevas en `m_learning_patch.py` (una en el
+  emisor y otra en el compactador). `/migrar-tier2-3t` avisa del rechazo.
+
+## [2.83.0] - 2026-12-07
+Arreglo de una prueba de 2.79.0 en Windows. platforms.yml sobre c16e78f fallo en windows-latest:
+`test-tarea-principal.sh` comparaba «ninguno» con «ninguno\r». En Windows Python escribe CRLF y el
+`read` de bash deja el `\r` pegado al ultimo campo. El codigo que la prueba comprueba
+(`snippet.tarea_principal`, `PLANTILLA`) no cambia.
+
+### Fixed
+- `test-tarea-principal.sh`: el script que lee los marcadores de la plantilla escribe con
+  `newline='\n'`. Un aserto nuevo lo comprueba en Linux con un `sitecustomize` que pone la salida en
+  CRLF, como Windows: rojo antes del arreglo, verde despues. Mutacion `marcadores-crlf`.
+
+## [2.79.0] - 2026-12-06
+F5 del plan de hilos, entrega 2 (`p-891d36d7bd`; diseno `research/diseno-cierre-hilos-f3` §6-§8,
+decisiones 3 y 6 del usuario del 2026-12-02). La entrega 1 (2.76.0) dio al cierre la linea
+`Tarea principal:` y las lineas de estado, pero nada las exigia: un cierre podia seguir sin nombrar
+la tarea recibida (H2) o decir `Ninguno` con trabajo aparcado (H1).
+
+### Added
+- `checkpoint-audit.py` → `snippet.tarea_principal`, que **bloquea** (`SALTADO`) en fichas desde
+  2026-12-07 cuando la ficha recibio un paso (`hilo_paso`) o guarda su primera orden
+  (`hilo_objetivo`) y: el bloque no lleva `Tarea principal:` con el hilo abierto; la linea no cita el
+  `hilo_paso` sellado; `cerrada; sigue <id>` apunta fuera del hilo; el `Proximo paso` cita otra cosa
+  y la tarea principal no lleva estado con fecha; la linea de una sola forma dice `Ninguno` con un
+  pendiente abierto del hilo, no nombra la tarea principal, o no lleva el estado y la fecha del
+  pendiente del hilo que vuelve antes; o `Tarea principal:` trae el texto de la plantilla. El hilo
+  sale del sello de la ficha (`hilo_paso`, `hilo_hoy`, `hilo_trabajados`, `hilo_planes`, lo nacido
+  en la sesion), no del snippet. Para `sigue <id>` vale tambien un pendiente ligado al recibido por
+  `_relacionado`.
+- `pendientes_afines.py`: funciones puras `miembros_abiertos`, `vuelta`, `estado_hilo` y
+  `revisar_tarea_principal` (reciben la lista de pendientes: el replay les pasa el estado de la fecha).
+- El prompt del recordatorio de calendario (Step 8c) lleva `Tarea principal: … (<id>)`, y
+  `recibido()` corta el campo en `Contexto:` y `Comprueba:`: antes los ids de `Comprueba: … Despues:
+  p-…` entraban en `hilo_paso`.
+- `test-tarea-principal.sh` (contra 2.76.0 caen sus asertos nuevos; los que pasan alli son de no
+  regresion) y `tools/mutaciones/m_tarea_principal.py` (una mutacion por pieza, todas caen).
+  `ver también p-…` en el `Proximo paso` es una referencia, no otro objetivo. La plantilla sin
+  rellenar se reconoce por sus marcadores: cualquier `<…>` de varias palabras y los de una palabra
+  que usan las plantillas (`<hilo>`, `<id>`, `<plan>`…), no cualquier `<palabra>`: `<head>` en un
+  snippet real no es plantilla (revisores r1 y r2). La prueba lee los marcadores de la plantilla.
+
+### Changed
+- Una linea de estado con el texto de la plantilla sin rellenar (`<quién>`, `[[sessions/<ficha>]]`,
+  `AAAA-MM-DD`) ya no es una linea de estado (`snippet.proximo_paso` SALTADO).
+
+### Removed
+- `snippet.titulo_paso` (aviso desde 2.63.43): con el cierre nuevo el titulo nombra el hilo y el
+  paso puede ser otra cosa (caso 3 del diseno). Lo sustituye `snippet.tarea_principal`. Fuera
+  tambien de la revision del cierre, de `test-paso-ajeno.sh` y de sus dos mutaciones.
+
+### Limites
+- Replay con el estado de la fecha de cada cierre (eventos del journal de otro proyecto hasta su
+  checkpoint; `research/evidence-auditoria-hilos-2026-11-27/f5_replay_tarea_principal.py` y `.out`):
+  los 25 casos de `cases_hilo.json` (17 sustituidos, 8 «Ninguno» aparcados) bloquean su cierre real
+  (en los sustituidos es trivial: ningun cierre anterior a 2.76.0 trae `Tarea principal:`) y aceptan
+  un cierre nuevo que el propio script arma con el estado del hilo (sintetico, no escrito por un
+  agente). De los 159 cierres «Ninguno» (158 en la auditoria: una ficha del
+  2026-11-27 se escribio despues de medirla), los 46 «todo
+  cerrado» siguen en «Ninguno» en 43; los 3 restantes, revisados a mano, si tenian trabajo del hilo
+  abierto (2 los bloquea el check). De los 98 «aparcado con fecha», el hilo ve trabajo abierto en 43
+  (23 de 31 desde el 12-nov): las fichas anteriores no tienen `hilo_trabajados` (2.70.0) y 34 de los
+  47 restantes de esa epoca citan pendientes de otras fichas. Las 15 de «espera» y «otra sesion»
+  salen «Ninguno» con la definicion de hilo de 2.70.0. El check solo bloquea fichas con sello.
+- Limite conocido, aceptado por el usuario (d57): el criterio de cierre de F5 pedia que los 97
+  «Ninguno» con trabajo aparcado salieran «Aparcado hasta»; el replay da 43 de 98. Las fichas
+  anteriores al 11-nov no tienen los campos del sello (`hilo_trabajados`, 2.70.0) y el check no
+  puede ver su hilo. Se mide en F7 del plan, con fichas escritas despues de esta version.
+
+## [2.78.0] - 2026-12-06
+Una linea vieja de `_learnings.md` fuera del Quick Reference (las secciones `## <tema>` con
+vinetas) no se podia corregir por el journal. Para que `migrar-tier2` moviera 8 lineas sin enlace,
+otro proyecto tuvo que editar el indice a mano y luego `--reseal` (`p-f559de70c1`, reportado por
+otra sesion).
+
+### Added
+- `learning.patch --seccion "<Titulo>" --match-prefix P --viejo ... --nuevo ...` cambia un trozo
+  exacto de una linea de la seccion `## <Titulo>` de `_learnings.md`. Tiene las mismas guardias que
+  los otros dos selectores. El titulo casa entero: `Despliegue` no es `Despliegue avanzado`. La
+  busqueda no sale de esa seccion. Se niega si la seccion no existe, si el titulo sale dos veces, o
+  si es Quick Reference (para eso esta `--quickref-prefix`), Topic Files o Related. `seccion` no va
+  con `topic` ni con `quickref_prefix`. El emisor imprime `l-indice`. El compactador lo comprueba
+  todo otra vez.
+- El dry-run de `migrar-tier2.py` imprime, debajo de cada linea de `_learnings.md` que no apunta a
+  ningun fichero, la orden `learning.patch` que le anade `[[learnings/<topic>]]`: con
+  `--quickref-prefix` en el Quick Reference y con `--seccion` en otra seccion. La orden se comprueba
+  con las funciones del compactador antes de imprimirla. Solo `<topic>` lo elige la persona. La
+  linea va aparte y sangrada, asi que la plantilla sigue agrupando los motivos igual.
+  `/migrar-tier2-3t` explica como usarla.
+- `test-learning-patch.sh` seccion 9, `test-migrar-tier2.sh` seccion 10 (de punta a punta y sin
+  nada fuera de banda) y 6 mutaciones nuevas en `m_learning_patch.py` y `m_migrar_tier2.py`.
+
+## [2.77.0] - 2026-12-05
+`hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
+porque la sesion edito, fuera de memory/, un archivo que lo cita en su texto (`p-9a91222f5c`, F1 de
+`plan-tomado-por`). Un Edit/Write cuenta solo si el id va en la RUTA del archivo (la carpeta o el
+archivo del pendiente, p. ej. `handoffs/<tema>-p-…/`) y esa ruta no es un temporal
+(`.goalspec/`, el scratchpad de la sesion, el temp del sistema: `/tmp`, en macOS el TMPDIR de
+`mktemp`, en Windows el Temp del perfil). Caso real (2026-12-05): el payload de goalspec
+y un script del scratchpad citaban `p-fdfc2fa06c` y ese pendiente entro en `hilo_trabajados` sin
+que la sesion lo tocara; en la medicion de choques, los casos 1 y 6 eran documentos de otra tarea
+que solo mencionaban el id.
+
+### Changed
+- `paso_ajeno.trabajo_propio`: la rama de Edit/Write/MultiEdit/NotebookEdit mira `file_path` (o
+  `notebook_path`), no todo el input; nuevo `_es_temporal`. Decision del usuario (d31, 2026-12-05),
+  elegida entre esta regla y otra que solo quitaba los temporales.
+- `test-paso-ajeno.sh`: el modo `edita` era un Edit de `src/app.py` con `# <id>` en el texto; ahora
+  la ruta lleva el id. Cambio a proposito: esa forma es la de una cita y ahora no cuenta (modo
+  `cita`, nuevo). Modo `temporal`, nuevo: Writes con el id en la ruta y el texto en `.goalspec/`
+  (absoluta y relativa), el scratchpad, el TMPDIR de macOS (con y sin `/private`) y el Temp
+  de Windows; cae si cualquiera de ellos cuenta. Las dos pruebas nuevas caen contra el codigo de 2.74.5 y la de `edita` cae
+  contra un arreglo que no cuenta ninguna edicion. Tres mutaciones nuevas en
+  `tools/mutation-check.sh` (`m_trabajo_edit_ruta.py`).
+- Textos que describen la regla: `stamp-hilo.py`, `pendientes_afines.py`,
+  `templates/checkpoint-3t-step8.md`.
+
+### Fixed
+- `tools/replay-trabajo-propio.py`: con el uso que documenta (`VIEJO="$(mktemp)"`) se caia, porque
+  una ruta sin `.py` no da spec; ahora carga con `SourceFileLoader`. Una transcripcion borrada entre
+  el listado y la lectura (una sesion viva) se cuenta en `desaparecidas al leer` en vez de caer.
+
+### Medido
+- Replay (`tools/replay-trabajo-propio.py` contra el `paso_ajeno.py` de origin/main, `--excluir`
+  la sesion del cambio), corpus del 2026-12-05 18:27 (-06:00), 510 transcripciones: 1473 pares
+  (transcripcion, id) trabajados antes; 55 dejan de contar; 0 nuevos. De los 55, 17 son ids de
+  prueba (`p-a0000000…`, `p-0123456789`, `p-ffffffffff`…).
+- Clasificacion a mano (dos revisores leyeron cada caso en su transcripcion) de los 31 pares de
+  archivos del proyecto que contaban solo por una edicion: 21 citas, 7 trabajo real y 3 dudosos.
+  Los otros 19 pares de ese corpus eran temporales.
+- Choques entre sesiones (`medir_choques.py` de la medicion de `plan-tomado-por`, 400 sesiones): los
+  candidatos bajan de 15 a 13; salen los casos 1 y 6 (falsos) y siguen los reales 3, 7, 10 y 12.
+
+### Limites conocidos
+- Deja de contar 6 trabajos reales y 3 dudosos de esos 31: sesiones que avanzaron un pendiente
+  editando archivos cuya ruta no lo nombra, sin que el usuario lo nombrara y sin un
+  `pendiente.update`/`resolve` fuera del cierre. El usuario lo eligio sabiendolo (d31).
+- Un archivo cuya ruta lleva el id sigue contando aunque la edicion sea de otra tarea: 1 caso en el
+  corpus (una sesion que edito la carpeta de otra tarea con el id del pendiente en su nombre).
+- `paso_ajeno.otras_ventanas` (el aviso de "otra ventana") y `hilos_sin_reconciliar` tienen su
+  propia copia de la regla vieja (el id en cualquier parte del input); no cambian aqui
+  (`hilos_sin_reconciliar`: `p-4991dc38a9`).
+
+## [2.76.0] - 2026-12-06
+F5 del plan de hilos, entrega 1. El cierre del checkpoint cambia de forma
+(H1 y H2 de la auditoria de hilos; diseno aprobado por el usuario el 2026-12-02,
+`research/diseno-cierre-hilos-f3`). Hasta ahora, si hoy no habia nada que hacer, el cierre decia
+`Ninguno — …` aunque el hilo tuviera trabajo aparcado con fecha, y cuando la tarea recibida quedaba
+aparcada otro pendiente subia a `Proximo paso` y el snippet dejaba de nombrarla.
+
+### Changed
+- El cierre de una linea empieza por el estado de la tarea principal: `Aparcado hasta AAAA-MM-DD —
+  …`, `Esperando a <quien> (revisar AAAA-MM-DD) — …`, `Lo lleva otra sesión — … en
+  [[sessions/<ficha>]]`, o `Ninguno — <hilo> cerrado: …` solo si del hilo no queda nada abierto.
+  `checkpoint-audit.py` acepta las cuatro (`pendientes_afines.forma_una_linea`; sin tildes ni
+  mayusculas, la palabra primera). Cada una lleva su dato: `Aparcado hasta` la fecha justo detras,
+  `Esperando a` su `revisar AAAA-MM-DD`, `Lo lleva otra sesión` la ficha `[[sessions/<ficha>]]` con
+  nombre; sin el, o con otra etiqueta del snippet (`Proximo paso:`) escondida debajo, tambien tras
+  una vineta, no es el caso 5 (adversario externo, dos rondas antes de publicar). Les aplica las guardias que hasta ahora solo miraban `Ninguno`:
+  `snippet.hilo`, `snippet.sigue_abierto`, `snippet.ninguno_defecto`, `snippet.ninguno_bloqueo` y
+  `snippet.ninguno_plan_activo`. Antes, `Aparcado hasta …` salia SALTADO en `snippet.proximo_paso`.
+- El snippet lleva una linea nueva, `Tarea principal: <tarea> (<id>) — <estado>`, debajo de
+  `Retomamos:` (Step 8 de la plantilla). `stamp-hilo.py` sella `hilo_paso` desde ella y guarda el
+  `Proximo paso` recibido en un campo nuevo, `hilo_hoy`, cuando es otra cosa. Sin la linea, el sello
+  es el de siempre. Antes, en el caso 3 del diseno, el sello tomaba el pendiente secundario como paso
+  recibido.
+- Los que preguntan «¿esto lo recibio la sesion?» leen `hilo_paso` y `hilo_hoy`
+  (`pendientes_afines.recibidos_sello`): el hilo (`pendientes_afines.hilo`), `marcar-retomar.py` (la
+  marca `_retomar` consumida), `snippet-vigente.py`, `snippet.paso_no_trabajado` del audit y el mod
+  pendientes (`pendientes-ahora.py`, con caida a `paso` si el 3-tier-memory instalado es anterior;
+  el mod sube a 0.3.3 para que las instalaciones lo reciban).
+- `checkpoint-close-guard.sh`: un Edit que solo toca `Tarea principal:` tambien pide la revision del
+  cierre (`MARCAS_EDIT`). Sus consejos de rehacer el paso proponen la linea de estado.
+- Con el estado `cerrada; sigue <id>` la tarea principal es el id que sigue
+  (`pendientes_afines.tarea_viva`): el cerrado no se sella ni dispara el aviso de snippet viejo.
+- Los consejos (`corrige`) del audit que proponian `ninguno — …` para trabajo aparcado o de otra
+  sesion (`snippet.proximo_paso` por espera de uso, `paso_compartido`, `paso_no_trabajado`,
+  `paso_otra_ventana`, `ninguno_plan_activo`) proponen ahora la linea de estado.
+- `print-como-retomar.py` no cambia: ya imprimia cualquier linea sin bloque como el caso 5.
+
+### Pruebas
+- `test-linea-estado.sh` nueva, en rojo contra 2.74.4. `test-marcar-retomar.sh` seccion 12-bis
+  (2 asertos, rojos antes) y `test-hilo-propio.sh` (la linea de estado que piden los avisos se
+  acepta). 20 mutaciones nuevas (`m_linea_estado.py`).
+
+### Limites
+- Nada bloquea todavia que el cierre lleve `Tarea principal:`, ni que esa linea cite el paso
+  sellado: eso es `snippet.tarea_principal`, la entrega 2 de F5. Tambien quedan para la entrega 2:
+  retirar `snippet.titulo_paso`, la linea `Tarea principal:` en el prompt del recordatorio de
+  calendario, y el replay sobre los cierres reales.
+- Un Edit que cambia solo la linea de estado (sin `## Como retomar` ni `Tarea principal:` en el
+  texto nuevo) no dispara la revision del cierre; con `Ninguno` pasaba igual.
+
+## [2.75.0] - 2026-12-05
+`/consolidate-3t` dejaba de servir en un topic escrito en vinetas o en pasos: de 71 pares de un
+proyecto real, 2 eran duplicados. Los otros 69 eran pasos de una lista, keywords sueltas, filas de
+ejemplo o registros de paginas distintas, y volvian a salir en cada corrida (`p-544eefaf58`,
+`p-f9023cb1b1`, reportados por otra sesion).
+
+### Fixed
+- `consolidate-aviso.py --pares/--json` aparta un par con un lado de menos de 6 palabras
+  distintas (`MIN_PALABRAS`). "Embed 1 → index 0" contra "Embed 2 → index 1" daba parecido 1.0.
+  El corte va despues de puntuar, para no cambiar el IDF del topic. Esos pares van a la lista
+  `cortos` (con id y titulos, para revisarlos) y se cuentan en `pares_cortos`. Un par corto cuyos
+  dos lados tienen las mismas palabras, numeros incluidos, sigue en `pares`: una regla corta
+  copiada dos veces es un duplicado (lo encontro el adversario externo).
+- `--descartar` toma un candado (`.consolidate-descartes.json.lock`, mkdir; se quita solo a los
+  60 s): dos llamadas a la vez ya no se pisan. Sin candado en 5 s, aborta sin escribir.
+  Medido sobre el proyecto real: 26 de los 69 pares falsos caen; los 2 duplicados reales (15 a 23
+  palabras por lado) y el par 376/409 de este repo siguen saliendo.
+- Dos listas numeradas que reinician en el mismo fichero daban el par "#6 contra #6", y el texto de
+  un lado tapaba al otro. La segunda aparicion se llama `6(2)`. El conteo de crecimiento y H11 no
+  cambian.
+
+### Added
+- `consolidate-aviso.py --descartar <id>… --nota "<motivo>"`: registra en
+  `memory/.consolidate-descartes.json` los pares que se juzgaron y no son duplicados. El par se
+  guarda por la huella del texto de sus dos lados (espacios colapsados): reformatear no lo reabre,
+  cambiar una palabra si. Un id que no esta entre los pares de hoy aborta sin escribir. Un fichero
+  roto vale como vacio: los pares vuelven a salir. `--pares` y `--json` cuentan los descartados en
+  `pares_descartados`, y cada par trae ahora su `id` y el titulo de cada lado.
+- `/consolidate-3t` Step 1 dice cuando descartar un par. `/audit-3t` informa `pares_cortos` y
+  `pares_descartados` junto a `pares`. `/migrate-learnings-3t` (criterio c2) usa los mismos pares,
+  asi que un par descartado ya no lo bloquea.
+- `test-consolidate-aviso.sh` secciones 8b y 8c (30 asertos) y 11 mutaciones nuevas en
+  `m_consolidate.py`.
+
+## [2.74.5] - 2026-12-04
+`hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
+que un `pendiente.update`/`resolve` solo cita en su texto, ni el de un evento que fallo
+(`p-547f1cfa5d`). Antes bastaba con que el id apareciera en el comando. Caso real (2026-12-04): un
+`pendiente.update` de otro id fallo por un argumento de mas (`--detalle`) y citaba `p-fdfc2fa06c`
+en su `--text`; ese pendiente entro en `hilo_trabajados` y en los extras del snippet sin que la
+sesion lo tocara.
+
+### Fixed
+- `paso_ajeno._trabajo_de`: de un `update`/`resolve` cuenta su `--id` literal si journal-emit lo
+  imprimio solo en su linea o si la salida no trae un error; con `--id $VAR` (un bucle, una
+  variable), cada id que la salida imprime solo en su linea. Un id que el comando solo cita no
+  cuenta: un `--type`/`--id` dentro del valor entre comillas de otra opcion (`--text "… --id p-X"`)
+  o del cuerpo de un heredoc que no va a un shell (`python3 - <<'EOF'`) es texto; los de
+  `bash <<EOF`, `ssh h <<EOF` y `ssh h '…'` si son ordenes. Cada `--id` va con el `--type` de su
+  misma orden (el comando se parte en `;`, `&&`, `||`, `|` y saltos de linea fuera de comillas), en
+  cualquier orden de opciones. Un update/resolve tras `false &&` o antes de `|| true`/`|| :` cuenta
+  solo si imprimio su id: sin esa linea no se sabe si corrio ni si fallo. Error = la salida trae una de estas lineas (`journal-emit: <motivo>`, `journal-emit.py: error:`, `Traceback`, `No such file or
+  directory`, `command not found`). Las lineas `journal-emit: …` que journal-emit imprime sin fallar
+  (avisos, y `vecinos …`, `learnings/<topic>.md …`, `la regla ya tiene …`, `--todas sigue sin …` de
+  un `learning.add`/`patch` en el mismo Bash) no cuentan como error. Un `--id` de otro tipo en el mismo comando (`relate`, `block`…)
+  no cuenta aunque se imprima. La decision espera al `tool_result` del comando.
+- Medido el 2026-12-04 sobre las transcripciones locales, por id: de 18 `--id` literales cuya salida
+  no trae la linea del id ni un error, 16 van en un comando con `/dev/null`; por eso basta el `--id`
+  literal sin error. (La primera version decia "8 de 49", contado por comando; el adversario externo
+  no pudo reproducirla.)
+- Una orden sin `--type` hereda el del update/resolve anterior solo si llama a journal-emit o
+  empieza por una variable (`$E --id X`); `echo --id p-X` no.
+- Limites declarados: un fallo con su salida tirada sin `|| true` (`… 2>/dev/null; otra`) no deja
+  nada que leer y cuenta como exito; con `--id $VAR`, un id que otra orden del comando imprime solo
+  en su linea (un `printf`, un `grep -o`) tambien cuenta (0 casos en las transcripciones locales).
+- Replay con `tools/replay-trabajo-propio.py` (nuevo): `paso_ajeno.py` de `origin/main` (2.74.4)
+  contra el de 2.74.5, sobre las transcripciones locales `~/.claude/projects/*/*.jsonl` del
+  2026-12-05 08:17 -06:00 (506 transcripciones, `--excluir` la de la sesion que hizo el cambio: sus
+  ids son de prueba). De 1460 pares (transcripcion, id) trabajados, 43 dejan de contar y ninguno entra
+  nuevo. Revisados uno por uno: 42 solo citaban el id (en un `--text`, una `--nota`, un `sed`, el
+  otro lado de un `pair` de un bucle, un heredoc de python que edita un test, la salida de un
+  `grep -o`) y 1 era el `--id` de un evento que fallo. El corpus crece con cada sesion: la cifra vale
+  con esa fecha; la herramienta la imprime en su primera linea.
+- `hilos_sin_reconciliar` no cambia: sigue contando como reconciliado cualquier id que un
+  update/resolve nombre.
+
+### Tests
+- `test-hilo-propio.sh` seccion 3c (21 asertos, con el caso real, y una guardia que lee cada print a
+  stderr de `journal-emit.py` y exige que ninguno calce como error). `tools/mutaciones/m_trabajo_id.py`:
+  16 mutaciones, las 16 caen. `ajeno-cierre-cuenta` (m_paso_ajeno.py) apunta a la linea nueva.
+
+## [2.74.4] - 2026-12-04
+El sello (`stamp-hilo.py`) y el aviso de snippet viejo aceptan una linea `Proyecto: …` justo
+delante de `Retomamos:` (`p-4f193d27aa`). Es la forma del prompt del recordatorio de calendario
+(Step 8c). Dos sesiones reales de otro proyecto abrieron asi, recibieron un paso con id y quedaron sin `hilo_paso`.
+
+### Fixed
+- `pendientes_afines.snippet_de_transcripcion`: con `Proyecto: …` y `Retomamos:` en la linea
+  siguiente, devuelve el snippet desde `Retomamos:`, tanto en un mensaje pegado como en el argumento
+  de un comando. `Proyecto:` sin `Retomamos:` debajo, o un `Retomamos:` mas abajo de otro texto,
+  siguen sin ser snippet. Medido sobre las dos transcripciones reales: antes `NONE`, ahora el id
+  del paso que recibieron.
+- `test-hilo-hermanos.sh` seccion B3 (8 asertos, 5 en rojo antes del cambio) y 2 mutaciones nuevas
+  (`sello-sin-proyecto`, `sello-proyecto-entero`).
+- `snippet-vigente.py` (el aviso de UserPromptSubmit «SNIPPET POSIBLEMENTE VIEJO») tenia el mismo
+  hueco: un prompt de calendario que citaba un pendiente ya cerrado no avisaba. Ahora lee el prompt
+  desde `Retomamos:` con la misma funcion, tambien como argumento de un comando.
+  `test-snippet-vigente.sh` seccion 13c (7 asertos, 4 en rojo antes) y 2 mutaciones nuevas
+  (`vigente-sin-proyecto`, `vigente-comando-sin-proyecto`).
+- `pendientes_afines.primera_orden` (F4, `hilo_objetivo`): un comando cuyo argumento es `Proyecto: …`
+  + `Retomamos:` ya no cuenta como orden `comando`; es un snippet, como en el sello. Aserto nuevo en
+  `test-hilo-objetivo.sh` (rojo con la linea vieja) y mutacion `objetivo-comando-sin-proyecto`. Los
+  docstrings de `stamp-hilo.py`, `snippet-vigente.py` y `pendientes_afines.py` y el Step 2 de
+  `checkpoint-3t.md` nombran la forma nueva.
+
+## [2.74.3] - 2026-12-03
+Solo pruebas. `test-hilo-objetivo.sh` (nueva en 2.74.0) fallaba en Windows en 1 aserto, medido en el
+workflow `platforms` de 2.74.0 (47153468355): `recortado a 200 caracteres con …` salia `200|�`.
+
+### Fixed
+- `obj` y el chequeo del recorte imprimian el `…` con `python3` sin fijar la codificacion; en Windows
+  sale en cp1252 como un byte suelto. Ahora corren con `PYTHONUTF8=1 PYTHONIOENCODING=utf-8`, como
+  los helpers que arreglo 2.74.1. Reproducido en Linux con `PYTHONIOENCODING=cp1252`: antes el
+  mismo `200|�`, ahora 26/26.
+
+## [2.74.2] - 2026-12-03
+`hilo_planes` (el plan que la sesion ejecuto, `paso_ajeno.planes_editados`) ya no cuenta un Bash que
+solo LEE el plan (`p-c5754b857b`, revisor externo de 2.70.0). Antes bastaba con que el comando
+nombrara `memory/plans/<plan>.md` y tuviera una escritura en cualquier parte: `cat plan > /tmp/x`
+metia el plan en el hilo de la sesion siguiente.
+
+### Fixed
+- `paso_ajeno._bash_escribe_plan`: con `>`, `>>`, `tee`, o como ultimo argumento de `cp`/`mv`/`scp`/
+  `rsync`, el plan cuenta solo si es el destino, escrito tal cual o como `$P`/`${P}` cuando el
+  comando guarda la ruta en una variable de shell (`P=memory/plans/x.md; echo >> "$P"`). Con `sed -i`, `open(` o `.write` el destino no se
+  lee del comando (la ruta puede ir en una variable), y nombrar el plan sigue bastando: de mas,
+  nunca de menos. `hilos_sin_reconciliar` no cambia (su aviso de mas con `cat plan > otro` ya
+  estaba declarado).
+- Replay sobre 482 transcripciones locales: de 634 pares (Bash con escritura, plan nombrado), 43
+  dejan de contar. Revisados uno por uno: todos leen o citan el plan (`git add`, `grep`, `awk`,
+  `wc`, la ruta dentro del texto de un heredoc). La primera version perdia una escritura real (un
+  `scp` al plan del VPS); de ahi la forma de copia.
+
+### Tests
+- `test-hilo-propio.sh` seccion 3b (12 asertos, por `stamp-hilo.py` -> `hilo_planes`): 5 lecturas
+  que no cuentan, 7 escrituras que si. Con el codigo anterior caen las lecturas.
+- `tools/mutaciones/m_plan_destino.py`: 5 mutaciones, las 5 caen.
+- Repetido el replay con 485 transcripciones (sesiones que siguieron abiertas): los casos nuevos que
+  dejan de contar tambien son `git add` o citas.
+
+## [2.74.1] - 2026-12-03
+`platforms` seguia en rojo en Windows desde el 2026-10-29 por dos suites (`test-learning-patch`: 6
+fallos, `test-snippet-vigente`: 1). Una era solo de la prueba; la otra escondia un fallo real del hook
+en Windows (`p-7e33fb0d71`).
+
+### Fixed
+- `snippet-vigente.py` lee stdin en UTF-8. El hook lo llama con `python3 -I`, que ignora
+  `PYTHONUTF8`/`PYTHONIOENCODING`, y en Windows stdin se leia en cp1252: un snippet con
+  `Próximo paso:` con la tilde tal cual (sin escapar en el JSON) no se revisaba. Diagnostico en el
+  runner de Windows: el filtro rapido del `.sh` si casaba (`CASE-OK`) y la entrada llegaba en UTF-8;
+  el que fallaba era python. Antes reconfiguraba solo stdout y stderr.
+- `test-learning-patch.sh` (`difiere`) y `test-snippet-vigente.sh` (`tilde`): su `python3` escribia
+  texto no ASCII a una tuberia sin fijar la codificacion. En Windows sale en cp1252 y la raya `—`
+  llegaba como `�`. Ahora corren con `PYTHONUTF8=1 PYTHONIOENCODING=utf-8`.
+
+### Tests
+- `test-snippet-vigente.sh` 13b: aserto nuevo que lee el JSON con `LC_ALL=C python3 -I -X utf8=0`
+  (stdin en ascii en cualquier sistema); falla sin el arreglo. Mutacion `vigente stdin sin utf8`.
+- Corrida `platforms` 47137242043 (solo el arreglo de las pruebas): `test-learning-patch` 114/114 en
+  Windows; `test-snippet-vigente` seguia en rojo, de ahi el arreglo del hook.
+
+### Limites
+- Forzar `PYTHONIOENCODING=cp1252` en Linux no es Windows: ademas tumba 3 suites que en Windows
+  pasan (`test-learning-disparadores`, `test-self-repo-command-sync`, `test-session-start-json`).
+
+## [2.74.0] - 2026-12-02
+La ficha guarda la primera orden de una sesion que no arranco con `Retomamos:`, en el campo
+`hilo_objetivo` del frontmatter. Cuarta fase (F4) del plan de hilos, hueco H3 etapa 1
+(`p-50866d76cb`), segun la tabla de primera orden aprobada el 2026-12-02 (diseno de F3, §5).
+
+Por que: la auditoria de hilos de un proyecto real midio que la mitad de las sesiones no reciben un
+paso con id. De esas, la ficha no decia cual era la tarea de la sesion: solo lo sabia la
+transcripcion, que desaparece a los ~30 dias. F5 usara este campo como tarea principal del cierre.
+
+### Added
+- `stamp-hilo.py` escribe `hilo_objetivo: "<texto>"` cuando la sesion no arranco con `Retomamos:`.
+  Una sola vez: si la ficha ya lo trae no se pisa, y un re-checkpoint no lo duplica. La linea de
+  stdout no cambia; stderr dice `objetivo=<forma>`.
+- `pendientes_afines.primera_orden()` lee la primera orden de la transcripcion:
+  - orden libre: el primer mensaje del humano, sin avisos del harness ni envoltorio de pegado;
+  - `/comando <texto>`: el texto; `/comando Retomamos: …`: nada (manda `hilo_paso`, como hoy);
+  - `/x-3t` sin texto: el comando (sesion de mantenimiento). Otro comando sin texto
+    (`/goalspec:interview` solo) se salta y cuenta la orden siguiente; si no hay, queda el comando;
+  - un comando local (`/clear`, `/model opus`) se salta: Claude Code lo anota tras un
+    `local-command-caveat` (en el proyecto medido, 8 de 8 locales lo traen y 0 de 154 del plugin);
+  - bandeja: un mensaje con el id de un mensaje de bandeja y la palabra o el enlace `/m/<id>`, o
+    `/bandeja`: «bandeja: <tema> (<id>)» si la sesion leyo el archivo del mensaje, si no «bandeja: <id>»;
+  - mensaje de otra sesion (`origin.kind == "peer"`, que llega con `isMeta` y el lector del sello
+    salta): «de <remitente>: <pedido>». Un hand-back de subagente o un `task-notification` no cuenta;
+  - un `Retomamos:` con una linea `Proyecto: …` delante: nada (es un snippet; ver Limites).
+- `valor_objetivo()`: una linea con los espacios colapsados, recortada a 200 caracteres, entre
+  comillas dobles (JSON, que YAML lee igual). Un primer mensaje con una linea `---`, `: ` o `#` no
+  corta ni rompe el frontmatter.
+- `test-hilo-objetivo.sh` (26 asertos): rojo contra 2.73.0 (19 fallos; los 7 que pasan son lo que no
+  cambia: la salida, el sello de `Retomamos:` y no pisar) y verde despues. 12 mutaciones nuevas en
+  `m_hilo.py`, todas caen.
+- Un surrogate suelto en el mensaje no tumba la escritura de la ficha (se reemplaza), y un mensaje
+  de otra sesion sin cuerpo no corta la busqueda (notas del revisor).
+
+### Medido (copias de las fichas de un proyecto real desde el 12-nov, con sus transcripciones)
+- 133 fichas: 65 con paso recibido con id, 68 sin el. De las 68, 63 reciben `hilo_objetivo`
+  (28 orden libre, 13 comando con texto, 14 bandeja —10 con tema—, 8 mensaje de otra sesion).
+- Las 5 que no lo reciben abrieron con `Retomamos:`: 2 con una linea `Proyecto:` delante (el sello
+  tampoco las reconoce), 2 cuya ficha escribio Bash y no Write (el sello las rechaza, exit 3) y 1 con
+  un paso que solo cita un plan.
+
+### Limites
+- Un snippet con una linea `Proyecto: …` delante no se sella (`snippet_de_transcripcion` exige
+  que el mensaje empiece por `Retomamos:`). F4 no lo cambia: es el sello, no la primera orden.
+- Un prompt de recordatorio de calendario que empieza por `p-…: texto` (sin `Retomamos:`) queda
+  como orden libre con el id dentro. F5 le pone `Tarea principal:` y el sello la leera de ahi.
+- El tema de bandeja es de mejor esfuerzo: sale del `tool_result` que leyo el archivo del mensaje.
+
+## [2.73.0] - 2026-11-30
+El guard de cierre (`checkpoint-close-guard.sh`) mira cada checkpoint una sola vez y avisa una sola
+vez del trabajo hecho despues. Segunda fase (F2) del plan de hilos, hueco H6, y los dos pendientes
+del fallo contrario (`p-c42ead8e3d`, `p-66dd0052b6`).
+
+Caso real (df696497, otro proyecto, plugin 2.71.0): el guard bloqueo una vez en el checkpoint y
+callo en los 6 cierres de turno siguientes, con cambios en produccion por medio (un flujo de n8n
+editado y aplicado). El usuario tuvo que preguntar «¿falta algo de tu checkpoint?». El fallo
+contrario: tras el checkpoint, un mensaje de teammate, de otra sesion o del supervisor de lookout no
+abre turno, asi que cada Stop volvia a ver la invocacion de `/checkpoint-3t` y pedia la revision del
+cierre otra vez (fa871b0c: 3 veces seguidas; 5ba4a6a1: 2).
+
+### Changed
+- El guard lee la frontera que deja cada Stop en el transcript: `system/stop_hook_summary`, con
+  `hookErrors` vacio si el turno termino y con el `reason` si un hook bloqueo. Si despues del ultimo
+  disparo ya hubo un Stop que dejo terminar el turno, ese checkpoint ya se miro y el guard calla,
+  tambien en un Stop reentrante (el que sigue a otro bloqueo posterior repetia la queja vieja). El
+  Stop reentrante de su propio checkpoint no cambia: su Stop anterior bloqueo. Un transcript sin
+  esos registros (Claude Code viejo) tampoco cambia.
+- El disparo por pendientes cerrados (`journal-emit`, `expire-pendientes --apply`) solo cuenta los
+  cambios posteriores a esa frontera. Antes, cerrar tras el cierre un pendiente ajeno volvia a
+  revisar el checkpoint entero, porque el turno acumulaba los ids de antes del cierre.
+
+### Added
+- Aviso de trabajo posterior. Si despues del cierre del ultimo checkpoint hay trabajo, el primer Stop
+  no reentrante bloquea una vez: nombra la ficha, pide decir al usuario en una linea que ese trabajo
+  falta en la ficha, y actualizarla en un turno propio al cerrar el trabajo. Pide expresamente NO
+  correr `/checkpoint-3t` en esa continuacion: ahi el guard ya no podria bloquear su cierre.
+  La marca `3t-aviso-trabajo-posterior` en el `hookErrors` del bloqueo (o en su «Stop hook
+  feedback») hace callar a los Stop siguientes; un checkpoint nuevo reinicia la cuenta.
+- Que es trabajo (`es_trabajo`):
+  - Edit/Write/MultiEdit/NotebookEdit aplicado, salvo en la memoria del plugin
+    (`memory/sessions/`, `memory/_*.md`, `pendientes/`, `learnings/`…), `.goalspec/`, el
+    scratchpad, `/tmp` y el `.claude` de la HOME. Un `.claude/` del proyecto si cuenta, y un
+    `src/memory/x.py` editado con Edit tambien (no si la ruta sigue con `sessions`, `plans`, `_`…,
+    que se toma por la memoria del plugin).
+  - Bash aplicado que cambia algo: rm/mv/cp/mkdir, `sed -i`, git commit/merge/reset/pull/stash… (no
+    `git push`: publica commits, y uno hecho tras el checkpoint ya cuenta por su commit),
+    `tee`, una redireccion (fuera de comillas y del cuerpo de un heredoc; la de su linea de apertura
+    si cuenta), curl con POST/PUT/PATCH/DELETE o con `-d`/`--data`/`-F`, `scp`/`rsync`, un deploy
+    con wrangler/vercel/…, `npm install|publish`, `gh pr create|merge`, `gh api -f`. En cualquier
+    parte del comando, tambien entre comillas: `open(…, 'w')`, `write_text(`, `method='PUT'`,
+    `requests.post(`, SQL que escribe en mayusculas (`UPDATE … SET`, `INSERT INTO`, `DELETE FROM`,
+    `ALTER/DROP/CREATE TABLE`), `systemctl restart`, `kubectl apply`, `docker compose up`.
+  - No cuenta: un tool_use sin `tool_result` o con error; un Bash que invoca
+    `journal-emit.py`/`journal-compact.py` o nombra `memory/` fuera del mensaje de un commit.
+  - Una escritura de la ficha o una reimpresion del snippet tapa el trabajo anterior.
+- `test-checkpoint-close-guard.sh`: comprobaciones nuevas con fixture sintetico (formas reales de
+  df696497) para la repeticion, el aviso unico y que cuenta como trabajo.
+  `tools/mutaciones/m_guard_una_vez.py`: 17 mutaciones.
+
+### Medicion
+- Reproduccion de cada Stop de las transcripciones reales con el guard nuevo: df696497 avisa en el
+  primer turno con trabajo (Stop de la linea 2981) y calla en los 5 siguientes. En fa871b0c y
+  5ba4a6a1 callan los 5 Stops que repetian la revision; los que siguen bloqueando reimprimen el
+  snippet o cambian pendientes (disparo nuevo).
+- Sesiones que avisarian, contadas Stop por Stop con el `es_trabajo` del guard: 8 de 284 con
+  checkpoint en un proyecto del usuario (entre ellas df696497 y da89e718, dos de las tres donde el usuario
+  pregunto «¿falta algo?»; la tercera solo leyo) y 0 de 119 en otro proyecto del usuario.
+
+### Limites
+- Un script que escribe sin esas formas (`python3 aplicar.py`), un `ssh` que cambia algo sin ellas o
+  un POST de una libreria distinta no cuentan como trabajo. Una redireccion a un archivo del
+  scratchpad nombrado con variable (`> $S/x.json`) si cuenta: un aviso de mas.
+- Formas que se cuentan mal (revisor de 2.73.0, ronda 2; ninguna rompe el criterio y un falso
+  positivo cuesta como mucho un bloqueo por checkpoint). De mas: `grep 'INSERT INTO'` o
+  `grep 'systemctl restart'` (esas formas se miran tambien entre comillas), `git stash list`,
+  `docker run --rm … cat`, `rsync --dry-run`, `(( n > 3 ))`, una consulta GraphQL de solo lectura
+  con `curl -d`. De menos: `rm`/`cp`/`mv` dentro de `ssh '…'`, `bash -c '…'` o `sh -c '…'`;
+  `curl -d@f` sin espacio y `curl --json`; SQL en minusculas; un Bash que nombra `memory/` aunque
+  tambien toque otra cosa (`sed -i … src/memory/x.py`, `git add memory/ src/a.py`).
+- `~/.claude` se compara con la HOME del proceso del hook: si las rutas de la sesion usan otra
+  HOME, un Edit ahi cuenta como trabajo.
+- El aviso sale en el primer turno con trabajo, no al final del trabajo, y no se repite: si el agente
+  no actualiza la ficha luego, nadie lo vuelve a pedir en esta version.
+- Si el agente desoye el aviso y corre `/checkpoint-3t` en la misma continuacion reentrante, ese
+  cierre no recibe la revision que bloquea (solo un `systemMessage`).
+- Si el turno del checkpoint termina antes de cerrar (un Stop que deja terminar a mitad del
+  checkpoint), lo que siga se mide como posterior.
+- `failedHookErrorIndexes` (un hook que falla sin bloquear) no se lee: si un hook que falla dejara
+  su error en `hookErrors`, esa frontera no se veria. En los transcripts locales no aparece.
+
+## [2.72.1] - 2026-11-28
+Solo pruebas. `test-fecha-ficha.sh` fallaba en Windows en 2 casos (D3 y D4), medido en el workflow
+`platforms` tras publicar 2.72.0; macOS y Ubuntu salieron en verde. El producto no cambia.
+
+### Fixed
+- `test-fecha-ficha.sh`, seccion D: las fichas se nombraban con una fecha fija que solo es la fecha
+  local de la transcripcion si el sistema aplica el huso de la prueba. Git Bash no aplica `TZ`, y
+  ahi la ficha no era la del dia de la sesion: el sello la rechazaba y el hallazgo no traia
+  comando. Ahora el dia sale de la fecha local que ve el sistema. Reproducido forzando UTC: antes
+  2 fallos, ahora 24 comprobaciones, 13 saltadas y 0 fallos; con el huso de la prueba, 44 de 44.
+
+### Limites
+- No se ha vuelto a correr en Windows: se sabra con el workflow `platforms` de esta version.
+- `platforms` sigue en rojo en Windows por dos suites anteriores a 2.72.0 (`test-learning-patch`,
+  `test-snippet-vigente`).
+
+## [2.72.0] - 2026-11-27
+La fecha de la ficha la pone un comando, y una ficha que queda sin `session_id` ya se ve en la
+auditoria del cierre. Caso real (otro proyecto, 315 fichas en la ventana): 8 fichas quedaron sin
+`session_id`. Las 8 las escribio `/checkpoint-3t` entre las 18:00 y las 24:00 hora local, con la
+fecha UTC en el nombre, que a esa hora ya es la del dia siguiente. `stamp-session-id.py` compara
+con la fecha local de la transcripcion con margen cero y rechazo las 8. La plantilla decia
+`DATE = today` y la fecha la elegia el agente: en las 8 sesiones el contexto traia la fecha local
+correcta, pero el agente venia trabajando con horas UTC (`date -u`, logs de servidores). De los 71
+checkpoints de esas horas, 63 usaron la fecha local y sellaron. El cierre solo decia el fallo en
+prosa. Primera fase (F1) del plan de hilos.
+
+### Added
+- `bin/fecha-ficha.py`: imprime `DATE=` con la fecha local de la maquina, con la misma conversion
+  que usa el sello (`fecha_local` de `stamp-session-id.py`). Con `--slug`, separa la fecha que el
+  slug traiga delante y avisa si no es la local.
+- `/checkpoint-3t` Step 1: `DATE` sale de ese comando. La plantilla dice que no se use la fecha de
+  un `date -u` ni de un timestamp UTC, y que hacer si la sesion ya cito la ficha con otra fecha.
+- `stamp-session-id.py --dry-run`: hace las comprobaciones y no escribe.
+- `checkpoint-audit.py`: hallazgo `ficha.session_id`, solo con `CLAUDE_CODE_SESSION_ID`. Con la
+  ficha ya sellada por esta sesion sale HECHO. Sin `session_id`, sale SALTADO en dos casos. Uno: el sello se puede poner (la sesion
+  escribio o edito la ficha, y su fecha cuadra); trae el comando. Dos: el sello la rechaza, pero
+  la sesion la creo con un `Write` que se aplico y su fecha esta a un dia como mucho de las fechas
+  UTC de la sesion; trae la razon y ningun comando. No hay hallazgo sin la variable, ni para una
+  ficha que la sesion no escribio, ni para una sellada por otra sesion, ni para una que el sello
+  rechaza y la sesion solo edito, ni para una con fecha a mas de un dia de las fechas UTC de la
+  sesion (auditoria retroactiva). Si no se encuentra la transcripcion, sale PARCIAL para una ficha
+  de hoy, ayer o manana. La auditoria no sella: llama al sello con `--dry-run`.
+- `test-fecha-ficha.sh` (44 comprobaciones) y 20 mutaciones en `tools/mutation-check.sh`. La prueba
+  corre los bloques del Step 1 y del Step 5c-bis extraidos de la plantilla, con un cierre a las
+  20:00 hora local. Fija el huso ella misma; donde el sistema no aplica `TZ` (Git Bash), los casos
+  que dependen del desfase se saltan y se cuentan.
+
+### Changed
+- `stamp-session-id.py`: cuando la fecha de la ficha no cae en las fechas locales de la
+  transcripcion, sella solo si se cumplen dos cosas: la fecha cae en las fechas UTC de la
+  transcripcion, tambien sin margen, y la transcripcion tiene un `Write` sobre esa ficha que se
+  aplico, con su resultado y sin error (`creo_la_ficha`, nueva en `pendientes_afines.py`; un Edit,
+  una redireccion, un Write fallido o uno rechazado no bastan). La razon sale
+  `sellada-por-evidencia-de-escritura`. El margen de la regla de fecha sigue en cero. Sobre copias
+  de las 8 fichas del caso real, 8 de 8 quedan selladas. Medido sobre 317 transcripciones y 586
+  fichas de ese proyecto, con la funcion del sello: la regla nueva anade 8 fichas, una por sesion,
+  y son esas 8; a ningun otro id le anade ninguna. Un revisor independiente rompio tres versiones
+  anteriores: la que reutilizaba el margen de un dia de `ficha_de_la_sesion`; la que aceptaba un
+  Edit como evidencia (sellaba la ficha de ayer de otra sesion en un huso al este de Greenwich,
+  donde el dia UTC de una sesion de manana es ayer); y la que contaba un Write sin mirar su
+  resultado (un Write fallido sobre la ficha de otra sesion bastaba).
+- `test-checkpoint-audit.sh` quita `CLAUDE_CODE_SESSION_ID` de su entorno: corrida suelta desde una
+  sesion de Claude Code, el hallazgo nuevo cambiaba 3 de sus resultados.
+- `/checkpoint-3t` Step 5c-bis: dice que hacer con cada razon de `stamped=0`. Antes pedia solo
+  anotarlo para el informe.
+- `checkpoint-close-guard.sh`: corre su auditoria de Step 7a sin `CLAUDE_CODE_SESSION_ID`. El
+  hallazgo nuevo depende de esa variable, y si el hook la viera y el agente no, el hook pediria en
+  cada cierre un SALTADO que la auditoria del agente no imprime.
+
+### Limites
+- La evidencia del sello es un `Write` cuyo `file_path` acaba en `sessions/<ficha>`: no mira el
+  proyecto, y un `Write` que reescribe entera la ficha sin sello de otra sesion del dia UTC tambien
+  cuenta. Una ficha con fecha UTC creada con Bash (heredoc) no se sella.
+- `ficha.session_id` no distingue una ficha de hoy (fecha local) de otra sesion, sin sello, que
+  esta sesion edito: la regla de fecha del sello tampoco. El hallazgo propondria sellarla.
+- Las medidas y las pruebas de huso son de un huso al oeste de Greenwich (UTC-6 y UTC-5).
+- Sin `fecha-ficha.py` instalado, el Step 1 cae a `date +%Y-%m-%d`: da la fecha local, pero no
+  separa la fecha de un slug. Ese camino no tiene prueba.
+- El hook de cierre no exige `ficha.session_id`: se ve en la salida de Step 7a que el agente pega.
+- El aviso del slug con fecha (`fecha-ficha.py --slug`) solo ve la fecha que llega en el argumento.
+  No busca en la transcripcion un enlace `[[sessions/…]]` emitido antes del checkpoint (1 de los 8
+  casos): eso lo decide el agente con la regla de la plantilla, y el sello lo cubre por evidencia.
+- Windows: sin `TZ` aplicado, los casos de las 20:00 se saltan (se cuentan en `SKIP=`), no se miden.
+  El resto de `test-fecha-ficha.sh` no se ha corrido en Windows.
+- Sin datos reales de un huso al este de Greenwich: ahi solo hay casos construidos por el revisor.
+- Las cifras salen de un solo proyecto, en una maquina.
+
+## [2.71.1] - 2026-11-25
+Un `pendiente.add` ya no da por trabajados los pendientes que nombra su aviso de solape. Caso real
+(otro proyecto, 2026-11-24): un alta imprimio su id y el AVISO de solape de `journal-emit.py` cito
+4 pendientes abiertos de otro trabajo. `paso_ajeno.trabajo_propio` conto como "lo creo" todo
+`p-…` de la salida, `stamp-hilo.py` escribio los 4 en `hilo_trabajados` y `snippet.hilo` bloqueo un
+cierre que no dejaba nada que retomar.
+
+### Fixed
+- `paso_ajeno.trabajo_propio`: en la salida de un `pendiente.add` solo cuenta el id que ocupa su
+  propia linea, como lo imprime `journal-emit.py`. El AVISO de solape (stderr) y cualquier otra
+  linea ya no cuentan. Sobre la transcripcion real: los 4 ajenos salen no trabajados y el propio
+  sigue como creado.
+- `test-hilo-propio.sh`: las 9 comprobaciones de `stamp-hilo.py` dependian de la fecha de hoy (la
+  transcripcion usaba la hora real y la ficha es del 2026-11-11, asi que la guardia
+  `ficha_de_la_sesion` la rechazaba). `TX_DIA` fija el dia de la transcripcion en esa seccion.
+- `test-hilo-propio.sh` y `test-paso-ajeno.sh` simulaban la salida de un alta como
+  `evento ok: id <id>`, que `journal-emit.py` nunca imprime; ahora simulan el id solo en su linea.
+
+### Added
+- `test-hilo-propio.sh`: 2 casos con el AVISO de solape en la salida del alta (el ajeno que solo
+  nombra el aviso: SALTADO; el que el alta imprimio: HECHO). El primero falla con el codigo de 2.71.0.
+
+## [2.71.0] - 2026-11-12
+Un `Proximo paso` que espera uso real o tiempo, sin fecha ISO, ya no pasa como inmediato. Caso real
+(este plugin, cierre de 2.70.0 del 2026-11-11): el paso fue "medir con las fichas y transcripciones
+de los proximos dias cuantos choques quedan con 2.70.0", el pendiente `p-fdfc2fa06c` nacio sin
+`--revisar` y la auditoria dio HECHO. La sesion siguiente no tenia ni un cierre con 2.70.0 que
+medir. La regla 216 ya decia que una espera sin fecha ISO dependia solo de `--revisar`. Decision del
+usuario del 2026-11-12: bloquea, como la fecha futura.
+
+### Added
+- `pendientes_afines.espera_uso(paso, ficha)`: red de formato con dos formas. Tiempo: "los proximos
+  dias", "tras unos dias", "dentro de N semanas", "cuando haya cierres", "acumular datos". Version
+  recien publicada: medir u observar, en la misma clausula, una `X.Y.Z` que la ficha publico (su
+  titulo, o una linea de `## Cambios realizados` con version, bump, CHANGELOG, release o tag). No
+  cuenta: un banco o repo desechable montado a proposito, "tras /reload-plugins", "en una sesion
+  nueva", ni "en 30 dias" (casi siempre el rango de los datos). Medido en 1143 pasos reales de 13
+  proyectos: 8 aciertos, todos esperas de uso real (una dudosa: el panel con pendientes 0.3.0).
+- `checkpoint-audit.py` `snippet.proximo_paso`: SALTADO con ese paso, para fichas desde 2026-11-12
+  (`DESDE_ESPERA_USO`). La salida que pide (`_revisar` futuro + `ninguno — <p-…> se mide desde
+  <fecha>`) pasa `snippet.proximo_paso`, `snippet.hilo` y las guardias de `ninguno` (probado).
+- `journal-emit.py pendiente.add`: aviso en stderr si el texto espera uso real o tiempo y nace sin
+  `--revisar`. Lee la ficha de `--origen` para saber que version publico la sesion; si la ficha
+  aun no existe (Step 3b puede correr antes, como en el caso real), cualquier version que el texto
+  mida avisa, como pregunta. Solo avisa; nunca falla el evento.
+- `test-espera-uso.sh` (33): incluye la salida recomendada con plan activo y con transcripcion.
+
+### Changed
+- Step 3b (`checkpoint-3t.md`) y Step 8 (`checkpoint-3t-step8.md`): medir lo que la sesion acaba
+  de publicar es un pendiente con `--revisar`, no un paso inmediato.
+
+## [2.70.0] - 2026-11-11
+El snippet de retomar (Step 8) ya solo propone trabajo del hilo PROPIO de la sesion. Auditoria de
+otro proyecto (2026-11-10/11): una sesion de secretos de n8n recibio en los extras de su snippet 9
+pendientes "saltados 2 sesiones", solo trabajo su paso, y su hilo puso primero un Alta de rotar
+llaves IAM que nunca toco; otras dos sesiones dejaron de paso el pendiente "paraguas" del plan que
+otra ventana estaba trabajando. Dos ventanas terminaron sobre el mismo pendiente. Decisiones del
+usuario del 2026-11-11.
+
+### Changed
+- `pendientes_afines.hilo()`: el hilo es lo que nacio en la sesion, el `Proximo paso` que recibio,
+  lo que trabajo (`hilo_trabajados`) y los pendientes de los planes cuyo archivo edito
+  (`hilo_planes`). Ya no entran: los extras y `quedan N` heredados que no toco, los vecinos por
+  `_relacionado`, el paso que la propia ficha escribe (hacia circular el chequeo) ni el plan de
+  cualquier pieza ligada. Se quita la prioridad del heredado "saltado 2+ sesiones".
+- `stamp-hilo.py` escribe `hilo_trabajados` y `hilo_planes` en cada corrida (tambien en un
+  re-checkpoint con el sello puesto y sin `Retomamos:`).
+- `paso_ajeno.trabajo_propio(…, paso_recibido)`: recibir un id en los extras o en `quedan N` del
+  snippet ya no cuenta como trabajarlo; el paso recibido si. `paso_ajeno.planes_editados()` nuevo.
+- `checkpoint-audit.py`: `snippet.paso_no_trabajado` y `snippet.paso_otra_ventana` bloquean
+  (`SALTADO`) en fichas desde 2026-11-11; antes eran avisos. Un id del hilo propio no es ajeno.
+  `snippet.hilo` ya no exige de paso un pendiente que otra ventana viva lleva, asi que
+  `ninguno — lo lleva otra sesion` es una salida que el audit acepta.
+- `print-pendiente-opcional.py`: la capa ➕ (vencidos de cualquier plan bajo un snippet `ninguno`)
+  ya no sale. La cabecera del 🔔 dice `recordatorio del proyecto, no es paso de este hilo`.
+- Step 8 (`templates/checkpoint-3t-step8.md`) y `templates/checkpoint-3t.md`: la regla nueva; si el
+  hilo queda vacio, `ninguno — no queda trabajo de este hilo`.
+
+### Fixed
+- `paso_ajeno._registros`/`_bloques` saltan una linea o un `message` que no es objeto (stamp-hilo.py
+  pasa ahora por ahi).
+
+### Tests
+- `test-hilo-propio.sh` (nuevo, 24 asertos; 14 salen rojos contra 2.69.3): la forma del caso real,
+  lo trabajado, los planes editados, el refresco del sello, el bloqueo del audit y la capa ➕.
+- `test-hilo-pendientes.sh`, `test-hilo-hermanos.sh`, `test-pendiente-relacionado.sh`,
+  `test-print-pendiente-opcional.sh`, `test-aviso-pendiente-otra-ventana.sh` y el del mod
+  `pendientes` (`test_pendientes_ahora.py`) pasan a la regla nueva: lo que antes entraba por
+  `_relacionado` o por plan compartido ahora entra por `hilo_trabajados`/`hilo_planes`, y los
+  casos de la regla vieja quedan como negativos.
+- `tools/mutation-check.sh`: fuera las mutaciones del codigo quitado (vecino directo, ids cerrados,
+  saltado 2, capa ➕, opcional con Alta, aviso en el opcional); nuevas: `hilo-con-heredados`,
+  `hilo-sin-trabajados`, `hilo-sin-planes`, `capa3-vuelve`, `ajeno-extras-cuentan`,
+  `audit-no-bloquea`, `audit-hilo-no-libra`, `hilo-exige-ocupado`.
+
+### Notas
+- El panel del mod `pendientes` ("relacionado al trabajo actual") usa el mismo `hilo()`, asi que
+  ya no muestra los ligados por `_relacionado` que la sesion no trabajo.
+- No cubre dos ventanas que toman a la vez el mismo pendiente PROPIO: queda como pendiente aparte
+  (un "tomado por").
 
 ## [2.69.3] - 2026-10-29
 La guarda `ambiguous` de `learning.patch` no tenia prueba: si una regresion la quitaba, un prefijo
@@ -101,7 +1263,7 @@ niega cuando no puede demostrar que la regla es UNA linea (`anterior`, `bloque-m
 `codigo-antes`), y el mensaje decia «corrigela a mano». En los learnings de 25 proyectos del mismo
 usuario (2026-10-28) eran 2419 de 9183 reglas numeradas (anterior 923, codigo-antes 965,
 bloque-multilinea 531): sin via por el journal. Lo pidio una sesion de otro proyecto con un caso real
-(una regla que citaba un pendiente cerrado y no se podia apuntar al nuevo). Decisiones de Victor
+(una regla que citaba un pendiente cerrado y no se podia apuntar al nuevo). Decisiones del usuario
 (d488-d495): un evento que cambia un trozo, no un parser (seria la primera dependencia, I4); el
 parser queda para si esto no basta.
 Sale como 2.69.0: 2.68.0 y 2.68.1 las toman dos ramas de otras sesiones que entran antes.
@@ -190,7 +1352,7 @@ completa dura horas.
   turnos. Las dos cosas solo cambian el orden: nunca dejan dos corridas a la vez.
 
 ## [2.68.1] - 2026-10-28
-Victor (via `/goalspec:interview`): en los cierres de `/checkpoint-3t` salia el aviso "hay 2
+El usuario (via `/goalspec:interview`): en los cierres de `/checkpoint-3t` salia el aviso "hay 2
 linea(s) de fence fuera del snippet" seguido del cierre entero en gris, y el snippet azul quedaba
 arriba, fuera de la vista. Causa, medida en un cierre real del 2026-10-28: `print-recordatorios.py`
 imprime el 🗓️ sin fence, pero el agente envolvia el prompt del evento en uno (en la ficha va dentro
@@ -327,6 +1489,7 @@ fecha del recordatorio de calendario. Ninguna comprobacion del cierre miraba fue
   linea del hilo) bloquea como no reconocida; un abierto escrito sin esa palabra no se mide.
 - Medido sobre la ficha real del caso (copia de solo lectura): sin config, sin cambios en la salida; con
   config, `SALTADO snippet.hilo_externo` nombrando los 4 mensajes citados.
+
 ## [2.66.2] - 2026-10-27
 Origen: p-b4cac6d698. El repo es publico, y sus archivos actuales llevaban ids de pendientes nacidos en
 otros proyectos y nombres de proyectos privados del autor, como ejemplos de casos reales.
@@ -463,7 +1626,7 @@ contenido. El repo es publico.
   reescriba el historial). Reescribirlo lo decide el dueno del repo; aqui no se hizo.
 
 ## [2.64.0] - 2026-10-24
-Origen: incidente real de un agente de otro proyecto (2026-10-24), via `/goalspec:interview` de Victor.
+Origen: incidente real de un agente de otro proyecto (2026-10-24), via `/goalspec:interview` del usuario.
 El 🔔 del cierre mostro el texto viejo de un pendiente (un servidor que otra via ya habia parchado); el
 agente lo corrigio a mano, hallo que un pendiente suyo solapaba un encargo que ya existia y cerro
 con una pregunta en prosa. Cuatro huecos, cuatro avisos; ninguno bloquea y ninguno decide por el texto
@@ -558,7 +1721,7 @@ lock=0. Bajo el supervisor lookout `supervisor-3-tier-memory` (d442). 2.63.45 qu
   Windows: no medido aun con este tope; lo dira el CI del PR.
 
 ## [2.63.45] - 2026-10-23
-Origen: pendiente p-857fadfbd1 (sesion de 2.63.43), aprobado por Victor bajo el supervisor lookout
+Origen: pendiente p-857fadfbd1 (sesion de 2.63.43), aprobado por el usuario bajo el supervisor lookout
 `supervisor-3-tier-memory` (d433). Claude Code exporta `CLAUDE_CODE_SESSION_ID` a su Bash, pero
 `journal-emit.py session_id()` solo leia `CLAUDE_SESSION_ID` y `THREET_SESSION_ID`: cada evento
 emitido desde una sesion llevaba un uuid nuevo, y el journal no decia que sesion toco un pendiente.
@@ -576,6 +1739,7 @@ emitido desde una sesion llevaba un uuid nuevo, y el journal no decia que sesion
 - `paso_ajeno.py`, `checkpoint-audit.py` (6b) y `checkpoint-3t.md` (5c-bis) ya no dicen que el
   journal ignora la variable. Los avisos de 2.63.43 siguen leyendo transcripts: el indice no guarda
   la sesion de un evento, y una instalacion sin la variable sigue con un uuid por evento.
+
 ## [2.63.44] - 2026-10-22
 Origen: barrido de marcas `_retomar` consumidas (p-3e5f0b1ed9), nota del revisor; pendiente
 p-2c810e5d71. Bajo el supervisor lookout `supervisor-3-tier-memory` (d425).
@@ -588,7 +1752,7 @@ p-2c810e5d71. Bajo el supervisor lookout `supervisor-3-tier-memory` (d425).
   `test-marcar-retomar.sh` caso 17 (roja con 2.63.42, verde ahora).
 
 ## [2.63.43] - 2026-10-22
-Origen: Victor (via `/goalspec:interview`, bajo el supervisor lookout `supervisor-3-tier-memory`,
+Origen: el usuario (via `/goalspec:interview`, bajo el supervisor lookout `supervisor-3-tier-memory`,
 decisiones d408-d414). Un snippet de otro proyecto se titulaba con un pendiente y mandaba a
 otro que la sesion solo habia desbloqueado y ligado en su cierre "para que
 entre al hilo del snippet", mientras otra ventana ya lo trabajaba. Auditoria de 101 fichas de 4
@@ -633,8 +1797,8 @@ Los avisos leen ids, no trabajo: una sesion que trabajo un pendiente sin nombrar
 comando, o lo nombro hace mas de 2 h, no sale. Un worktree fuera de la carpeta del proyecto no se ve.
 
 ## [2.63.42] - 2026-10-22
-Origen: Victor (via `/goalspec:interview`, bajo el supervisor lookout `supervisor-3-tier-memory`,
-decisiones d403-d406). Probando el mod `pendientes` 0.3.0 en cloudflare-expert: el clic en un
+Origen: el usuario (via `/goalspec:interview`, bajo el supervisor lookout `supervisor-3-tier-memory`,
+decisiones d403-d406). Probando el mod `pendientes` 0.3.0 en un proyecto del usuario: el clic en un
 pendiente pego el `Retomamos` de la Fase 3 de respaldos, que otra sesion (la de la Fase 4) ya habia
 retomado y avanzado; y una ventana nueva, sin ningun prompt, mostraba RELACIONADO AL TRABAJO ACTUAL
 con pendientes del plan de otra ventana abierta.
@@ -658,7 +1822,7 @@ con pendientes del plan de otra ventana abierta.
   ficha (o null).
 
 ## [2.63.41] - 2026-10-22
-Origen: Victor (via `/goalspec:interview`, bajo el supervisor lookout `supervisor-3-tier-memory`,
+Origen: el usuario (via `/goalspec:interview`, bajo el supervisor lookout `supervisor-3-tier-memory`,
 decisiones d372 y d373). Con varias ventanas del mismo proyecto aparcadas tras su checkpoint, las
 marcas `_retomar` salian en VENCEN como `retomar hoy` / `retomar desde FECHA`, igual que lo que vence
 de verdad, y no se distinguia un plan a medias de un pendiente con fecha. 3-tier-memory solo cambia
@@ -851,13 +2015,13 @@ usuario: chequeo SALTADO con fecha de corte; plan aprobado en d305).
   es la fase real) lo pasa: el chequeo vigila la omision, no la calidad del enlace.
 
 ## [2.63.32] - 2026-10-21
-Origen: Victor (via `/goalspec:interview`, bajo el supervisor lookout `supervisor-3-tier-memory`,
+Origen: el usuario (via `/goalspec:interview`, bajo el supervisor lookout `supervisor-3-tier-memory`,
 d296-d301) reporto cierres que dejaban un pendiente `_bloqueado` sin fecha y snippet `Ninguno`, y
-pidio auditar en que casos pasa y cerrar el hueco. Caso real: claude-vzert, `p-98a561dc02`
+pidio auditar en que casos pasa y cerrar el hueco. Caso real: un proyecto del usuario, `p-98a561dc02`
 (espera a que la cuenta de infra instale un plugin y un dev mande un mensaje). Auditoria de solo
 lectura del mismo dia sobre los 39 proyectos 3-tier de la Mac: 7 tienen bloqueados, 54 abiertos,
 50 sin `_revisar`, y en los 7 hay fichas `Ninguno` que citan un bloqueado. Esos 50 se
-arreglaron el mismo dia con aprobacion de Victor (d303): 12 desbloqueados porque esperaban una
+arreglaron el mismo dia con aprobacion del usuario (d303): 12 desbloqueados porque esperaban una
 decision o un comando suyo, 38 fechados al 2026-10-25.
 
 ### Changed
@@ -889,7 +2053,7 @@ decision o un comando suyo, 38 fechados al 2026-10-25.
 - **`pendientes.bloqueado_sin_fecha` en `checkpoint-audit.py`.** SALTADO si `## Pendientes` de la
   ficha lista un `_bloqueado` sin `_revisar` (corre tambien en `--solo-snippet`, asi que el hook
   de cierre lo rechaza); POR-DISEÑO con el conteo si los sin fecha estan solo en el indice. Fichas
-  anteriores al 2026-10-20 no se miden. Sobre la ficha real del caso (claude-vzert, commit
+  anteriores al 2026-10-20 no se miden. Sobre la ficha real del caso (un proyecto del usuario, commit
   `1281555`) sale SALTADO; con 2.63.22 salia solo el aviso `snippet.ninguno_bloqueo`.
 - Prueba: `bin/test-bloqueado-fecha.sh`; `bin/test-flags-sin-lector.sh` suma `--revisar` a `pendiente.block`.
 
@@ -992,7 +2156,7 @@ que tareas tiene vivas, y tras una compactacion no recuerda lo que lanzo.
 - `bin/test-shells-abiertas.sh`: 22 casos sobre un transcript armado con esas formas.
 
 ## [2.63.22] - 2026-10-20
-Origen: auditoria de los hilos y el snippet de retomar pedida por Victor (via `/goalspec:interview`,
+Origen: auditoria de los hilos y el snippet de retomar pedida por el usuario (via `/goalspec:interview`,
 d262-d269), sobre las sesiones del 2026-10-10 al 2026-10-20 de este repo y de otros tres proyectos
 del usuario (276 sesiones; 127 con 2.62.0 o mas).
 
@@ -1014,7 +2178,7 @@ del usuario (276 sesiones; 127 con 2.62.0 o mas).
   `bin/test-snippet-vigente.sh`.
 - **Al cerrar, aviso si otra ficha del mismo dia ya deja el mismo `Proximo paso`.** Nuevo chequeo
   `snippet.paso_compartido` en `checkpoint-audit.py`, POR-DISEÑO: `checkpoint-close-guard.sh` lo
-  pone en la revision del cierre, que ya bloquea una vez, y no suma un rechazo (decision de Victor,
+  pone en la revision del cierre, que ya bloquea una vez, y no suma un rechazo (decision del usuario,
   d267). Solo compara los `p-…` del campo `Proximo paso` (no la linea de extras ni lo que va tras
   "ver tambien"); un `ninguno` no es un paso. Caso real en otro proyecto, 2026-10-20: dos
   cierres con 23 s de diferencia dejaron el mismo `p-…` como paso. El fixture
@@ -1023,7 +2187,7 @@ del usuario (276 sesiones; 127 con 2.62.0 o mas).
 
 ### Changed
 - **El bloque ➕ de Step 8e ya no ofrece el Alta abierto mas reciente cuando no hay vencidos**
-  (decision de Victor, d265-d266). Ofrece hasta 2 vencidos, o nada. Sin relacion con la sesion, el
+  (decision del usuario, d265-d266). Ofrece hasta 2 vencidos, o nada. Sin relacion con la sesion, el
   mismo Alta salia en cada cierre hasta que alguien lo cerraba: uno que era trabajo de otro agente
   salio 14 veces en 10 sesiones de otro proyecto sin que nadie lo tomara. El backlog ya lo
   muestran el sidebar de pendientes y el recall por peticion. Template, README y las dos pruebas
@@ -1181,7 +2345,7 @@ acompana al mod para que la version publicada avance con el arbol.
 
 ### Known
 - Una linea `- [ ]` dentro de un bloque de codigo cuenta en `sin_id` (0 casos en los datos medidos).
-- `/enrich-3t` no da id a un sub-item indentado: en cloudflare-expert quedan 2, y el aviso sigue ahi.
+- `/enrich-3t` no da id a un sub-item indentado: en un proyecto del usuario quedan 2, y el aviso sigue ahi.
 - Dar id a los 1395 de los otros proyectos no se hizo: son datos fuera de este repositorio
   (`p-cddd176cd7`).
 
@@ -1242,7 +2406,7 @@ tercero.
   aserto; las cuatro mutaciones del marco que ya habia llevan la cadena nueva.
 
 ## [2.63.7] - 2026-10-19
-Origen: p-0ccd79fe36 (decisiones d182 y d183 de Victor). Con el python3 de macOS (3.9.6),
+Origen: p-0ccd79fe36 (decisiones d182 y d183 del usuario). Con el python3 de macOS (3.9.6),
 `test-marcar-retomar.sh` salia con rc=2 en el caso 9b: `marcar-retomar.py --hoy 20261016` respondia
 `uso: --hoy no es una fecha`. 2.62.8 normalizaba `--hoy` con `date.fromisoformat`, que solo acepta
 `20261016` y `2026-W42-5` desde Python 3.11. Medido sobre f7444ab con 3.9.6: 58 de las 59 suites de
@@ -1383,7 +2547,7 @@ sesion.
 - Mutacion `ficha-cualquiera` (`tools/mutaciones/m_ficha_sesion.py`): quita el filtro y el caso cae.
 
 ## [2.63.2] - 2026-10-17
-Origen: p-7ae84c8ef2 (decision d133 de Victor, opcion A). 2.62.10 cerro `--nota`, pero
+Origen: p-7ae84c8ef2 (decision d133 del usuario, opcion A). 2.62.10 cerro `--nota`, pero
 `journal-emit` seguia aceptando con rc=0 cualquier otro flag que el tipo no lee: medido con el
 emisor de 2.62.10, 926 combinaciones tipo x flag salian 0 sin cambiar el evento
 (`memory/research/flags-sin-lector-journal-emit.md`). Un solo argparse con 55 flags para 19 tipos;
@@ -1456,20 +2620,20 @@ igual que dos suites.
 - Sigue abierto p-7c1fa85c1e: un candado cuyo pid lo reusa otro proceso vivo hace esperar sin fin.
 - Un candado escrito a mano con el pid de un ANTECESOR de mutation-check (la shell que lo lanza) y ese
   mismo pid en `RUN_TESTS_CANDADO_DUENO` lo salta (adversario externo, ronda 3). Se queda asi
-  (Victor, d119): quien escribe a mano el candado y la variable, con su mismo usuario, tambien puede
+  (el usuario, d119): quien escribe a mano el candado y la variable, con su mismo usuario, tambien puede
   borrar el candado, y una ficha o una comprobacion del comando se falsifican igual. Por accidente
   no pasa: la variable solo la exporta run-tests, y el pid de un antecesor solo acaba en el candado
   si un pid se reusa (p-7c1fa85c1e).
 
 ## [2.63.0] - 2026-10-16
-Origen: Victor noto que la lista de pendientes que veia al abrir cada sesion no le servia, y pidio
+Origen: el usuario noto que la lista de pendientes que veia al abrir cada sesion no le servia, y pidio
 medir si al agente si. Se midio sobre las 40 sesiones mas recientes de 7 proyectos con el bloque en
 contexto, leyendo cada sesion entera: el agente uso un item de su lista en 1 de 40 (en 383cd006
 reconocio a media sesion el pendiente ALTA del arnes de mutacion, sin haberlo visto en otra parte, y
 lo llevo al checkpoint, donde se cerro). De 46 pendientes cerrados en esas sesiones con el id escrito
 en el comando, ese fue el unico que salio de la lista (no cuenta `p-0123456789`, un id de prueba). La lista costaba de media ~3.6 KB y 29 lineas por sesion. Una primera medicion
 que solo miraba los 3 primeros turnos dio 0/40 y 43 cerrados; el adversario externo la rompio.
-Decisiones de Victor via el supervisor (d70-d72, d104, d107: seguir con 1 de 40).
+Decisiones del usuario via el supervisor (d70-d72, d104, d107: seguir con 1 de 40).
 
 ### Changed
 - **SessionStart ya no imprime pendientes, por ningun canal.** Se van la lista del agente
@@ -1488,7 +2652,7 @@ Decisiones de Victor via el supervisor (d70-d72, d104, d107: seguir con 1 de 40)
   UTF-8 invalido en la salida; el JSON no parseaba y el hook caia a texto plano. Ahora `${old_cmd}→`.
 - **Los cambios de comandos llegan tambien a la persona:** `INSTALADO`, `ACTUALIZADO` y `MIGRADO`
   (comandos `-3t` instalados, actualizados o renombrados por el arranque) tienen su linea en
-  `systemMessage`. Es el "update" que Victor pidio ver al abrir sesion.
+  `systemMessage`. Es el "update" que el usuario pidio ver al abrir sesion.
 - **El aviso `HOOK DUPLICADO` pasa a `HOOK DE PENDIENTES`.** Un hook propio del proyecto que vuelca
   `_pendientes.md` ya no duplica nada del plugin. El aviso da su tamano y la medicion, y dice que
   `/migrate` ofrece quitarlo sin borrarlo por defecto.
@@ -1536,17 +2700,17 @@ Decisiones de Victor via el supervisor (d70-d72, d104, d107: seguir con 1 de 40)
   parser). `build-recall-index.py` y el sidebar tienen sus propios parsers; no se revisaron aqui.
 
 ## [2.62.11] - 2026-10-16
-Origen: un cierre real de claude-vzert (2026-10-16, ficha `2026-10-16-canal-agentes-entre-maquinas`).
-El pendiente de la Fase 0 de un plan (`p-341fdf5e59`) nacio con `--bloqueado-por "decisiones de
-Victor"`. El bloqueo lo saco de `Proximo paso`, el snippet salio `Ninguno` y las decisiones
-quedaron escondidas. Victor: "si no me muestras las decisiones pendientes o un snippet para
+Origen: un cierre real de un proyecto del usuario (2026-10-16, ficha `2026-10-16-canal-agentes-entre-maquinas`).
+El pendiente de la Fase 0 de un plan (`p-341fdf5e59`) nacio con `--bloqueado-por "decisiones del
+usuario"`. El bloqueo lo saco de `Proximo paso`, el snippet salio `Ninguno` y las decisiones
+quedaron escondidas. El usuario: "si no me muestras las decisiones pendientes o un snippet para
 revisarlas en la siguiente sesion, ¿como se supone que las tome?". La regla de Step 3b ponia "una
 decision de otra persona" como bloqueo valido, y el aviso `snippet.marco` de 2.60.0 marcaba
 `decidir con <alguien>` como espera ajena y pedia bloquear el pendiente.
 
 ### Fixed
 - **Una decision del usuario ya no es un bloqueo.** Step 3a, Step 3b (`--bloqueado-por`), Step 8 (la
-  escalera, el caso 5 y el punto 5 del marco del paso, que mandaba bloquear una espera de Victor), la
+  escalera, el caso 5 y el punto 5 del marco del paso, que mandaba bloquear una espera del usuario), la
   recomendacion de Step 3b (ya no sugiere descartar una decision que el usuario toma con el agente), la
   cabecera de uso de `journal-emit.py` y su `--help` de `--bloqueado-por` lo dicen: el usuario la toma en la sesion siguiente, con el
   agente al lado, y el snippet la pone delante con `Proximo paso: decidir con el usuario <que> (p-…)`.
@@ -1637,7 +2801,7 @@ decidir con el estado del indice, que no distingue "aplicado" de "anotado y no e
   emitir otro `pendiente.resolve` del pendiente.
 
 ## [2.62.8] - 2026-10-16
-Origen: pedido de Victor (via `/goalspec:interview`, decisiones d65-d68 por el supervisor lookout).
+Origen: pedido del usuario (via `/goalspec:interview`, decisiones d65-d68 por el supervisor lookout).
 El snippet `Retomamos:` de Step 8 se copia y se pega a mano: si el pane se cierra o se olvida, el
 paso queda enterrado. El mod `pendientes` solo veia el `Proximo paso` de la ULTIMA ficha, y el
 cierre de otra sesion lo desplazaba.
@@ -1689,7 +2853,7 @@ completo a la vez al terminar, y el Mac se quedaba sin memoria (2026-10-15/16, 4
   vivo de otro usuario (kill -0 falla por permiso) cuenta como vivo; kill corre con `LC_ALL=C`
   porque en glibc su mensaje se traduce. Si el candado no se puede crear (/tmp de solo lectura en
   un sandbox), tras 3 intentos la corrida sale con rc 2 y dice como apuntarlo con
-  `RUN_TESTS_CANDADO`, en vez de esperar sin fin o de correr sin candado (Victor, d64). Un pid vacio,
+  `RUN_TESTS_CANDADO`, en vez de esperar sin fin o de correr sin candado (el usuario, d64). Un pid vacio,
   no numerico o 0 cuenta como abandonado (`kill -0 0` sale 0).
   `--una` no lo toma. `RUN_TESTS_CANDADO` cambia la ruta.
 - `test-run-tests.sh`: 21 asertos (49 → 70) con una copia del runner en un repo minimo: ocho
@@ -1897,8 +3061,9 @@ seguia saliendo en la terminal: `ruta_aviso()` no tenia donde dejar el archivo y
   archivo en el indice: no hay `info/exclude` donde excluirlo. Al contestar se borra del disco, pero
   si ya estaba anadido hay que sacarlo del indice a mano. En `$HOME` sin git queda en `$HOME` hasta
   entonces (nunca en `.claude/`).
+
 ## [2.62.0] - 2026-10-15
-Origen: Victor (via `/goalspec:interview`) reporto snippets de cierre que mandaban al agente a trabajo
+Origen: el usuario (via `/goalspec:interview`) reporto snippets de cierre que mandaban al agente a trabajo
 de otro agente. Caso real en un proyecto que usa el plugin (2026-10-15): una sesion de indices
 cerro con un `Proximo paso:` que citaba la sombrilla de un trabajo de varias noches que llevaba
 otra sesion, mas tres Bajas de otro tema en «Si ese paso es corto» y «quedan N». Nada de eso se
@@ -1909,7 +3074,7 @@ marcaba SALTADO un `Proximo paso: ninguno — …` (seccion 8 de `test-hilo-pend
 2.61.0).
 
 ### Changed
-- **El hilo es de un salto** (reemplaza el «a cualquier distancia» de 2.57.0, decision de Victor del
+- **El hilo es de un salto** (reemplaza el «a cualquier distancia» de 2.57.0, decision del usuario del
   2026-10-15): lo que la sesion recibio, lo que nacio en ella y el paso que escribe, mas sus vecinos
   directos por `_relacionado` en las dos direcciones. Un id cerrado o que no esta en
   `_pendientes.md` no liga nada. Los `plan-…` siguen como antes (un salto). Lo leen el `--hilo` del
@@ -1940,17 +3105,17 @@ marcaba SALTADO un `Proximo paso: ninguno — …` (seccion 8 de `test-hilo-pend
   vacio. Lo que se cerro es el empuje del script y del audit, no el juicio del agente.
 
 ## [2.61.0] - 2026-10-15
-Origen: Victor (via `/goalspec:interview`) pego un snippet de otro proyecto cuya linea `Si ese paso
+Origen: el usuario (via `/goalspec:interview`) pego un snippet de otro proyecto cuya linea `Si ese paso
 es corto, suma…` sugeria un pendiente mientras el `Terminas cuando` del MISMO snippet lo mandaba a
-otra sesion; el agente tuvo que senalar el choque y Victor preguntar que era. Medido sobre las 22
+otra sesion; el agente tuvo que senalar el choque y el usuario preguntar que era. Medido sobre las 22
 sesiones que recibieron la linea (35 extras, 2026-10-13..15, en varios proyectos): el agente
 cerro 7 de 32 con resultado (22 %), todos tareas de codigo o doc; difirio
 12 sin costo; 7 causaron friccion. Los 11 extras que esperaban un OK, una decision, una prueba en vivo
 o una sesion real no cerraron ninguno y dieron 5 de esas 7. En 3 snippets la linea contradecia
-directamente al `Terminas cuando`. Victor eligio filtrar la linea (no quitarla). Efecto sobre esa
+directamente al `Terminas cuando`. El usuario eligio filtrar la linea (no quitarla). Efecto sobre esa
 muestra, con el texto que cada pendiente tenia cuando arranco su sesion (reconstruido del journal;
 varios se reescribieron despues): el filtro saca 9 de 35 extras, entre ellos 3 de las 7 fricciones
-(las dos del snippet que lo disparo y un cambio de produccion que "falta OK de Victor") y 1 de los
+(las dos del snippet que lo disparo y un cambio de produccion que "falta OK del usuario") y 1 de los
 7 cerrados (uno que el `No repitas` de su snippet mandaba a "PR aparte" y el agente hizo igual). Las
 otras 4 fricciones (una revision a 24 h, un texto cortado, un pendiente que otra sesion ya habia
 cerrado, un cambio de produccion ordenado tras otro) este filtro no las ve: su texto no dice que
@@ -1964,8 +3129,8 @@ solo juez; la evidencia por extra, con su linea de transcripcion, esta en la res
   `No repitas:`; (2) un pendiente cuyo texto es una prueba que solo pasa en uso real (`EN_VIVO`:
   "confirmar en vivo", "verificar en una instalacion real", "en una sesion nueva", "tras
   /reload-plugins", "en el proximo cierre real"); (3) uno que espera un OK o una decision de otro
-  (`ESPERA_OK`: "falta OK de Victor", "cuando Victor decida", "pedir permiso", "pendiente de
-  decision", "a la espera de la aprobacion", "depende de que Victor apruebe"). El hueco lo toma el
+  (`ESPERA_OK`: "falta OK del usuario", "cuando el usuario decida", "pedir permiso", "pendiente de
+  decision", "a la espera de la aprobacion", "depende de que el usuario apruebe"). El hueco lo toma el
   siguiente elegible del hilo.
 - **`pendientes_afines.py --hilo` marca `[no va de extra: <motivo>]`** (`motivo_no_extra`): el
   agente que escribe el snippet en Step 8 ve que pendiente del hilo no saldra de extra y por que.
@@ -1983,7 +3148,7 @@ solo juez; la evidencia por extra, con su linea de transcripcion, esta en la res
   en su primer campo `— _x:` como lo lee `pendientes()`: un `_bloqueado:` no cuenta como texto.
   No ve un cambio en produccion que espera su ventana sin decirlo con esas palabras ("aplicar en
   madrugada", "en la misma ventana de reinicio": la palabra "ventana" daba 16 coincidencias, casi
-  todas falsas), ni una espera escrita de otra forma ("Victor tiene que decidir", "verificar el
+  todas falsas), ni una espera escrita de otra forma ("el usuario tiene que decidir", "verificar el
   despliegue del servicio en produccion en vivo": el verbo queda a mas de 3 palabras).
 - `citados_fuera_del_paso` lee la etiqueta como `campo()`: plana, en negrita entera
   (`**Terminas cuando:**`), con tilde o en mayusculas. No ve `**Terminas cuando**:` ni una vineta
@@ -2000,6 +3165,7 @@ solo juez; la evidencia por extra, con su linea de transcripcion, esta en la res
   `EN_VIVO`, sin `ESPERA_OK`, `EN_VIVO` con la holgura vieja, `ESPERA_OK` con `ESPERA_AJENA`, los
   filtrados fuera de `quedan`); `baja-con-alta` y `afines-sin-tope` se reescriben sobre la linea nueva
   (sin eso no se aplicaban: "SIN PROBAR").
+
 ## [2.60.2] - 2026-10-15
 Origen: p-19f90435f1 y p-240bbd4b2f. `/migrate-learnings-3t` corrido en el repo del plugin bajo el
 banco de recall local de 7/15 a 6/15 en prompt@4: el caso que pidio en prosa "¿hago las dos cosas?"
@@ -2098,19 +3264,19 @@ de la fila mensual. Con un arreglo mas de la misma sesion: p-f127ef9d9c (repair-
 
 
 ## [2.60.0] - 2026-10-15
-Origen: p-88a7cc28c2 y p-3d1c7ab131. Victor acepto el 2026-10-13 el marco del `Proximo paso`
+Origen: p-88a7cc28c2 y p-3d1c7ab131. El usuario acepto el 2026-10-13 el marco del `Proximo paso`
 (research `hilo-pendientes-relacionados-medicion`, Anexo 2). Sobre 211 snippets (163 con una segunda respuesta util), lo que se asocia a
 que el usuario tenga que aclarar o corregir es el contenido del paso, no el largo: paso limpio 8 %,
-espera de Victor 27 %, varias tareas 22 %, ramas 67 % (3 casos). El 2026-10-14 decidio que las
+espera del usuario 27 %, varias tareas 22 %, ramas 67 % (3 casos). El 2026-10-14 decidio que las
 senales de formato avisan y no bloquean.
 
 ### Added
 - **Step 8: como se escribe el `<next-step>`.** Siete puntos: una accion de hoy con su id que empieza
   con un verbo, un solo objetivo, sin ramas, sin historia (va a `## Estado` de la ficha), sin esperas
-  de Victor ni de terceros, palabras simples, unos 300 caracteres como guia.
+  del usuario ni de terceros, palabras simples, unos 300 caracteres como guia.
 - **`checkpoint-audit.py` `snippet.marco`** (desde fichas del 2026-10-14). Avisa como `POR-DISEÑO`,
   nunca `SALTADO`, cuatro senales del campo entero (no solo de su primera linea): una espera escrita
-  solo en el texto ("si Victor lo decide", "decidir con…", "pedir permiso", "cuando X responda",
+  solo en el texto ("si el usuario lo decide", "decidir con…", "pedir permiso", "cuando X responda",
   "revisar si X respondio"), 2 o mas ids sin contar "ver tambien", una lista "(1)… (2)…" y mas de
   600 caracteres. El detector es `pendientes_afines.senales_marco`. El caso 5 no se mide.
 - **`checkpoint-close-guard.sh` pone esos avisos en la revision del cierre** (desde 2.59.0 en su archivo), que ya bloquea una vez:
@@ -2129,7 +3295,7 @@ senales de formato avisan y no bloquean.
   entero, aviso y no falta, caso 5 fuera, el hook).
 
 ## [2.59.0] - 2026-10-14
-Origen: pedido de Victor (2026-10-14). La revision del cierre de 2.42.0 funciona, pero su aviso
+Origen: pedido del usuario (2026-10-14). La revision del cierre de 2.42.0 funciona, pero su aviso
 (~2.000-2.800 caracteres: las 9 preguntas, lo que no cuenta como falta y el cierre que va al
 final) salia entero en la terminal del humano como "Stop hook feedback" en cada `/checkpoint-3t`.
 
@@ -2177,7 +3343,7 @@ final) salia entero en la terminal del humano como "Stop hook feedback" en cada 
   humano, en el proximo `/checkpoint-3t` real.
 
 ## [2.58.0] - 2026-10-14
-Origen: encargo de Victor desde otro proyecto (2026-10-14). Un pendiente sin `_id:` no lo
+Origen: encargo del usuario desde otro proyecto (2026-10-14). Un pendiente sin `_id:` no lo
 alcanza ningun evento: `find_id_line` exige `_id: p-…_` en la linea, asi que update, resolve,
 expire, block y relate no lo encuentran. La unica salida era editar `_pendientes.md` a mano y
 re-sellar las huellas (`--reseal`), y en esa instalacion ya habia pasado dos veces.
@@ -2271,7 +3437,7 @@ dando `commit-fallo` alli, y la prueba de worktree de `test-checkpoint-commit.sh
   quite no tumbaria nada (el arnes la daria por vacua). Lo vigila el job de Windows del CI.
 
 ## [2.57.0] - 2026-10-13
-Origen: p-b282a8cfc4. Victor decidio el 2026-10-13 la regla del hilo de pendientes sobre la medicion
+Origen: p-b282a8cfc4. El usuario decidio el 2026-10-13 la regla del hilo de pendientes sobre la medicion
 de `research/hilo-pendientes-relacionados-medicion` (este repo y otro proyecto, 2026-09-01..10-13).
 El paso elegido ya era el de mayor prioridad en 86-90 % de las sesiones. Lo que se perdia era lo
 demas: el paso recibido que no se cerraba se caia del snippet siguiente y no volvia (8 casos), los
@@ -2364,7 +3530,7 @@ Origen: issue #11. En una memoria con `.journal/applied/` versionado desde antes
   (sin `--no-index`, sin la prueba con `git add -n`, sin esperar al candado).
 
 ## [2.56.0] - 2026-10-13
-Origen: Victor recibio en otro proyecto snippets de cierre que mandaban a la sesion siguiente a hacer
+Origen: el usuario recibio en otro proyecto snippets de cierre que mandaban a la sesion siguiente a hacer
 algo que solo se podia hacer otro dia. Dos casos del 2026-10-13: (1) `Proximo paso: Fase actual: 1 —
 … APLICADOS; falta medir. El 2026-10-14 despues de las 11:51 UTC: medir el respaldo…`; (2) la linea de
 afines sumo un pendiente Alta (revision a 24 h desde el 2026-10-14) y otro (va despues de
@@ -2417,7 +3583,7 @@ texto y muchos que empezaban por `Fase actual: N — <estado>` en vez de por la 
   fecha, no lo que dice.
 
 ## [2.55.0] - 2026-10-13
-Origen: Victor pregunto (via `/goalspec:interview`) si los pendientes se relacionaban para volver
+Origen: el usuario pregunto (via `/goalspec:interview`) si los pendientes se relacionaban para volver
 en el snippet `Como retomar` y si la jerarquia de planes padre/hijo/hermano funcionaba. Medido
 sobre las 8 ultimas fichas de este repo y de otro proyecto con el plugin: el `Proximo paso` elegia el Alta en
 4 de 5 sesiones con Alta y Medias (la quinta, 2026-10-08, lo saco a proposito: tenia `_revisar`
@@ -3186,7 +4352,7 @@ de la fase cayo ahi: la regla seguia a un parrafo sin linea en blanco.
   congelada del corpus, `fuga` pasa de 2 a 0 y `prompt@4` no baja (7/14 local, 12/14 neutro).
 
 ## [2.44.0] - 2026-10-01
-Origen: Victor, mirando el bloque final real de un `/checkpoint-3t`: demasiado texto, y los
+Origen: el usuario, mirando el bloque final real de un `/checkpoint-3t`: demasiado texto, y los
 prompts opcionales se repetian sesion tras sesion (los mismos dos vencidos durante varias). Pidio
 siete reglas (p-7edba631a2). El cierre pasa a ir en capas, con un emoji por bloque y solo el snippet
 en color.
@@ -3237,6 +4403,7 @@ en color.
   recomendacion (228).
 - `tools/mutation-check.sh`: 10 casos nuevos (`m_capas_cierre.py`), uno por pieza; 57 de 57
   discriminan.
+
 ## [2.43.3] - 2026-10-01
 Origen: pendiente p-9622e75fe3. La prosa de Step 0b describia el `--verificar` de 2.41.10. Solo
 cambia texto de la plantilla (mas CHANGELOG y la version); no hay codigo nuevo.
@@ -3321,7 +4488,7 @@ vio la sesion 3-tier-memory-02 en `test-compaction-recover.sh`.
   los casos de enlace de R4 sin correr en windows-latest (pendiente activar `MSYS=winsymlinks:nativestrict`).
 
 ## [2.43.0] - 2026-09-30
-Origen: Victor, tras correr 2.42.0 en varios proyectos. La revision del cierre funciona (el agente
+Origen: el usuario, tras correr 2.42.0 en varios proyectos. La revision del cierre funciona (el agente
 completa lo que le falto), pero el snippet de continuidad queda enterrado debajo de ella y hay que
 buscarlo con scroll.
 
@@ -3440,7 +4607,7 @@ anterior bajo esa tasa: cada una cerro el paso que mecanizo y la omision apareci
   probo. Ahora dice que "Ninguno" es una respuesta correcta y prohibe inventar uno.
 
 ### Fixed
-- **`rule-reinject-count.sh` y `rule-reinject-nudge.sh` ya no escriben en stderr si no pueden guardar su estado.** `read ... < f 2>/dev/null` abre `f` antes de silenciar stderr. Con el directorio de estado sin permiso (el sandbox workspace-write de codex niega escribir bajo HOME, confirmado por goal-spec-skill), el nudge escupía "No such file or directory" al prompt. Ahora la lectura y la escritura van en un grupo `{ ...; } 2>/dev/null`. `test-rule-reinject.sh` usa un HOME propio: con el real dejaba una carpeta por proyecto temporal en `~/.claude/projects` (243 medidas), y dentro del sandbox fallaban 11 asertos por el entorno. Caso nuevo "sin permiso", rojo contra 4cc18db; dentro de `codex sandbox -P :workspace` sale 28/0.
+- **`rule-reinject-count.sh` y `rule-reinject-nudge.sh` ya no escriben en stderr si no pueden guardar su estado.** `read ... < f 2>/dev/null` abre `f` antes de silenciar stderr. Con el directorio de estado sin permiso (el sandbox workspace-write de codex niega escribir bajo HOME, confirmado en un proyecto del usuario), el nudge escupía "No such file or directory" al prompt. Ahora la lectura y la escritura van en un grupo `{ ...; } 2>/dev/null`. `test-rule-reinject.sh` usa un HOME propio: con el real dejaba una carpeta por proyecto temporal en `~/.claude/projects` (243 medidas), y dentro del sandbox fallaban 11 asertos por el entorno. Caso nuevo "sin permiso", rojo contra 4cc18db; dentro de `codex sandbox -P :workspace` sale 28/0.
 
 ### Limites declarados
 - La revision mide la FORMA del bloque, no el juicio: una linea de `ninguno` en cada categoria la
@@ -3600,7 +4767,7 @@ de Codex en `break`. Cada ronda habia roto otra forma del analisis de bash (if, 
 `$(...)` de varias lineas, `<<"1"`).
 La version nueva paso cuatro rondas de revision (Codex tres, un subagente Sonnet una), todas en
 `break`, cada una por huecos mas estrechos. Los arreglos de la cuarta (CRLF, `set`/`options` en R4,
-limite de entorno) no pasaron por otra ronda: Victor decidio cerrar con limites declarados.
+limite de entorno) no pasaron por otra ronda: el usuario decidio cerrar con limites declarados.
 
 ### Changed
 - **`check-project-dir-fallback.py` ya no analiza bash: exige formas exactas.** La pregunta "esta
@@ -4305,7 +5472,7 @@ test nuevo.
 
 ## [2.35.0] - 2026-09-23
 El snippet `Como retomar` pierde la línea `Sigue abierto:` y el cierre gana un prompt opcional para
-cerrar un pendiente en otra sesión. Víctor lo pidió al revisar el cierre de 2.34.0. El agente que
+cerrar un pendiente en otra sesión. El usuario lo pidió al revisar el cierre de 2.34.0. El agente que
 recibe el snippet solo actúa sobre `Proximo paso`, y al humano una lista de ids no le da nada que
 hacer. Tampoco había ningún prompt para los pendientes que vencen hoy sin relación con la sesión.
 
@@ -4358,7 +5525,7 @@ hacer. Tampoco había ningún prompt para los pendientes que vencen hoy sin rela
 ## [2.34.0] - 2026-09-23
 Resuelve `p-272254efc5`, la salida que 2.33.0 dejó abierta. Una ficha con `Proximo paso: ninguno`
 pasaba todos los checks aunque la sesión hubiera hallado un defecto en vivo sin registrarlo. Caso
-real: en la sesión 5790b9f2, el defecto que Víctor señaló y se "arregló" reescribiendo una regla
+real: en la sesión 5790b9f2, el defecto que el usuario señaló y se "arregló" reescribiendo una regla
 tenía en `## Bugs fixed` la misma forma que los dos defectos verificados.
 
 ### Added
@@ -4388,10 +5555,10 @@ tenía en `## Bugs fixed` la misma forma que los dos defectos verificados.
 - Candidatas descartadas:
   - Sección `## Bugs fixed`/`## Callejones` no vacía: en 5790b9f2 las tres líneas tienen la misma
     forma. Separarlas pide leer prosa (regla 216).
-  - Cierre corrido dos o más veces: 35 de 116 sesiones de claude-vzert y 18 de 36 de este repo.
+  - Cierre corrido dos o más veces: 35 de 116 sesiones de un proyecto del usuario y 18 de 36 de este repo.
     En una muestra de 5, los re-cierres venían de merges, PRs, recargas o de leer la ficha
     anterior.
-- Veredicto `break` sin `hold` posterior con `ninguno`: 1 de 22 fichas `ninguno` en claude-vzert y
+- Veredicto `break` sin `hold` posterior con `ninguno`: 1 de 22 fichas `ninguno` en ese proyecto y
   1 de 7 aquí. En ambos casos quedaron dos o más `break` sin `hold` posterior.
 - `test-checkpoint-audit.sh`: 164 casos (39 nuevos). `test-checkpoint-close-guard.sh`: 51 casos
   (11 nuevos). Contra el código de 2.33.1 fallan 39 de los 50 nuevos. Los otros 11 son controles
@@ -4416,9 +5583,9 @@ tenía en `## Bugs fixed` la misma forma que los dos defectos verificados.
 
 ## [2.33.1] - 2026-09-23
 Resuelve `p-c72a33ae7a`, un quinto defecto de cierre que salió en vivo en la misma sesión de
-2.33.0. Tras el checkpoint, Víctor hizo el push y el agente resolvió `p-477bb60303`. La respuesta
+2.33.0. Tras el checkpoint, el usuario hizo el push y el agente resolvió `p-477bb60303`. La respuesta
 de ese turno no avisó de que el snippet quedaba viejo ni lo reimprimió: seguía listando el push en
-`Sigue abierto`. Víctor tuvo que señalarlo.
+`Sigue abierto`. El usuario tuvo que señalarlo.
 
 ### Added
 - `checkpoint-audit.py`: check `snippet.ids_vivos`. Marca `SALTADO` si la línea `Sigue abierto:`
@@ -4433,7 +5600,7 @@ de ese turno no avisó de que el snippet quedaba viejo ni lo reimprimió: seguí
     `--id=p-…`, un id en variable y un bucle. El coste es un aviso de más si `--nota` cita un id
     que el snippet también cita.
   - `pendiente.update` no dispara: no cambia si el pendiente está abierto.
-- Fixture real en `bin/fixtures/cierre-9ce2e917/`: el snippet que Víctor tenía, el comando que
+- Fixture real en `bin/fixtures/cierre-9ce2e917/`: el snippet que el usuario tenía, el comando que
   resolvió el pendiente y la respuesta de ese turno.
 
 ### Changed
@@ -4459,7 +5626,7 @@ de ese turno no avisó de que el snippet quedaba viejo ni lo reimprimió: seguí
 
 ## [2.33.0] - 2026-09-22
 Resuelve `p-daf3051915`. Son los 4 defectos de cierre que `/checkpoint-3t` cometió en vivo, en
-su propio cierre, en la sesión 5790b9f2 de este repo. Son los mismos que Víctor ve en otros
+su propio cierre, en la sesión 5790b9f2 de este repo. Son los mismos que el usuario ve en otros
 agentes. 2.32.1 los "arregló" solo con prosa, y el cierre siguiente volvió a fallar. Esta
 versión los convierte en checks y en un hook. Cada forma se reprodujo como fixture con el texto
 real del transcript (`bin/fixtures/cierre-5790b9f2/`).
@@ -4507,11 +5674,11 @@ real del transcript (`bin/fixtures/cierre-5790b9f2/`).
 ### Medido
 - Los fixtures reales de 5790b9f2 dan hoy `SALTADO` o bloqueo: turno 1813 (paso bloqueado y
   calendario sin pegar), turno 2071 (caso 4) y turno 2129 (snippet solo en el tool result).
-  También el borrador de claude-vzert pr238 (caso 4). Con el código anterior no se marcaban:
+  También el borrador pr238 de un proyecto del usuario (caso 4). Con el código anterior no se marcaban:
   los 21 casos nuevos de `test-checkpoint-audit.sh` fallan contra el `checkpoint-audit.py` de
   2.32.1, y los 101 anteriores siguen pasando. `test-checkpoint-close-guard.sh` es nuevo (30
   casos).
-- Corpus real, reproducible con `tools/medir-proximo-paso.py <memoria de claude-vzert>
+- Corpus real, reproducible con `tools/medir-proximo-paso.py <memoria de un proyecto>
   2026-09-17`: 104 fichas, 44 `HECHO` y 60 `SALTADO`. En 46 de los 60, el único motivo es un id
   citado que hoy no está abierto y cuya fila en `pendientes/*.md` trae una fecha de cierre igual
   o posterior a la ficha. Es un artefacto de medir hacia atrás: en el cierre real estaba abierto.
@@ -4542,7 +5709,7 @@ real del transcript (`bin/fixtures/cierre-5790b9f2/`).
 
 
 ## [2.32.1] - 2026-09-22
-Al cerrar la propia sesión de 2.32.0, Víctor señaló en vivo un tercer defecto del mismo tipo que
+Al cerrar la propia sesión de 2.32.0, el usuario señaló en vivo un tercer defecto del mismo tipo que
 los dos que esa versión acababa de arreglar: el `## Como retomar` que el agente generó promovía a
 `Proximo paso` un pendiente (`p-a4439fa8fd`) cuyo único trabajo era "verificar... una vez OTRA
 instalación actualice el plugin" — bloqueado por una decisión ajena, no accionable de inmediato.
@@ -4565,14 +5732,14 @@ lo impidió porque la frase real no coincidía literal con el patrón que la reg
   regla más explícita se sigue mejor que la anterior.
 
 ## [2.32.0] - 2026-09-22
-Víctor pidió (vía `/goalspec:interview`) revisar el JSONL de las sesiones recientes de
-`claude-vzert` buscando una sospecha de regresión: el mecanismo de "próximo paso lee el plan
+El usuario pidió (vía `/goalspec:interview`) revisar el JSONL de las sesiones recientes de
+un proyecto del usuario buscando una sospecha de regresión: el mecanismo de "próximo paso lee el plan
 activo" (2.25.0/2.25.1) y el de "no repitas un id que ya tiene su propio recordatorio futuro"
-(2.25.7/8/9) llevan semanas sin tocarse en el template, pero Víctor los vio fallar en vivo — en
+(2.25.7/8/9) llevan semanas sin tocarse en el template, pero el usuario los vio fallar en vivo — en
 la sesión "fase 7" el agente dio un `<next-step>` genérico teniendo el paso concreto documentado
 en el propio plan, y no corrigió hasta que se lo señaló.
 
-Confirmado en el JSONL crudo de `claude-vzert` (turno por turno, no solo la ficha ya corregida):
+Confirmado en el JSONL crudo de ese proyecto (turno por turno, no solo la ficha ya corregida):
 el primer intento de cierre de `2026-09-22-verificacion-cierre-pr238.md` escribió `## Plans`
 como "Ninguno — sin cambios al plan desde el checkpoint anterior" y el propio `<next-step>` decía
 en prosa suelta "el trabajo activo real es la Fase 7 pieza 3... ver memory/plans/plan-....md" en
@@ -4580,7 +5747,7 @@ vez de usar el caso 1 (que habría leído el `## Estado` real del plan). "Sin ca
 es lo mismo que "el plan no es el contexto de esta sesión" — la misma confusión que la regla 214
 de aprendizajes ya nombra (fallo de RELACIÓN, no de PERSISTENCIA).
 
-Un barrido de las fichas de `claude-vzert` posteriores a 2.25.9 (2026-09-17..22, 101-102 según el
+Un barrido de las fichas de ese proyecto posteriores a 2.25.9 (2026-09-17..22, 101-102 según el
 día de la medición: el proyecto sigue en uso a diario) confirmó además la segunda sospecha: 2
 sesiones reales (`verificar-avance-pr192-censo-grep`, `restos-213-pr220`) repetían en
 `Sigue abierto:` un id que ya tenía su propio recordatorio en `## Recordatorios de calendario` con
@@ -4815,8 +5982,8 @@ sesión de este ciclo; resumen:
 
 ## [2.31.6] - 2026-09-22
 Cierra `p-cd33654290`, dejado abierto por 2.31.5: las 5 instalaciones cuya tabla anclada de
-research quedó de solo lectura (omniroute, scalar-api-docs, seedance-generator, time-tracker,
-unifi-expert) no tenían camino de vuelta a la cabecera canónica salvo migrarlas a mano, una por
+research quedó de solo lectura (todas de proyectos del usuario)
+no tenían camino de vuelta a la cabecera canónica salvo migrarlas a mano, una por
 una. Ahora hay un script y corre solo, la próxima vez que cada instalación actualice el plugin y
 corra `/checkpoint-3t` — el mismo mecanismo que ya usa `repair-plans-index.py` desde 2.25.5, nunca
 un aviso que dependa de que alguien lo lea.
@@ -4853,7 +6020,7 @@ un aviso que dependa de que alguien lo lea.
     canonical` en journal-compact.py (la puerta que usa `apply_research_upsert` en producción para
     decidir si escribe por posición) solo mira esa última celda. Esa forma YA escribe hoy por
     posición en producción, mal, y el script la heredaba en vez de cerrarla — reproducido sobre
-    copia de una instalación real (`goal-spec-skill`): un hallazgo curado se pisaba en la escritura
+    copia de una instalación real (un proyecto del usuario): un hallazgo curado se pisaba en la escritura
     siguiente. Ahora "ya canónica" exige nombre Y orden exactos; cualquier otra cosa se reconoce
     como legacy, igual que cualquier otra, y se migra al orden canónico real.
   - **Una columna sin celda propia (Fecha, Sesion, Started…) se anexa AL ARCHIVO, nunca a
@@ -4917,7 +6084,7 @@ un aviso que dependa de que alguien lo lea.
     esa marca nunca compite en la poda por fecha (`COMPLETADO_RE`/`MAX_RESEARCH_DONE`, tope 5):
     sobrevive para siempre. Marcar toda una tabla histórica de una vez la vuelve podable de golpe,
     y el PRIMER `research.upsert --status completed` normal que llega después borra el excedente
-    sin aviso — medido en una instalación real (`sms-masivos/customer-success`): 10 filas
+    sin aviso — medido en una instalación real (un proyecto del usuario): 10 filas
     históricas sin marca, 0 borradas antes de migrar; tras migrar y un solo evento normal, 6
     borradas. Ninguna fila gana poda por un valor que este script haya escrito o plegado —
     excepción única y documentada, no observada en ninguna instalación real (medido: 0 de 24): una
@@ -4968,7 +6135,7 @@ tablas de solo lectura; ya no lo hacen.
 - **`research.upsert` podía actualizar, o BORRAR, la fila de otro research.** `find_research_row`
   buscaba `[[research/<slug>]]` en toda la fila, así que una fila que citaba el research en su Next
   step o su Resultado pasaba por la fila de ese research. Un update le pisaba celdas, y un
-  `--status completed` la borraba de Active. Caso vivo: `cloudflare-expert:25` cita
+  `--status completed` la borraba de Active. Caso vivo: la fila 25 de un proyecto del usuario cita
   `barrido-owasp-sql-live-2026-07-30` en prosa, y ese research no tiene fila propia. Ahora
   (`find_research_owned_row`):
   - En una tabla cuya última columna se llama `Archivo` o `File`, la fila de X es la que tiene el
@@ -4983,16 +6150,16 @@ tablas de solo lectura; ya no lo hacen.
     en ella; eso no va a cuarentena, porque el evento no los pidió: simplemente no ocurren. Escribir ahí por posición ya corrompía: en `Topic | File | Resultado`, un
     `completed` escribía el resultado encima de la celda File, y una fila nueva entraba con las
     columnas cruzadas. **Efecto visible:** en las instalaciones cuya tabla anclada es de este tipo
-    (medidas: omniroute, scalar-api-docs, seedance-generator, time-tracker y unifi-expert), un
+    (medidas en cinco proyectos del usuario), un
     research nuevo va a cuarentena con el mensaje de cómo migrar la tabla a la cabecera canónica de
-    esa sección (`Tema | Next step | Origen | Archivo` o `Tema | Resultado | Archivo`). paperclip
+    esa sección (`Tema | Next step | Origen | Archivo` o `Tema | Resultado | Archivo`). Un proyecto del usuario
     ya iba a cuarentena antes de este cambio, por otra causa: su título `## Completed Research
     (recent)` no tiene tabla (`no-anchor:`). Ninguna de las seis tiene un `research.upsert` en el
     historial de su journal (de los 57 aplicados en las 12 instalaciones al 2026-09-21).
   - La búsqueda por título (para filas `(inline)`) ya no toma una fila que tiene el enlace de otro
     research al inicio de alguna celda.
   Medido en 12 instalaciones (2026-09-21): las 572 búsquedas dan la misma fila que en 2.31.4 salvo
-  `cloudflare-expert:25`, que es el arreglo. De las filas encontradas, 88 están en tablas con
+  esa fila 25, que es el arreglo. De las filas encontradas, 88 están en tablas con
   `Archivo`/`File` y 13 en tablas de solo lectura; en el historial del journal de esas
   instalaciones, ninguno de los 57 `research.upsert` aplicados al 2026-09-21 tocó una de esas 13. `plan.upsert`
   no cambia: `find_plan_rows` ya anclaba a la celda 0 desde 2.25.1.
@@ -5010,8 +6177,8 @@ tablas de solo lectura; ya no lo hacen.
 
 
 ## [2.31.4] - 2026-09-21
-Origen: Codex revisó en Will-Ops el diff que sincronizaba las plantillas de 2.31.x (hallazgos
-enviados por la sesión `will-ops-c3`). Los cuatro se reprodujeron contra el fuente del plugin.
+Origen: Codex revisó en un proyecto del usuario el diff que sincronizaba las plantillas de 2.31.x (hallazgos
+enviados por una sesión de ese proyecto). Los cuatro se reprodujeron contra el fuente del plugin.
 Una ronda de `/goalspec:adversary` (Codex) rompió la primera versión: la reparación podía borrar
 una fila que solo CITABA la sesión en su Resumen, juntaba filas bajo una cabecera de 3 columnas, y
 Step 3b se contradecía en su última línea. Los tres están corregidos; los dos del compactador
@@ -5020,16 +6187,16 @@ fallo anterior, de la misma familia, que también se corrige aquí (segundo punt
 
 ### Fixed
 - **`_session-index.md` con cabecera de 4 columnas duplicaba cada sesión.** Instalaciones viejas
-  (Will-Ops, Vecinex) tienen `Fecha | Sesión | Status | Resumen`, sin `Commit`. La búsqueda de la
+  (dos proyectos del usuario) tienen `Fecha | Sesión | Status | Resumen`, sin `Commit`. La búsqueda de la
   fila existente (`find_row_anywhere`) solo mira tablas de 5 columnas, así que el segundo
   `session.add` de una sesión (el del commit) insertaba otra fila. La poda de `MAX_SESSIONS` cuenta
   filas, así que el índice guardaba 5 sesiones en vez de 10 (así desapareció
-  `2026-09-18-fase-0-backup-vps-restic-syncthing` de Will-Ops). Ahora el compactador, al aplicar
+  `2026-09-18-fase-0-backup-vps-restic-syncthing` de un proyecto del usuario). Ahora el compactador, al aplicar
   cualquier `session.add`: (1) agrega `Commit` a una cabecera de 4 columnas; (2) con la cabecera
   ya en 5, junta las filas de la misma sesión que ya estaban duplicadas. La sesión se lee de la
   celda Sesión, nunca del resto de la fila: un Resumen que cita otra sesión no cuenta. Gana la fila
   de arriba, celda por celda donde no está vacía. No es porque la tabla esté ordenada (la de
-  Vecinex va de vieja a nueva), sino porque el bug crea cada duplicado insertando por encima de
+  uno de ellos va de vieja a nueva), sino porque el bug crea cada duplicado insertando por encima de
   todas las filas, incluida la anterior de su misma sesión. Un proyecto afectado se repara solo en
   su siguiente `/checkpoint-3t`, sin migración. Las sesiones ya podadas no vuelven al índice; sus
   fichas en `sessions/` siguen ahí. Otra forma de tabla (cabecera de 3 columnas, filas de 6
@@ -5042,7 +6209,7 @@ fallo anterior, de la misma familia, que también se corrige aquí (segundo punt
 - **`session.add` podía actualizar la fila equivocada** (fallo anterior a 2.31.4). Para encontrar
   la fila de una sesión, `find_row_anywhere` buscaba el enlace en toda la fila. Si el Resumen de
   otra fila citaba la sesión y esa fila estaba antes, el update le pisaba Status, Resumen y Commit.
-  `unifi-expert` tiene esa forma hoy (`agent-build` cita `subagent-skill-build` justo encima de su
+  un proyecto del usuario tiene esa forma hoy (`agent-build` cita `subagent-skill-build` justo encima de su
   fila). Ahora la búsqueda de `session.add` mira solo la celda Sesión (`cell=1`). La de
   `plan.upsert`/`research.upsert` no cambia. Test: caso 9 de `bin/test-session-index-heal.sh`.
 - **`/checkpoint-3t` Step 3b:** una fecha de hoy o ya pasada caía en la regla de "5 días", y un
@@ -5630,6 +6797,7 @@ Y los dos ultimos, que son los que de verdad costaron:
   (clasificacion `corregido` nueva, con su fila de ejemplo y su comando), `/audit-3t` (la glosa de
   `ids_invented` tenia una causa sancionada nueva) y README (contaba "six event types" cuando ya
   eran nueve).
+
 ## [2.28.0] - 2026-09-19
 Origen: el usuario reviso 107 JSONL de un proyecto que usa el plugin a diario. En **14 sesiones**
 (2026-09-13..19) tuvo que preguntar *"falto algo de tu checkpoint?"* y en las **14** el agente
@@ -5767,12 +6935,12 @@ nunca vuelve a ver una regla crítica del proyecto (ej. "version bump obligatori
 - `memory/learnings/3tier-memory-system.md` regla 222 documenta la lección de fondo (dos hooks,
   nunca uno, para cualquier aviso que necesite llegar al agente durante tool calls).
 - Pendiente abierto (`_revisar: 2026-09-21`): confirmar en el JSONL real de una sesión de
-  `claude-vzert` (tras su auto-update) que el `additionalContext` de este mecanismo efectivamente
+  un proyecto del usuario (tras su auto-update) que el `additionalContext` de este mecanismo efectivamente
   llega — el test lo prueba a nivel de script, no hay verificación empírica en una sesión viva
   todavía.
 
 ## [2.25.9] - 2026-09-17
-Reportado por el usuario (vía `/goalspec:interview`, sobre un caso real en `claude-vzert`,
+Reportado por el usuario (vía `/goalspec:interview`, sobre un caso real en un proyecto del usuario,
 sesión `memory/sessions/2026-09-17-remedicion-goalspec-precondicion-no-cumplida.md`): la sesión no
 dejó nada accionable hoy (los dos pendientes quedaron con `_revisar` futuro, 2026-09-24, y ya
 tenían su propio `## Recordatorios de calendario` con título y descripción — eso funciona bien
@@ -5793,7 +6961,7 @@ volvía inalcanzable el colapso en la práctica.
   escrito).
 
 ## [2.25.8] - 2026-09-16
-Reportado por el usuario (vía `/goalspec:interview`, sobre un caso real en `claude-vzert`,
+Reportado por el usuario (vía `/goalspec:interview`, sobre un caso real en un proyecto del usuario,
 commit `1d04248`): `p-fd5c8cccb7` ("revisar el log del cron por PUSH FAILED", prioridad Alta, sin
 `_revisar`) ganó `<next-step>` por prioridad pura el mismo día que el cron que monitorea se
 implementó, sin actividad de push acumulada todavía. El fix de 2.25.7 solo excluye `_revisar`
@@ -5827,7 +6995,7 @@ Step 8.
 
 ## [2.25.7] - 2026-09-16
 Reportado por el usuario (vía `/goalspec:interview`, sobre un caso real en otro proyecto:
-`cloudflare-expert/memory/sessions/2026-09-08-snapshots-n8n-digitalocean.md`): el `<next-step>` del
+`<proyecto>/memory/sessions/2026-09-08-snapshots-n8n-digitalocean.md`): el `<next-step>` del
 snippet `## Como retomar` eligió `confirmar el 2026-09-16 que...` — idéntico al recordatorio de
 calendario que el mismo Step 8c ya generaba para esa misma fecha en la misma sesión, y `Sigue
 abierto` repetía el pendiente del recordatorio del 09-20. El bloque completo terminaba siendo una
@@ -5901,7 +7069,7 @@ los dos con transcripts reales:
 ## [2.25.5] - 2026-09-15
 `p-baa546ddac` (Fase 2 de `plan-hallazgos-piloto-2.25.0`): `_plans-index.md` no tenía un reparador
 equivalente a `repair-dualwrite.py`/`normalize-pendientes.py` (que solo cubren `_pendientes.md`).
-Medido en producción (claude-vzert): una cabecera vieja de 4 columnas (`Fecha|Plan|Status|Resumen`,
+Medido en producción (un proyecto del usuario): una cabecera vieja de 4 columnas (`Fecha|Plan|Status|Resumen`,
 formato pre-journal) convivía con filas nuevas de 6 (`Plan|Status|Fecha|Sesion|Pendientes|
 Learnings`) que `apply_plan_upsert` escribe desde v2.12.0 sin mirar la cabecera existente — un
 humano leyendo la tabla malinterpretaba las columnas de cualquier fila nueva, y `apply_plan_upsert`
@@ -6422,7 +7590,7 @@ una probaba su hook aislado.
   `session-end.sh`) llama a esta ruta.
 
 ## [2.24.0] - 2026-09-14
-Un agente en cloudflare-expert (2026-09-12) escribio pendientes a mano durante una migracion —12
+Un agente en un proyecto del usuario (2026-09-12) escribio pendientes a mano durante una migracion —12
 ids no canonicos, filas duplicadas— y nadie lo avisó. Causa raiz: `journal-guard.sh` (el hook de
 Edit/Write) sale en silencio total si `journal_strict` no esta en 1 en `.memory-config`, y no lo
 esta en casi ninguna instalacion existente (measured 2026-09-11: 64 de 65 proyectos). Su hermano
@@ -6471,18 +7639,18 @@ causa distinta a la que se afirmaba.
   vacia al lado: una revision adversarial reprodujo, contra datos reales de 5 instalaciones, que
   la primera version de este cambio partia el indice en dos tablas con la misma fila la primera
   vez que esa fila se actualizaba, porque la busqueda de duplicados solo miraba la tabla nueva.
-  Con DOS O MAS tablas candidatas (ambiguo: paperclip y scalar-api-docs, cada una con dos tablas
+  Con DOS O MAS tablas candidatas (ambiguo: dos proyectos del usuario, cada uno con dos tablas
   de 6 columnas bajo headers distintos) la adopcion sigue sin adivinar cual usar, pero la busqueda
   de duplicados de `apply_session_add`/`apply_plan_upsert`/`apply_research_upsert` ahora mira
   TODAS las tablas del archivo (`find_row_anywhere`), no solo la que crea `need_table` — una
   segunda ronda adversarial reprodujo la misma particion con 2+ candidatas (70 planes bajo
-  `## Active Plans` en paperclip) y este era el arreglo que la cerraba entera, no el reposo en
+  `## Active Plans` en un proyecto del usuario) y este era el arreglo que la cerraba entera, no el reposo en
   cuarentena. Ese ensanche NO incluye el fallback por titulo plano (para un plan/research
   `--inline`, sin wikilink) — una tercera ronda construyo una tabla `## Inventory` ajena, del mismo
   ancho, con una fila cuyo titulo coincidia por casualidad, y el ensanche completo la enganchaba.
   El fallback por titulo se quedo acotado a la tabla canonica en cada llamante; solo la busqueda
   por wikilink (exacta, sin ese riesgo) se ensancho a todo el archivo. Una CUARTA ronda, sobre
-  datos reales de `paperclip`, encontro el limite de fondo de toda esta familia de arreglos: 98
+  datos reales de ese proyecto, encontro el limite de fondo de toda esta familia de arreglos: 98
   filas de tabla HUERFANAS en 4 instalaciones — lineas `|...|` sin cabecera ni separador encima,
   invisibles para `find_tables`/`find_row_anywhere` por construccion. Antes de 2.24.0 un archivo
   asi nunca podia recibir un evento sin ancla (iba a cuarentena, visible); con la adopcion/creacion
@@ -7536,7 +8704,7 @@ que lo cerro. El informe lo reportaba al contrario: con el codigo de 2.17.1, sob
 de otra instalacion, `repair-dualwrite --apply` decia `rows_added=1` y dejaba **dos filas** para el
 mismo id — el duplicado lo creaba la reparacion.
 
-Reportado por la sesion del repo `goal-spec-skill`, que lo encontro migrando sus propios mensuales,
+Reportado por la sesion de un proyecto del usuario, que lo encontro migrando sus propios mensuales,
 con un corpus de 80K para reproducirlo. Sus tres defectos se confirmaron en el arbol de trabajo
 antes de tocar nada; una de sus cifras no: el tarball **no** reproduce los `rows_added=49` de su
 corrida (da `rows_added=0`, porque sus 49 venian de su memoria viva, no del corpus), asi que el
@@ -7642,7 +8810,7 @@ la otra mitad del arreglo, pero reescribe historial ajeno y es la unica parte ir
   las DOS que tiene el triage, contando la otra como dato; con el predicado que da 200 en los
   mensuales, el triage da 43. Corregido el 2026-09-12 sobre el tarball, a peticion de un adversario
   externo que lo dio por roto antes de publicar.)
-- **Ningun dato de nadie se reescribio**: no se toco `memory/` de este repo ni de `goal-spec-skill`;
+- **Ningun dato de nadie se reescribio**: no se toco `memory/` de este repo ni de la instalacion que lo reporto;
   todo corrio sobre copias en un directorio temporal.
 - **Adversario externo (Codex / GPT-5, otro proveedor), ronda 1 antes de publicar:
   `break ungrounded=4 incomplete=1 unsafe=2`.** Seis hallazgos reales, los seis arreglados aqui:
@@ -8286,7 +9454,7 @@ Los ocho hallazgos confirmados de la **ronda 6** del verificador adversarial ext
 
 ### Changed
 - **`journal_strict=1` pasa a ser el valor por defecto** en `/3-tier-memory:setup-memory` (nuevo Step 3b) y en `/3-tier-memory:migrate`, que lo escribe solo si el proyecto no tiene `.memory-config`. Una config existente **no se pisa**: si un proyecto eligio `journal_strict=0`, esa decision se respeta.
-  - Motivo, medido el 2026-09-11: **64 de 65 proyectos con `memory/` no tenian `.memory-config` ninguna**. El unico con el guard encendido era `claude-vzert` — que es justo donde mas escrituras a mano se registraron, porque es el unico sitio donde el agente se entera de que se lo salto y lo dice. En los otros 63 nadie lo notaba porque no habia nada que notar.
+  - Motivo, medido el 2026-09-11: **64 de 65 proyectos con `memory/` no tenian `.memory-config` ninguna**. El unico con el guard encendido era un proyecto del usuario — que es justo donde mas escrituras a mano se registraron, porque es el unico sitio donde el agente se entera de que se lo salto y lo dice. En los otros 63 nadie lo notaba porque no habia nada que notar.
   - Los proyectos ya existentes **no se tocan**. Para encenderlo ahi: `/3-tier-memory:migrate` o escribir el fichero a mano.
 
 ## [2.13.1] - 2026-09-11
@@ -8327,7 +9495,7 @@ Los ocho hallazgos confirmados de la **ronda 6** del verificador adversarial ext
 ### Notas de verificacion
 - Seis suites: `test-expire-reopen.sh` 64/64 (eran 45), `test-journal-guard.sh` 19/19, `test-journal-race.sh` PASS, `test-normalize-pendientes.sh` 19/19, `test-parser.sh` 26/26, `test-repair-dualwrite.sh` verde. Mas dos suites nuevas en el camino (`test-expire-reopen.sh`, `test-repair-dualwrite.sh`).
 - **Cinco rondas de un verificador adversarial externo** (Codex/GPT-5, vendedor distinto). Las cinco cerraron en `break`. La ronda 5 rompio una afirmacion que la ronda 4 habia dado por buena — que el digito del cursor demostraba procedencia — fabricando un cursor valido, y encontro que "revisar los llamantes de una funcion" no habia probado que fuera la unica implementacion.
-- **Sin medir**: `triage-scan.py` no se ha corrido sobre el corpus grande de paperclip.
+- **Sin medir**: `triage-scan.py` no se ha corrido sobre el corpus grande de un proyecto del usuario.
 
 ## [2.12.2] - 2026-09-09
 ### Changed
@@ -8375,15 +9543,15 @@ Plataformas (medido 2026-09-03): `bin/test-journal-race.sh` y `bin/test-journal-
 
 ## [2.11.0] - 2026-08-17
 ### Fixed
-- **El parser de `_pendientes.md` descartaba en silencio toda seccion fuera de `## Alta/Media/Baja` (`bin/session-start.sh`).** Un `## <header>` no reconocido ponia `current = None`, asi que sus items nunca entraban a un bucket — y como `total` se calculaba DESPUES del descarte, el encabezado del bloque imprimia un numero plausible pero falso. El fallo era invisible: se ve igual que "no hay pendientes". Medido en 12 proyectos reales: `unifi-expert` inyectaba **0 de 15** pendientes (su archivo usa `## Abiertos`, nunca tuvo secciones de prioridad); `Vecinex` 1 de 11; `Will-Ops` 86 de 109; `paperclip` 540 de 546. Las secciones desconocidas ahora caen en un bucket `otros` que se muestra al final; las secciones cerradas (`Como usar`, `Related`, `Completados`, `Scope`) se siguen saltando a proposito.
-- **Items fuera de toda seccion tampoco se descartan.** Un pendiente escrito en el preambulo del archivo (antes del primer `## `) se perdia igual que los de seccion desconocida — real en `sms-masivos/landings`. El parser arranca en el bucket `otros` y salta el frontmatter YAML explicitamente.
-- **Items bajo secciones cerradas se reportan en vez de desaparecer.** `## Completados`/`## Scope`/`## Related`/`## Como usar` se siguen excluyendo de la inyeccion (es correcto), pero ahora el bloque dice cuantos y de que seccion — 16 en `paperclip`, 7 en `sms-masivos/google_ads`, 2 en `landings`. La regla es que nada se cae en silencio, ni siquiera lo que se excluye a proposito.
+- **El parser de `_pendientes.md` descartaba en silencio toda seccion fuera de `## Alta/Media/Baja` (`bin/session-start.sh`).** Un `## <header>` no reconocido ponia `current = None`, asi que sus items nunca entraban a un bucket — y como `total` se calculaba DESPUES del descarte, el encabezado del bloque imprimia un numero plausible pero falso. El fallo era invisible: se ve igual que "no hay pendientes". Medido en 12 proyectos reales: el proyecto A inyectaba **0 de 15** pendientes (su archivo usa `## Abiertos`, nunca tuvo secciones de prioridad); el proyecto B 1 de 11; el C 86 de 109; el D 540 de 546. Las secciones desconocidas ahora caen en un bucket `otros` que se muestra al final; las secciones cerradas (`Como usar`, `Related`, `Completados`, `Scope`) se siguen saltando a proposito.
+- **Items fuera de toda seccion tampoco se descartan.** Un pendiente escrito en el preambulo del archivo (antes del primer `## `) se perdia igual que los de seccion desconocida — real en un proyecto del usuario. El parser arranca en el bucket `otros` y salta el frontmatter YAML explicitamente.
+- **Items bajo secciones cerradas se reportan en vez de desaparecer.** `## Completados`/`## Scope`/`## Related`/`## Como usar` se siguen excluyendo de la inyeccion (es correcto), pero ahora el bloque dice cuantos y de que seccion — 16 en el proyecto D, 7 en otro y 2 en un tercero. La regla es que nada se cae en silencio, ni siquiera lo que se excluye a proposito.
 - **El match de secciones cerradas esta anclado, no es por prefijo.** Comparar con `low.startswith(...)` tragaba secciones VIVAS enteras: `## Notas pendientes` empieza con `## notas`, `## Scope expansion tasks` con `## scope` — y sus items se restaban del auto-chequeo, o sea desaparicion silenciosa con el tripwire callado, el mismo fallo por otra puerta. Ahora se compara con un regex anclado al final que admite solo un sufijo acotado (`## Completados (2026-03-23)`, `## Cómo usar este archivo`), nunca texto libre.
 - **La deteccion de frontmatter ya no se traga el archivo.** El toggle disparaba con cualquier `---`, asi que una regla horizontal a media pagina activaba el salto **para el resto del archivo** — una regresion peor que el bug original, capaz de suprimir un proyecto completo. Ahora solo cuenta como frontmatter si el `---` es la primera linea no vacia.
-- **El auto-chequeo corre ANTES del corto por `total == 0`.** La supresion total es precisamente el caso que este release vino a arreglar (`unifi-expert` inyectaba 0 de 15), y el chequeo estaba despues del `sys.exit(0)`: un archivo cuyos items caian todos en secciones cerradas salia mudo. Ahora imprime la linea `ESTRUCTURA` aunque no haya nada que inyectar.
+- **El auto-chequeo corre ANTES del corto por `total == 0`.** La supresion total es precisamente el caso que este release vino a arreglar (el proyecto A inyectaba 0 de 15), y el chequeo estaba despues del `sys.exit(0)`: un archivo cuyos items caian todos en secciones cerradas salia mudo. Ahora imprime la linea `ESTRUCTURA` aunque no haya nada que inyectar.
 - **`bin/test-parser.sh`** — 23 regresiones del parser y del detector, cada una un fallo que ya ocurrio en produccion o que la verificacion adversarial encontro antes de publicar. Sin dependencias. Contra el parser de 2.10.0 falla 4 de 7 de los casos del parser, y con el detector saboteado fallan sus 15 casos — o sea que el arnes no acepta no-evidencia: stderr va aparte, se exige salida limpia y el marcador exacto, porque una version anterior de estas mismas pruebas daba `ok` ante un traceback.
 - **El auto-chequeo normaliza igual que la clasificacion.** Clasificaba con `strip()` pero contaba con un regex anclado a columna cero, asi que un `  - [ ]` indentado producia un desajuste falso permanente.
-- **Los avisos de estructura se recortan a 3 secciones + contador.** `sms-masivos/seo` organiza el archivo por fecha/tarea y tiene 7 secciones no canonicas: listarlas todas metia una linea de 300+ chars en cada sesion — el ruido que este release vino a quitar.
+- **Los avisos de estructura se recortan a 3 secciones + contador.** Un proyecto del usuario organiza el archivo por fecha/tarea y tiene 7 secciones no canonicas: listarlas todas metia una linea de 300+ chars en cada sesion — el ruido que este release vino a quitar.
 - **ALTA ya no se oculta por el cap.** El cap plano de 10 items cortaba por prioridad: un proyecto con 13 ALTA solo veia 10. Ahora ALTA se muestra completa (techo duro de 25) y el cap aplica al resto; si el techo recorta ALTA, el bloque lo declara (`OJO: solo 25 de 482 ALTA caben aqui`) en vez de omitirlo en silencio.
 
 ### Changed
@@ -8393,18 +9561,18 @@ Plataformas (medido 2026-09-03): `bin/test-journal-race.sh` y `bin/test-journal-
 
   | proyecto | viejo | nuevo | |
   |---|---|---|---|
-  | cloudflare-expert | 15407 | 4341 | −72% |
-  | goal-spec-skill | 7590 | 2091 | −73% |
-  | scalar-api-docs | 8715 | 2604 | −71% |
-  | Will-Ops | 4210 | 2294 | −46% |
-  | claude-vzert | 4346 | 2486 | −43% |
-  | time-tracker | 1500 | 1317 | −13% |
-  | paperclip | 3131 | 5310 | **+69%** — 482 ALTA: ahora muestra 25 en vez de 10 |
-  | Vecinex | 385 | 1797 | **+366%** — recupera 10 items que estaban ocultos |
-  | unifi-expert | 0 | 1960 | inyectaba **nada**; ahora sus 15 items |
+  | proyecto E | 15407 | 4341 | −72% |
+  | proyecto F | 7590 | 2091 | −73% |
+  | proyecto G | 8715 | 2604 | −71% |
+  | proyecto C | 4210 | 2294 | −46% |
+  | proyecto H | 4346 | 2486 | −43% |
+  | proyecto I | 1500 | 1317 | −13% |
+  | proyecto D | 3131 | 5310 | **+69%** — 482 ALTA: ahora muestra 25 en vez de 10 |
+  | proyecto B | 385 | 1797 | **+366%** — recupera 10 items que estaban ocultos |
+  | proyecto A | 0 | 1960 | inyectaba **nada**; ahora sus 15 items |
 
 ### Added
-- **Auto-verificacion de estructura en el hook SessionStart.** La leccion del bug anterior no es "faltaba un header" sino que **el hook fallaba en silencio y nadie comparaba su output contra el archivo**. Ahora el hook audita su propio parseo y emite una linea `ESTRUCTURA de _pendientes.md:` cuando detecta (a) secciones fuera del esquema de prioridad, (b) encabezados duplicados (`## Media prioridad` dos veces, real en 2 proyectos), (c) items `- [ ]` bajo secciones cerradas que por eso no se inyectan (real en paperclip: 16 sin cerrar bajo `## Completados`/`## Scope`), o (d) un desajuste entre las lineas `- [ ]` clasificables del archivo y las clasificadas. En proyectos con estructura sana no imprime nada.
+- **Auto-verificacion de estructura en el hook SessionStart.** La leccion del bug anterior no es "faltaba un header" sino que **el hook fallaba en silencio y nadie comparaba su output contra el archivo**. Ahora el hook audita su propio parseo y emite una linea `ESTRUCTURA de _pendientes.md:` cuando detecta (a) secciones fuera del esquema de prioridad, (b) encabezados duplicados (`## Media prioridad` dos veces, real en 2 proyectos), (c) items `- [ ]` bajo secciones cerradas que por eso no se inyectan (real en el proyecto D: 16 sin cerrar bajo `## Completados`/`## Scope`), o (d) un desajuste entre las lineas `- [ ]` clasificables del archivo y las clasificadas. En proyectos con estructura sana no imprime nada.
 - **El hook SessionStart detecta por si mismo un hook local duplicado.** Hasta ahora la deteccion vivia solo en `/migrate` y `/audit-3t` — dos comandos opt-in que se corren una vez al adoptar el plugin y nunca mas, asi que una instalacion podia pagar el corpus dos veces (una cruda, una curada) durante meses sin que nada lo dijera. El hook ya corre en cada sesion de cada instalacion: ahora lee `settings.json`/`settings.local.json` del proyecto, busca una entrada `SessionStart`/`UserPromptSubmit`/`PreCompact` cuyo script exista, lea `_pendientes.md` y lo haga `echo`, mide cuanto vuelca y emite UNA linea apuntando a `/migrate`. Ignora su propio registro (`${CLAUDE_PLUGIN_ROOT}`) y las entradas huerfanas (script inexistente — eso lo reporta `/migrate`). Validado contra el estado pre-limpieza de 8 instalaciones reales: las detecta todas, con cero falsos positivos en 17 proyectos ya limpios.
 
 - **`/migrate` ahora resuelve el hook legacy que duplica al plugin.** El comando detectaba estas entradas pero se abstenia explicitamente cuando el script existia en disco ("not removing, verify this is intentional") — justo el unico caso que de verdad duplica contexto. Dos instalaciones anteriores al plugin (marzo 2026) llevaban meses inyectando los pendientes crudos ADEMAS del bloque curado: 31.5 KB extra por sesion en una de ellas. Ahora `/migrate` clasifica cada linea del script (emision duplicada / protocolo duplicado / genuinamente custom, tratando placeholders sin sustituir como texto muerto), mide los bytes que inyecta, y ofrece recortarlo conservando solo lo propio — o borrarlo junto con su registro si no queda nada custom.
@@ -8455,7 +9623,7 @@ Plataformas (medido 2026-09-03): `bin/test-journal-race.sh` y `bin/test-journal-
 - Sello solo de structure (type/date/status), nunca importance — eso es trabajo de enrich (su heurística + dry-run). Idempotente, atómico, nunca toca el body. Scope = archivos top-level de carpetas tipadas (mismas unidades que indexa el recall); `.md` anidados (snapshots/attachments) se dejan intactos.
 
 ### Notes
-- Origen: al correr `/enrich-3t` en paperclip aparecieron 34 learnings (+ ~36 plans/research/reference) sin frontmatter, todos creados por checkpoint a lo largo del tiempo — garantía mecánica delegada a un agente sin enforcement. Generaliza la regla #53/#55: no dependas del agente para garantías mecánicas.
+- Origen: al correr `/enrich-3t` en un proyecto del usuario aparecieron 34 learnings (+ ~36 plans/research/reference) sin frontmatter, todos creados por checkpoint a lo largo del tiempo — garantía mecánica delegada a un agente sin enforcement. Generaliza la regla #53/#55: no dependas del agente para garantías mecánicas.
 
 ## [2.9.0] - 2026-06-21
 ### Added

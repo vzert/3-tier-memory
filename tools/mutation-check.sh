@@ -224,9 +224,28 @@ caso "cierre diferido" checkpoint-close-guard.sh m_cierre_final.py test-checkpoi
 caso "orden tras la revision" checkpoint-close-guard.sh m_cierre_final.py test-checkpoint-close-guard.sh "avisa que el snippet no esta despues de la revision" orden-apagado
 caso "anexo al usuario" checkpoint-close-guard.sh m_cierre_final.py test-checkpoint-close-guard.sh "y le ensena el cierre al usuario" sin-anexo
 caso "cola tras el cierre" checkpoint-close-guard.sh m_cierre_final.py test-checkpoint-close-guard.sh "reclama la cola" sin-cola
+caso "H6 checkpoint ya mirado" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "teammate tras el cierre y solo un SendMessage: calla" sin-corte
+caso "H6 Stop que bloqueo no cierra" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un mensaje inyectado tras un bloqueo, sin Stop que dejara terminar: sigue revisando" final-con-errores
+caso "H6 avisa del trabajo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "primer turno con un cambio: bloquea una vez" sin-aviso
+caso "H6 aviso una vez" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "turnos siguientes con mas cambios: no repite" aviso-repite
+caso "H6 marca solo en el bloqueo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "la marca citada en un isMeta que no es el bloqueo no tapa el aviso" marca-en-skill
+caso "H6 tool fallida no cuenta" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un Edit rechazado o fallido: no es trabajo" fallido-cuenta
+caso "H6 ficha tapa trabajo previo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "trabajo y despues la ficha actualizada por su cuenta: calla" ficha-no-tapa
+caso "H6 heredoc no es shell" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "una comparacion dentro de un heredoc de python no es una redireccion" heredoc-sin-quitar
+caso "H6 codigo del heredoc" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un heredoc de python que reescribe un archivo: avisa" codigo-sin-mirar
+caso "H6 memoria no es trabajo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "journal-emit tras el checkpoint .memoria.: no es trabajo" memoria-cuenta
+caso "H6 goalspec no es trabajo" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un Edit en .goalspec/: no es trabajo" goalspec-cuenta
+caso "H6 checkpoint nuevo reinicia" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un checkpoint nuevo reinicia el aviso" primer-checkpoint
+caso "H6 apertura del heredoc" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "heredoc con la redireccion en la linea de apertura: avisa" heredoc-come-apertura
+caso "H6 comillas no son shell" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "una comparacion > dentro de un SQL entre comillas: no es trabajo" comillas-sin-quitar
+caso "H6 mensaje de commit" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "un commit cuyo mensaje nombra journal-compact: avisa" mensaje-git-excluye
+caso "H6 frontera de pendientes" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "pendiente ajeno cerrado tras el cierre: calla" frontera-pendientes
+caso "H6 reentrante tras el aviso" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "reentrante tras el aviso H6: no repite la queja del checkpoint" reentrante-repite
+caso "H6 tmp entre comillas" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "redireccion a /tmp entre comillas: no es trabajo" comillas-sin-tmp
+caso "H6 curl y tuberias" checkpoint-close-guard.sh m_guard_una_vez.py test-checkpoint-close-guard.sh "curl de solo lectura con tr -d en la tuberia: no es trabajo" curl-cruza-tuberia
 echo
 echo "Capas y emojis del cierre (2.44.0): cada pieza, apagada, tumba su aserto"
-caso "➕ solo en el caso 5" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "snippet completo y nada vence hoy" capa3-sin-gate
+caso "➕ ya no sale (2.70.0)" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "un vencido: nada" capa3-vuelve
 caso "🔔 solo _revisar = hoy" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "el que vence hoy" hoy-incluye-vencidos
 caso "🔔 uno cada vez" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "uno solo" hoy-sin-tope
 caso "cabecera 🔁 del snippet" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "empieza con la cabecera" sin-cabecera-retomar
@@ -246,7 +265,6 @@ caso "pendiente.relate aplica" journal-compact.py m_relacionado.py $T "relate re
 caso "afines en el snippet" print-como-retomar.py m_relacionado.py $T "hay linea de afines" snippet-sin-afines
 caso "afines sin bloqueados" pendientes_afines.py m_relacionado.py $T "no trae la bloqueada" afines-con-bloqueados
 caso "afines sin los de hoy" pendientes_afines.py m_relacionado.py $T "no trae la que vence hoy" afines-con-vence-hoy
-caso "afines en direccion inversa" pendientes_afines.py m_relacionado.py $T "la media que el ancla cita entra" afines-sin-inversa
 caso "afines Alta primero" pendientes_afines.py m_relacionado.py $T "el Alta ligado va primero aunque sea mas nuevo" afines-sin-prioridad
 caso "afines tope de 2" pendientes_afines.py m_relacionado.py $T "con 3 elegibles salen solo 2" afines-sin-tope
 caso "hermano de la tabla primero" plan-siguiente-hermano.py m_relacionado.py $T "y no desplaza a la fila de la tabla" hermano-fuera-primero
@@ -264,12 +282,12 @@ caso "hilo: liga al nacer" journal-emit.py m_hilo.py $T "el evento trae _relacio
 caso "hilo: liga no hereda en backfill" journal-emit.py m_hilo.py $T "ficha de otra fecha, backfill: no hereda el snippet de la sesion en curso" liga-sin-guardia
 caso "hilo: campo en varias lineas" pendientes_afines.py m_hilo.py $T "hilo_paso" campo-una-linea
 caso "hilo: snippet pegado como bloque" pendientes_afines.py m_hilo.py $T "sella" pasted-sin-quitar
-caso "hilo: vecino directo" pendientes_afines.py m_hilo.py $T "p-2222222222, vecino directo del paso, esta en el snippet" hilo-sin-vecino
-caso "hilo: no cruza ids cerrados" pendientes_afines.py m_hilo.py $T "un pendiente que solo comparte un id cerrado no entra" hilo-cruza-cerrados
 caso "hilo: sello desde Retomamos" pendientes_afines.py m_hilo.py $T "hilo_paso toma el id de Retomamos:" sello-sin-retomamos
 caso "hilo: paso recibido sigue" pendientes_afines.py m_hilo.py $T "p-aaaaaaaaaa vuelve como extra" hilo-sin-recibido
 caso "hilo: empate, nuevo primero" pendientes_afines.py m_hilo.py $T "empate Alta/Alta, el paso cita al heredado: SALTADO" empate-sin-nuevo
-caso "hilo: heredado saltado 2" pendientes_afines.py m_hilo.py $T "heredado saltado 2 sesiones y el paso cita al nuevo: SALTADO" empate-sin-saltos
+caso "hilo: sin heredados no tocados (2.70.0)" pendientes_afines.py m_hilo.py test-hilo-propio.sh "el hilo es solo el paso recibido, sin el extra heredado saltado 2" hilo-con-heredados
+caso "hilo: lo trabajado entra (2.70.0)" pendientes_afines.py m_hilo.py test-hilo-propio.sh "paso recibido, plan editado y trabajado, en orden de prioridad" hilo-sin-trabajados
+caso "hilo: plan editado entra (2.70.0)" pendientes_afines.py m_hilo.py test-hilo-propio.sh "paso recibido, plan editado y trabajado, en orden de prioridad" hilo-sin-planes
 caso "hilo: Baja solo sin Alta ni Media" pendientes_afines.py m_hilo.py $T "con una Media fuera del paso, la Baja no entra como extra aunque sobre un hueco" baja-con-alta
 caso "hilo: quedan N" pendientes_afines.py m_hilo.py $T "quedan N con el resto, solo ids" sin-quedan
 caso "hilo: saltos acumulan" stamp-hilo.py m_hilo.py $T "hilo_saltos: el de ayer mas 1; el paso no cuenta; uno que ya no vino se olvida" saltos-sin-previo
@@ -280,10 +298,97 @@ caso "hilo: el paso es su primer id" checkpoint-audit.py m_hilo.py $T "nombrar a
 caso "hilo: la sesion escribio la ficha" pendientes_afines.py m_hilo.py $T "ficha del mismo dia, sin sello, que la sesion solo leyo: sin liga" guardia-sin-escritura
 caso "hilo: sessions/ es un componente entero" pendientes_afines.py m_hilo.py $T "escribir not-sessions/<ficha> no es escribir la ficha" ruta-por-sufijo
 caso "hilo: leer no es escribir" pendientes_afines.py m_hilo.py $T "no sella una ficha del mismo dia que la sesion solo leyo" leer-cuenta-como-escribir
+TO=test-hilo-objetivo.sh
+caso "objetivo: no pisa" stamp-hilo.py m_hilo.py $TO "no pisa" objetivo-pisa
+caso "objetivo: otra sesion" pendientes_afines.py m_hilo.py $TO "de <remitente>: <pedido>" objetivo-sin-peer
+caso "objetivo: hand-back no cuenta" pendientes_afines.py m_hilo.py $TO "un hand-back de subagente" objetivo-handback-cuenta
+caso "objetivo: comando local se salta" pendientes_afines.py m_hilo.py $TO "un comando local con texto tambien se salta" objetivo-local-cuenta
+caso "objetivo: el argumento" pendientes_afines.py m_hilo.py $TO "hilo_objetivo es el argumento del comando" objetivo-comando-entero
+caso "objetivo: comando sin texto se salta" pendientes_afines.py m_hilo.py $TO "otro comando sin texto se salta" objetivo-sin-saltar-comando
+caso "objetivo: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TO "primera_orden tambien salta" objetivo-sin-proyecto
+caso "objetivo: tema en la respuesta del tool_use" pendientes_afines.py m_hilo.py $TO "id en el tool_use, tema en su tool_result" objetivo-bandeja-sin-uso
+caso "objetivo: tema de otra herramienta" pendientes_afines.py m_hilo.py $TO "el tema de otra herramienta no se presta" objetivo-bandeja-uso-ajeno
+caso "objetivo: tema del lugar del id" pendientes_afines.py m_hilo.py $TO "dos archivos: el tema del lugar del id" objetivo-bandeja-orden
+caso "objetivo: archivo sin tema no presta" pendientes_afines.py m_hilo.py $TO "el archivo del id sin tema" objetivo-bandeja-sin-cuadrar
+caso "objetivo: temas en linea no cuadran" pendientes_afines.py m_hilo.py $TO "temas dentro de una linea que no cuadran" objetivo-bandeja-sin-cuenta
+caso "objetivo: tema sin prosa en medio" pendientes_afines.py m_hilo.py $TO "prosa entre la cabecera del id" objetivo-bandeja-con-prosa
+caso "objetivo: mencion en un campo bandeja_*" pendientes_afines.py m_hilo.py $TO "id solo en el bandeja_responde_a de otro" objetivo-bandeja-en-campo
+caso "objetivo: mencion en prosa no es cabecera" pendientes_afines.py m_hilo.py $TO "id citado en una frase" objetivo-bandeja-mencion-prosa
+caso "objetivo: el id en el tool_use deja su frontmatter" pendientes_afines.py m_hilo.py $TO "nombre armado con variable" objetivo-bandeja-lo-nombra
+caso "objetivo: archivo con comodin" pendientes_afines.py m_hilo.py $TO "archivo nombrado con comodin" objetivo-bandeja-comodin
+caso "objetivo: tool_use que nombra otro archivo" pendientes_afines.py m_hilo.py $TO "el tool_use leyo otro archivo" objetivo-bandeja-nombrados
+caso "objetivo: tema en linea es una palabra" pendientes_afines.py m_hilo.py $TO "frontmatter aplanado" objetivo-bandeja-resto-linea
+caso "objetivo: listado id | tema" pendientes_afines.py m_hilo.py $TO "listado id . bandeja_tema" objetivo-bandeja-sin-linea
+caso "objetivo: tema tras === <id>" pendientes_afines.py m_hilo.py $TO "nombre armado con variable" objetivo-bandeja-solo-md
+caso "objetivo: separador corta el tema" pendientes_afines.py m_hilo.py $TO "separador === <otro id> en medio" objetivo-bandeja-separador
+caso "objetivo: tema leido con Read" pendientes_afines.py m_hilo.py $TO "lectura con Read" objetivo-bandeja-sin-read
+TH=test-hilo-hermanos.sh
+caso "sello: Proyecto: + Retomamos:" pendientes_afines.py m_hilo.py $TH "stamp-hilo sella con Proyecto: delante" sello-sin-proyecto
+caso "sello: desde Retomamos:" pendientes_afines.py m_hilo.py $TH "devuelve el snippet desde Retomamos:" sello-proyecto-entero
+caso "objetivo: comando Proyecto:" pendientes_afines.py m_hilo.py $TO "comando con Proyecto" objetivo-comando-sin-proyecto
+caso "objetivo: tema de bandeja" pendientes_afines.py m_hilo.py $TO "bandeja con tema e id" objetivo-bandeja-sin-tema
+caso "objetivo: enlace de bandeja" pendientes_afines.py m_hilo.py $TO "el enlace /m/<id>" objetivo-bandeja-sin-enlace
+caso "objetivo: una linea" pendientes_afines.py m_hilo.py $TO "valor en una linea" objetivo-varias-lineas
+caso "objetivo: surrogate suelto" pendientes_afines.py m_hilo.py $TO "un surrogate suelto no tumba el sello" objetivo-surrogate
+caso "objetivo: recorte" pendientes_afines.py m_hilo.py $TO "recortado a 200" objetivo-sin-recorte
+# F5 del plan de hilos, entrega 2: snippet.tarea_principal (bloquea), plantilla sin rellenar, calendario.
+TT=test-tarea-principal.sh
+caso "principal: plantilla en la linea" pendientes_afines.py m_tarea_principal.py $TT "Lo lleva otra sesion con la plantilla sin rellenar" plantilla-linea
+caso "principal: calendario corta en Comprueba" pendientes_afines.py m_tarea_principal.py $TT "Comprueba tambien corta la tarea principal" etiqueta-sin-comprueba
+caso "principal: Ninguno con hilo abierto" pendientes_afines.py m_tarea_principal.py $TT "Ninguno con el recibido abierto: bloquea" tp-ninguno-abierto
+caso "principal: linea que no la nombra" pendientes_afines.py m_tarea_principal.py $TT "linea de estado que no nombra la tarea principal" tp-linea-sin-cita
+caso "principal: hijo que vuelve antes" pendientes_afines.py m_tarea_principal.py $TT "estado de un hijo que vuelve despues" tp-hijo-antes
+caso "principal: empate aparcado/esperando" pendientes_afines.py m_tarea_principal.py $TT "empate: Esperando a con la fecha comun pasa" tp-empate-primero
+caso "principal: empate solo la misma fecha" pendientes_afines.py m_tarea_principal.py $TT "sin empate: Esperando a con la fecha del aparcado bloquea" tp-empate-cualquier-fecha
+caso "principal: plan del mismo pendiente" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con el mismo pendiente y su plan: pasa" tp-plan-mismo-id
+caso "principal: plan sin pendiente frena" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con solo un plan, sin pendiente: bloquea" tp-plan-siempre
+caso "principal: cerrada sin sigue" pendientes_afines.py m_tarea_principal.py $TT "cerrada sin sigue con otro hijo abierto: bloquea" tp-cerrada-sin-sigue
+caso "principal: cerrada con el recibido abierto" pendientes_afines.py m_tarea_principal.py $TT "abierta que menciona algo cerrado" tp-cerrada-rec-abierto
+caso "principal: cerrada con un plan recibido" pendientes_afines.py m_tarea_principal.py $TT "plan recibido abierto con una fase cerrada" tp-cerrada-plan
+caso "principal: Cerrado con mayuscula" pendientes_afines.py m_tarea_principal.py $TT "Cerrado .masculino, mayuscula. sin sigue" tp-cerrada-mayuscula
+caso "principal: falta la linea" pendientes_afines.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" tp-falta-linea
+caso "principal: plantilla en el bloque" pendientes_afines.py m_tarea_principal.py $TT "Tarea principal con la plantilla sin rellenar: bloquea" tp-plantilla-bloque
+caso "principal: no cita el recibido" pendientes_afines.py m_tarea_principal.py $TT "otro pendiente en el lugar del recibido" tp-no-cita
+caso "principal: sigue fuera del hilo" pendientes_afines.py m_tarea_principal.py $TT "sigue <id de otro hilo>: bloquea" tp-sigue-fuera
+caso "principal: sigue por _relacionado" pendientes_afines.py m_tarea_principal.py $TT "ligado al recibido por _relacionado" tp-sigue-estricto
+caso "principal: estado con fecha" pendientes_afines.py m_tarea_principal.py $TT "tarea sin estado con fecha: bloquea" tp-sin-estado-fecha
+caso "principal: orden de vuelta" pendientes_afines.py m_tarea_principal.py $TT "estado y fecha del hijo que vuelve antes: pasa" vuelta-orden
+caso "principal: bloqueado es espera" pendientes_afines.py m_tarea_principal.py $TT "esta bloqueado: Esperando a pasa" vuelta-bloqueado-aparcado
+caso "principal: hilo con trabajados" pendientes_afines.py m_tarea_principal.py $TT "Ninguno con hijos abiertos: bloquea" miembro-sin-trabajados
+caso "principal: hilo con los nacidos" pendientes_afines.py m_tarea_principal.py $TT "nacido en la sesion y aparcado: bloquea" miembro-sin-origen
+caso "principal: ver tambien no es objetivo" pendientes_afines.py m_tarea_principal.py $TT "Proximo paso con ver tambien p-…: pasa" tp-ver-tambien
+caso "principal: plantilla, lista cerrada" pendientes_afines.py m_tarea_principal.py $TT "Tarea principal con <head>: pasa" plantilla-abierta
+caso "principal: plantilla de varias palabras" pendientes_afines.py m_tarea_principal.py $TT "todos los marcadores de la plantilla casan" plantilla-sin-varias
+caso "principal: salida sin CRLF" test-tarea-principal.sh m_tarea_principal.py $TT "con salida CRLF" marcadores-crlf
+caso "principal: corte por fecha" checkpoint-audit.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" audit-tp-siempre-antes
+caso "principal: bloquea, no avisa" checkpoint-audit.py m_tarea_principal.py $TT "bloque sin Tarea principal con el hilo abierto bloquea" audit-tp-aviso
+caso "principal: ficha anterior al corte" checkpoint-audit.py m_tarea_principal.py $TT "ficha anterior al corte: no bloquea" audit-tp-sin-corte
+# F5 del plan de hilos, entrega 1: la linea de estado y `Tarea principal:`.
+TE=test-linea-estado.sh
+caso "estado: las cuatro formas" pendientes_afines.py m_linea_estado.py $TE "acepta «Aparcado hasta 2026-»" estado-solo-ninguno
+caso "estado: aparcado lleva fecha" pendientes_afines.py m_linea_estado.py $TE "Aparcado sin fecha AAAA-MM-DD: SALTADO" forma-aparcado-sin-fecha
+caso "estado: esperando lleva fecha" pendientes_afines.py m_linea_estado.py $TE "Esperando a sin fecha de revisar: SALTADO" forma-esperando-sin-fecha
+caso "estado: otra sesion lleva ficha" pendientes_afines.py m_linea_estado.py $TE "Lo lleva otra sesion sin la ficha: SALTADO" forma-otra-sin-ficha
+caso "estado: esperando con la fecha de revisar" pendientes_afines.py m_linea_estado.py $TE "Esperando a con una fecha que no es la de revisar: SALTADO" forma-esperando-cualquier-fecha
+caso "estado: ficha con nombre" pendientes_afines.py m_linea_estado.py $TE "Lo lleva otra sesion con la ficha vacia: SALTADO" forma-otra-ficha-vacia
+caso "estado: paso tras vineta" pendientes_afines.py m_linea_estado.py $TE "un Proximo paso escondido tras una vineta: SALTADO" forma-vineta
+caso "estado: sin paso escondido" pendientes_afines.py m_linea_estado.py $TE "una linea de estado con un Proximo paso escondido debajo: SALTADO" forma-etiqueta-escondida
+caso "estado: audit acepta la forma" checkpoint-audit.py m_linea_estado.py $TE "acepta «Esperando a proveedo»" audit-forma-solo-ninguno
+caso "estado: snippet.hilo la mide" checkpoint-audit.py m_linea_estado.py $TE "«Aparcado hasta 2026-» con un hacible del hilo: snippet.hilo SALTADO" audit-hilo-solo-ninguno
+caso "estado: ninguno_defecto la mide" checkpoint-audit.py m_linea_estado.py $TE "Aparcado con un defecto abierto e inmediato: SALTADO" audit-defecto-solo-ninguno
+caso "tarea: recibido la lee" pendientes_afines.py m_linea_estado.py $TE "caso 3: paso = tarea principal" recibido-sin-tarea
+caso "tarea: cerrada; sigue" pendientes_afines.py m_linea_estado.py $TE "cerrada; sigue <id>: la tarea principal es la que sigue" tarea-viva-entera
+caso "tarea: caso 2 sin hoy" pendientes_afines.py m_linea_estado.py $TE "caso 2: tarea principal = paso, hoy vacio" hoy-repite-paso
+caso "tarea: etiqueta" pendientes_afines.py m_linea_estado.py $TE "Tarea principal: corta el campo del Proximo paso" etiqueta-sin-tarea
+caso "tarea: hilo lee hilo_hoy" pendientes_afines.py m_linea_estado.py $TE "el paso de hoy recibido esta en el hilo" hilo-sin-hoy
+caso "tarea: se sella hilo_hoy" stamp-hilo.py m_linea_estado.py $TE "hilo_hoy = el Proximo paso" hoy-no-se-sella
+caso "tarea: snippet-vigente lee hilo_hoy" snippet-vigente.py m_linea_estado.py $TE "una ficha posterior que recibio el pendiente en hilo_hoy" vigente-sin-hoy
+caso "tarea: el guard dispara" checkpoint-close-guard.sh m_linea_estado.py $TE "un Edit que solo trae Tarea principal: pide la revision" guard-sin-tarea
+caso "tarea: marcar-retomar consume hilo_hoy" marcar-retomar.py m_linea_estado.py test-marcar-retomar.sh "A, que llego en hilo_hoy, ya no tiene _retomar" marcar-sin-hoy
 caso "hilo: --transcript con guardia" journal-emit.py m_hilo.py $T "--transcript a mano pasa por la misma guardia de fecha" liga-sin-guardia
 caso "sid: lee CLAUDE_CODE_SESSION_ID" journal-emit.py m_hilo.py $T "solo CLAUDE_CODE_SESSION_ID: el evento lleva ese id" sid-sin-claude-code
 caso "sid: lo explicito gana" journal-emit.py m_hilo.py $T "THREET_SESSION_ID gana a CLAUDE_CODE_SESSION_ID" sid-claude-code-gana
-caso "marco: espera de Victor" pendientes_afines.py m_hilo.py $T "espera de Victor sin _bloqueado: POR-DISENO" marco-sin-espera
+caso "marco: espera del usuario" pendientes_afines.py m_hilo.py $T "espera del usuario sin _bloqueado: POR-DISENO" marco-sin-espera
 caso "marco: varios ids" pendientes_afines.py m_hilo.py $T "dos pendientes, el segundo en otra linea del campo: POR-DISENO" marco-sin-ids
 caso "marco: ver tambien" pendientes_afines.py m_hilo.py $T "ver tambien no cuenta como segundo objetivo: HECHO" marco-con-ver-tambien
 caso "marco: lista" pendientes_afines.py m_hilo.py $T "lista \(1\)… \(2\)…: POR-DISENO" marco-sin-lista
@@ -377,6 +482,9 @@ echo
 echo "learning.retire / --supersedes (2.45.0): cada pieza que retira, valida o lee el marcador"
 caso "recall sin filtro"       build-recall-index.py m_learning_retire.py test-learning-retire.sh "la retirada con el marcador nuevo no esta" recall-sin-filtro
 caso "--por sin validar"       journal-compact.py m_learning_retire.py test-learning-retire.sh "motivo no-anchor que nombra #99" por-sin-validar
+caso "por-prefijo: misma regla" journal-compact.py m_learning_retire.py test-learning-retire.sh "por-prefijo que es la misma regla: ciclo" por-prefijo-sin-propio
+caso "por-prefijo: ambiguo"    journal-compact.py m_learning_retire.py test-learning-retire.sh "por-prefijo que casa dos reglas" por-prefijo-sin-unica
+caso "por-prefijo: retirada"   journal-compact.py m_learning_retire.py test-learning-retire.sh "por-prefijo a una regla ya retirada" por-prefijo-sin-viva
 caso "ciclo sin detectar"      journal-compact.py m_learning_retire.py test-learning-retire.sh "A por B con B retirada por A: ciclo" ciclo-sin-detectar
 caso "update pierde la marca"  journal-compact.py m_learning_retire.py test-learning-retire.sh "texto nuevo \+ el mismo marcador" update-pierde-marca
 caso "replay de update"        journal-compact.py m_learning_retire.py test-learning-retire.sh "replay del retire y del update" replay-update-retirada
@@ -416,10 +524,39 @@ caso "--hoy sin semana ISO"     marcar-retomar.py m_marcar_retomar.py $T "marcar
 caso "--hoy guiones sueltos"    marcar-retomar.py m_marcar_retomar.py $T "marcar-retomar --hoy 2026-1016 sale 2" guiones-sueltos
 caso "retomar consumido"        marcar-retomar.py m_marcar_retomar.py $T "A ya no tiene _retomar" sin-quitar
 caso "quitar sin guardia"       journal-compact.py m_marcar_retomar.py $T "un --quitar con otra ficha tampoco la toca" quitar-sin-guardia
+caso "block deja la marca"      journal-compact.py m_marcar_retomar.py $T "block .fecha por defecto.: sin _retomar" block-deja-marca
+caso "block pasado la quita"    journal-compact.py m_marcar_retomar.py $T "block con fecha pasada: la marca se queda" block-sin-fecha
+caso "block de evento viejo"    journal-compact.py m_marcar_retomar.py $T "un evento anterior .sin quita_retomar. no toca la marca" block-evento-viejo
+caso "window deja la marca"     journal-compact.py m_marcar_retomar.py $T "window futura: sin _retomar" window-deja-marca
+caso "estado no aparca"         marcar-retomar.py m_marcar_retomar.py $T "bloqueado por quien y con su fecha" estado-no-aparca
+caso "estado pisa _revisar"     marcar-retomar.py m_marcar_retomar.py $T "y lo conserva" estado-pisa-revisar
+caso "marca un bloqueado"       marcar-retomar.py m_marcar_retomar.py $T "sin _revisar: sin marca" marca-bloqueado
+caso "bloqueado vencido"        marcar-retomar.py m_marcar_retomar.py $T "_revisar pasado: se marca" bloqueado-vencido
 T=test-fecha-iso.sh
 caso "emisor sin regex de fecha" journal-emit.py m_fecha_iso.py $T "pendiente.add --creado 20261016: error" sin-regex
 caso "compactador sin regex"    journal-compact.py m_fecha_iso.py $T "creado ancho: la cuarentena es por la fecha, no error-interno" sin-regex
 caso "fecha solo en learning"   journal-compact.py m_fecha_iso.py $T "resolve con fecha ancha: va a cuarentena" sin-fecha-generica
+T=test-fecha-ficha.sh; L=m_fecha_ficha.py
+caso "fecha de ficha en UTC"      fecha-ficha.py $L $T "A1 fecha local a las 20:00" fecha-utc
+caso "plantilla con date -u"      ../templates/checkpoint-3t.md $L $T "B1 cierre a las 20:00" plantilla-date-u
+caso "sello sin evidencia"        stamp-session-id.py $L $T "C1 ficha con fecha UTC escrita por la sesion" sello-sin-evidencia
+caso "sello: evidencia gratis"    stamp-session-id.py $L $T "C2 ficha con fecha UTC que la sesion no escribio" sello-evidencia-gratis
+caso "sello: un Edit basta"       stamp-session-id.py $L $T "C9 ficha con fecha UTC solo editada" sello-edit-vale
+caso "audit: un Edit basta"       checkpoint-audit.py $L $T "D12 ficha a un dia que la sesion solo edito" audit-edit-vale
+caso "sello: Write fallido vale"  pendientes_afines.py $L $T "C10 ficha con fecha UTC y un Write que fallo" write-fallido-vale
+caso "sello en seco escribe"      stamp-session-id.py $L $T "C6 --dry-run" seco-escribe
+caso "audit sin ficha.session_id" checkpoint-audit.py $L $T "D1 ficha de la sesion sin sello y con la variable" audit-sin-chequeo
+caso "audit sin la variable"      checkpoint-audit.py $L $T "D2 ficha de la sesion sin sello y sin la variable" audit-sin-variable
+caso "audit sobre ficha ajena"    checkpoint-audit.py $L $T "D5 ficha ajena del mismo dia" audit-ficha-ajena
+caso "audit: comando que no sirve" checkpoint-audit.py $L $T "D7b ficha que el sello rechaza" audit-comando-siempre
+caso "fecha: instante sin zona"   fecha-ficha.py $L $T "A8 --ahora sin zona" ahora-sin-zona
+caso "fecha: slug con .md"        fecha-ficha.py $L $T "A9 slug con .md" slug-con-md
+caso "sello: UTC sin limite"      stamp-session-id.py $L $T "C8 ficha a un dia de la fecha UTC" sello-utc-margen
+caso "audit sella al mirar"       checkpoint-audit.py $L $T "D1b la auditoria no sella" audit-sin-seco
+caso "audit sobre ficha vieja"    checkpoint-audit.py $L $T "D9 ficha vieja que la sesion edito" audit-ficha-ajena
+caso "audit sin transcripcion, vieja" checkpoint-audit.py $L $T "D10b id sin transcripcion, ficha vieja" audit-sin-cerca
+caso "audit: comando sin comillas" checkpoint-audit.py $L $T "D3 el comando del hallazgo sella" audit-sin-comillas
+caso "hook pasa la variable"      checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "el hook con CLAUDE_CODE_SESSION_ID no exige" hook-con-variable
 T=test-error-interno.sh
 caso "sin red de error-interno" journal-compact.py m_error_interno.py $T "text=1: el malo va a cuarentena" sin-captura
 caso "OSError a cuarentena"     journal-compact.py m_error_interno.py $T "OSError: el evento sigue en pending" captura-oserror
@@ -444,11 +581,13 @@ caso "vigente mismo dia"        snippet-vigente.py m_paso_vigente.py test-snippe
 caso "vigente sin comando"      snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "tecleado: /cmd Retomamos" vigente-sin-comando
 caso "vigente comando sin marca" snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "se lee entero" vigente-comando-sin-marca
 caso "vigente marca sin fecha"  snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "marca a una ficha mas vieja" vigente-marca-sin-fecha
+caso "vigente sin Proyecto:"   snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "avisa del id cerrado" vigente-sin-proyecto
+caso "vigente comando sin Proyecto:" snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "como argumento de un comando" vigente-comando-sin-proyecto
 caso "vigente sh sin tilde"     snippet-vigente.sh m_paso_vigente.py test-snippet-vigente.sh "tilde tal cual" vigente-sh-sin-tilde
+caso "vigente stdin sin utf8"  snippet-vigente.py m_paso_vigente.py test-snippet-vigente.sh "stdin no UTF-8" vigente-stdin-sin-utf8
 caso "cierre sin paso compartido" checkpoint-audit.py m_paso_vigente.py test-paso-compartido.sh "la segunda ficha" audit-sin-paso-compartido
 caso "paso compartido otro dia" checkpoint-audit.py m_paso_vigente.py test-paso-compartido.sh "otro dia" audit-compartido-cualquier-dia
 caso "guard sin paso compartido" checkpoint-close-guard.sh m_paso_vigente.py test-checkpoint-close-guard.sh "la revision trae el aviso del paso compartido" guard-sin-compartido
-caso "opcional con Alta"        print-pendiente-opcional.py m_paso_vigente.py test-print-pendiente-opcional.sh "nada" opcional-con-alta
 # 2.63.43: el Proximo paso no es trabajo de la sesion (auditoria del 2026-10-22).
 caso "ajeno: update en el cierre"  paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "paso no trabajado: solo lo ordeno en el cierre" ajeno-cierre-cuenta
 caso "ajeno: SendMessage cuenta"   paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "solo un SendMessage" ajeno-mensaje-cuenta
@@ -457,17 +596,78 @@ caso "ajeno: la otra ya cerro"     paso_ajeno.py m_paso_ajeno.py test-paso-ajeno
 caso "ajeno: cierre de la otra"    paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "su turno de cierre nombra el id" ajeno-cierre-otra-cuenta
 caso "ajeno: memoria de la otra"   paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "solo edita memory/" ajeno-memoria-otra-cuenta
 caso "ajeno: otro proyecto"        paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otro proyecto" ajeno-cualquier-proyecto
+caso "ajeno: extras no cuentan (2.70.0)" paso_ajeno.py m_paso_ajeno.py test-hilo-propio.sh "extra heredado no tocado de paso: SALTADO" ajeno-extras-cuentan
+caso "audit bloquea (2.70.0)"      checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "otra ventana viva corrio comandos con el paso: SALTADO" audit-no-bloquea
+caso "audit no exige lo de otra ventana (2.70.0)" checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "y la salida que pide, ninguno — lo lleva otra sesion, la acepta snippet.hilo" hilo-exige-ocupado
+caso "audit hilo propio libra (2.70.0)" checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "uno de un plan que la sesion edito: HECHO" audit-hilo-no-libra
 caso "audit sin paso no trabajado" checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "paso no trabajado: solo lo ordeno" audit-sin-paso-no-trabajado
 caso "audit ilegible afirma"      checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "y dice no aplica" audit-ilegible-afirma
 caso "audit sin otra ventana"      checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "otra ventana corre comandos" audit-sin-otra-ventana
-caso "audit titulo sin liga"       checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "ligados por _relacionado" audit-titulo-sin-liga
-caso "audit sin titulo paso"       checkpoint-audit.py m_paso_ajeno.py test-paso-ajeno.sh "titulo y paso de pendientes distintos" audit-sin-titulo-paso
 caso "guard sin paso ajeno"        checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "la revision trae el aviso del paso ajeno" guard-sin-ajeno
 caso "guard sin transcript"        checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "la revision trae el aviso del paso ajeno" guard-sin-transcript
 
+# 2.71.0: un Proximo paso que espera uso real o tiempo, sin fecha ISO (cierre de 2.70.0).
+caso "espera: tiempo"             pendientes_afines.py m_espera_uso.py test-espera-uso.sh "caso real: 'de los proximos dias'" espera-sin-tiempo
+caso "espera: version publicada"  pendientes_afines.py m_espera_uso.py test-espera-uso.sh "version que la ficha publico" espera-sin-version
+caso "espera: version ajena"      pendientes_afines.py m_espera_uso.py test-espera-uso.sh "version que NO publico la ficha" espera-cualquier-version
+caso "espera: banco cuenta"       pendientes_afines.py m_espera_uso.py test-espera-uso.sh "prueba montada" espera-banco-cuenta
+caso "espera: reload cuenta"      pendientes_afines.py m_espera_uso.py test-espera-uso.sh "tras /reload-plugins" espera-reload-cuenta
+caso "espera: sin ficha todavia"  pendientes_afines.py m_espera_uso.py test-espera-uso.sh "ficha aun sin escribir" espera-sin-ficha-calla
+caso "audit espera bloquea"       checkpoint-audit.py m_espera_uso.py test-espera-uso.sh "caso real: SALTADO" audit-espera-no-bloquea
+caso "audit espera corte"         checkpoint-audit.py m_espera_uso.py test-espera-uso.sh "ficha anterior al corte: HECHO como antes" audit-espera-sin-corte
+caso "emit avisa espera"          journal-emit.py m_espera_uso.py test-espera-uso.sh "aviso al nacer sin --revisar" emit-sin-aviso
+caso "emit calla con revisar"     journal-emit.py m_espera_uso.py test-espera-uso.sh "sin aviso con --revisar" emit-aviso-con-revisar
+
+# 2.74.2: hilo_planes no cuenta un Bash que solo lee el plan (p-c5754b857b).
+caso "plan: cualquier mencion"     paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "cat plan > /tmp/x: nada" plan-cualquier-mencion
+caso "plan: sin tee"               paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "tee -a plan: cuenta" plan-sin-tee
+caso "plan: sin copia"             paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "scp al plan" plan-sin-copia
+caso "plan: sin variable"          paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "ruta en variable de shell y >>" plan-sin-variable
+caso "plan: sin destino no cuenta" paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "python con la ruta en una variable: cuenta" plan-sin-destino-no-cuenta
+caso "trabajo: cualquier cita"     paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "update que salio bien y cita un tercero" trabajo-cualquier-cita
+caso "trabajo: sin fallo"           paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "resolve que fallo" trabajo-sin-fallo
+caso "trabajo: solo linea del id"   paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "stdout a /dev/null" trabajo-solo-linea
+caso "trabajo: sin ids impresos"    paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "resolve en un bucle" trabajo-sin-impresos
+caso "trabajo: vecinos es fallo"     paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "learning.add con sus vecinos" trabajo-vecinos-fallo
+caso "trabajo: relate impreso"      paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "relate impreso junto a un bucle" trabajo-relate-impreso
+caso "trabajo: sin tramos"          paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "--id antes de --type" trabajo-sin-tramos
+caso "trabajo: sin mascara opcion"  paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "dentro del --text entre comillas" trabajo-sin-mascara-opcion
+caso "trabajo: sin mascara heredoc" paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "dentro de un heredoc de python" trabajo-sin-mascara-heredoc
+caso "trabajo: heredoc shell tapado" paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "heredoc a bash" trabajo-heredoc-shell-tapado
+caso "trabajo: false cuenta"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "false && update" trabajo-false-cuenta
+caso "trabajo: or true cuenta"      paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "|| true sin la linea del id" trabajo-or-true-cuenta
+caso "trabajo: echo hereda"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "echo --id tras" trabajo-echo-hereda
+caso "trabajo: variable no hereda"  paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "sin --type propio" trabajo-variable-no-hereda
+caso "trabajo: printf cuenta"       paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "printf de un id citado" trabajo-printf-cuenta
+caso "trabajo: sin variable"        paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "ids de un fichero" trabajo-sin-variable
+# 2.77.0 (p-9a91222f5c): un Edit/Write cuenta solo si la ruta nombra el id y no es un temporal.
+caso "trabajo: edit cualquier cita" paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "cita: no cuenta" edit-cualquier-cita
+caso "trabajo: edit temporal cuenta" paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "temporal: no cuenta" edit-temporal-cuenta
+caso "trabajo: edit nunca cuenta"   paso_ajeno.py m_trabajo_edit_ruta.py test-paso-ajeno.sh "edita: esperaba" edit-nunca
+# 2.88.0 (p-fdfc2fa06c, C1 de plan-tomado-por): marca «tomado por» y avisos a las dos ventanas.
+caso "tomado: sin te lo tomaron"    tomados.py m_tomados.py test-tomado-por.sh "3: B recibe «te lo tomaron»" sin-te-lo-tomaron
+caso "tomado: avisa siempre"        tomados.py m_tomados.py test-tomado-por.sh "sale una sola vez" avisa-siempre
+caso "tomado: vida sin pid"         tomados.py m_tomados.py test-tomado-por.sh "12: A recibe el aviso aunque B lleve 3 h" vida-sin-pid
+caso "tomado: muerta sigue viva"    tomados.py m_tomados.py test-tomado-por.sh "muerta: el pid muerto no avisa" muerta-viva
+caso "tomado: temporal marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" temporal-marca
+caso "tomado: update fallido marca" tomados.py m_tomados.py test-tomado-por.sh "7: el update de B que fallo no marca" update-fallido-marca
+caso "tomado: cierre fallido quita" tomados.py m_tomados.py test-tomado-por.sh "session.add que fallo no quita" cierre-fallido-quita
+caso "tomado: el cierre remarca"    tomados.py m_tomados.py test-tomado-por.sh "resolve y session.add en un comando no repite" cierre-remarca
+caso "tomado: checkpoint marca"     tomados.py m_tomados.py test-tomado-por.sh "un update del cierre sobre el id de otra ventana no avisa" checkpoint-marca
+caso "tomado: envuelto marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" envuelto-marca
+# p-f6e7be7f35: el Step 8a2 avisa si otra ventana viva tiene marcado el id del Proximo paso.
+caso "step8: no consulta"           marcar-retomar.py m_step8_tomados.py test-step8-tomados.sh "1: un aviso" no-consulta
+caso "step8: propia avisa"          tomados.py m_step8_tomados.py test-step8-tomados.sh "2: sin aviso" propia-avisa
+caso "step8: muerta avisa"          tomados.py m_step8_tomados.py test-step8-tomados.sh "3: sin aviso" muerta-avisa
+caso "step8: cerrada avisa"         tomados.py m_step8_tomados.py test-step8-tomados.sh "4: sin aviso" cerrada-avisa
+caso "step8: sin sid consulta"      tomados.py m_step8_tomados.py test-step8-tomados.sh "7: sin aviso" sin-sid-consulta
+caso "step8: ruta B mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo B" ruta-b-mal
+caso "step8: ruta A mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo A" ruta-a-mal
+caso "tomado: memoria relativa"     tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" memoria-relativa-marca
+caso "tomado: extras marcan"       tomados.py m_tomados.py test-tomado-por.sh "el extra del snippet no se marca" extras-marcan
+
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
 caso "aviso sin comprobar hits"    print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "sin otras ventanas" aviso-siempre
-caso "aviso en el opcional"        print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "el ➕ opcional no lleva" aviso-en-opcional
 caso "guard sin aviso del 🔔"      checkpoint-close-guard.sh m_avisos_pendiente.py test-checkpoint-close-guard.sh "la revision trae el aviso del 🔔" guard-sin-aviso-pendiente
 caso "guard sin aviso del hilo"    checkpoint-close-guard.sh m_avisos_pendiente.py test-checkpoint-close-guard.sh "la revision trae el aviso del hilo" guard-sin-aviso-hilo
 caso "guard sin aviso de prosa"    checkpoint-close-guard.sh m_avisos_pendiente.py test-checkpoint-close-guard.sh "la revision trae el aviso de la pregunta" guard-sin-aviso-prosa
@@ -523,6 +723,13 @@ caso "migrar titulo sin recorte"   migrar-tier2.py m_migrar_tier2.py test-migrar
 caso "migrar enlace md md"         migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "enlace con .md: ningun destino .md.md" enlace-md-md
 caso "migrar aviso sin destino"    migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "aviso: calla con un learning cuyo destino no existe" aviso-destino-inexistente
 caso "migrar aviso padre sin id"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "aviso: calla con una sub-vineta cuyo padre no tiene _id" aviso-vineta-padre-sin-id
+caso "migrar enlace sin orden"     migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "sin enlace: dos ordenes, una por linea" enlace-sin-orden
+caso "migrar enlace sin seccion"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "la orden impresa la acepta el emisor" enlace-sin-seccion
+caso "migrar destino sin propio"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "solo enlace propio: se mueve a solo.md" destino-sin-propio
+caso "migrar destino primer enlace" migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "Quick Reference: manda el Ver \[\[tema\]\] final" destino-primer-enlace
+caso "migrar destino ultimo tabla"  migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "fila de tabla: manda la primera celda-enlace" destino-ultimo-en-tabla
+caso "migrar propio ancla punto"    migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "enlace propio con #ancla: va a ancla.md" propio-sin-ancla-ni-punto
+caso "migrar titulo parte enlace"   migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "el titulo largo no parte su enlace" titulo-parte-enlace
 caso "ninguno plan sin prefijo"  checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "ligado con plan-<nombre>" plan-sin-prefijo
 caso "ninguno plan enlace"       checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "forma \[\[\.\./plans" plan-enlace-estricto
 caso "ninguno plan sin corte"    checkpoint-audit.py m_ninguno_plan.py test-ninguno-plan-activo.sh "antes de 2.63.33" plan-sin-corte
@@ -609,6 +816,17 @@ caso "vinetas sin orden"       consolidate-aviso.py m_consolidate.py test-consol
 caso "archivados cuentan"      consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "un .archived.md no cuenta" archivados-cuentan
 caso "aviso sin guarda"        consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "aviso con un topic ilegible" aviso-sin-guarda
 caso "guardar no escribe"      consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "estado guardado" guardar-no-escribe
+caso "pares cortos salen"      consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "fragmentos de 2-3 palabras: 0 pares" sin-corte-cortos
+caso "etiqueta repetida"       consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "numero repetido: segundo lado" etiqueta-repetida
+caso "descarte ignorado"       consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "descartado: 0 pares" descarte-ignorado
+caso "huella literal"          consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "solo espacios distintos: sigue descartado" huella-literal
+caso "huella fija"             consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "un lado cambio de texto: el par vuelve" huella-fija
+caso "descartar parcial"       consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "un id ajeno: sale 1" descartar-parcial
+caso "corto literal escondido" consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "corta repetida con las mismas palabras: sale como par" corto-literal-escondido
+caso "mismas palabras sin num" consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "fragmentos de 2-3 palabras: 0 pares" mismas-palabras-sin-numeros
+caso "cortos sin lista"        consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "fragmentos: se listan aparte" cortos-sin-lista
+caso "descartar sin candado"   consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "candado tomado: sale 1" descartar-sin-candado
+caso "descartar sin nota"      consolidate-aviso.py m_consolidate.py test-consolidate-aviso.sh "sin --nota: sale 2" descartar-sin-nota
 caso "aviso solo al agente"    session-start.sh   m_consolidate.py test-consolidate-aviso.sh "persona: la linea" aviso-solo-agente
 caso "paperclip recibe aviso"  session-start.sh   m_consolidate.py test-consolidate-aviso.sh "Paperclip: no hay linea" paperclip-no-detectado
 caso "lv retrocede"            journal-compact.py m_consolidate.py test-learning-update.sh "23b una fecha anterior no retrocede" lv-retrocede
@@ -623,6 +841,12 @@ caso "valla a mitad de linea"  journal-compact.py m_valla_inicio.py test-learnin
 caso "valla sin marcador lista" journal-compact.py m_valla_inicio.py test-learning-update.sh "valla dentro de un item: cuarentena" sin-marcadores-de-lista
 caso "regla que es una valla"  journal-compact.py m_valla_inicio.py test-learning-update.sh "la regla misma abre una valla" regla-valla-pasa
 caso "patch prefijo ambiguo"  journal-compact.py m_learning_patch.py test-learning-patch.sh "prefijo de las dos \(a mano\)" sin-guarda-ambiguous
+caso "patch seccion por prefijo" journal-compact.py m_learning_patch.py test-learning-patch.sh "seccion: solo cambia esa linea de esa seccion" seccion-titulo-prefijo
+caso "patch seccion sin limite"  journal-compact.py m_learning_patch.py test-learning-patch.sh "seccion: solo cambia esa linea de esa seccion" seccion-todo-el-fichero
+caso "patch seccion vetada"      journal-compact.py m_learning_patch.py test-learning-patch.sh "a mano: seccion Quick Reference: cuarentena" seccion-sin-vetadas
+caso "patch seccion con topic"   journal-compact.py m_learning_patch.py test-learning-patch.sh "a mano: seccion con topic: cuarentena" seccion-con-topic
+caso "patch marcador emisor"     journal-emit.py    m_learning_patch.py test-learning-patch.sh "marcador: --seccion con <topic>" nuevo-marcador-emisor
+caso "patch marcador compactador" journal-compact.py m_learning_patch.py test-learning-patch.sh "a mano: nuevo con <topic>: cuarentena" nuevo-marcador-compactador
 
 echo
 echo "Enlace Quick Reference -> regla y learnings-migracion.py (2.51.0, F7)"
@@ -685,12 +909,53 @@ caso "peer sin marca"          checkpoint-close-guard.sh $L test-checkpoint-clos
 caso "peer nombre sin dir"     checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "marca sin direccion" peer-nombre-sin-dir
 caso "peer marca rota vale"    checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "address que no es texto" peer-marca-rota-vale
 caso "peer marca null vale"    checkpoint-close-guard.sh $L test-checkpoint-close-guard.sh "address null" peer-marca-null-vale
+caso "ficha sin PWD"            checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha con PWD: bloquea" sin-pwd
+caso "ficha PWD es el cwd"      checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "PWD tras un cd" pwd-es-cwd
+caso "ficha sin pwd subshell"   checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha con pwd en subshell" sin-dolar-pwd
+caso "ficha sin sello"          checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "segundo checkpoint sin reimprimir" sin-sello
+caso "ficha sin mtime"          checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "ficha sin cambios desde el checkpoint" sin-mtime
+caso "ficha con placeholder"    checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "placeholder de Step 8: calla" con-placeholder
+caso "ficha ausente calla"      checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "pide la ruta literal" calla-sin-ficha
+caso "ficha ausente a mitad"    checkpoint-close-guard.sh m_guard_ficha.py test-checkpoint-close-guard.sh "checkpoint a la mitad" bloquea-a-mitad
 
 # Filtro de ignoradas de checkpoint-commit.py (issue #11): cada pieza del arreglo con su aserto.
 I=m_commit_ignoradas.py; C=test-checkpoint-commit.sh
 caso "applied/ versionado aborta"  checkpoint-commit.py $I $C "commitea aunque applied/ tenga archivos versionados" sin-no-index
 caso "no-index pierde versionado"  checkpoint-commit.py $I $C "un archivo versionado que casa con un patron sigue entrando" sin-add-n
 caso "add -n sin esperar al lock"  checkpoint-commit.py $I $C "con index.lock ajeno: entra el versionado" sin-reintento
+
+# F1a, scan-secrets.py: cada caso rompe una pieza que evita que un secreto quede sin mirar.
+SC=m_scan_secrets_cache.py; SCT=test-scan-secrets-cache.sh
+caso "scan: sin literal ghr"      scan-secrets.py $SC $SCT "literal necesario: GitHub token" sin-literal-ghr
+caso "scan: sin literal slack"    scan-secrets.py $SC $SCT "literal necesario: Slack token" sin-literal-slack
+caso "scan: sin raros unicode"    scan-secrets.py $SC $SCT "los caracteres que IGNORECASE empareja con ASCII" sin-raros-unicode
+caso "scan: patron sin literal"   scan-secrets.py $SC $SCT "la copia con el patron nuevo" patron-sin-literal-no-apaga
+caso "scan: clave sin ctime"      scan-secrets.py $SC $SCT "la edicion con mtime restaurado se ve" sin-ctime
+caso "scan: cachea lo reciente"   scan-secrets.py $SC $SCT "reciente.md NO esta en la cache" sin-reciente
+caso "scan: firma sin codigo"     scan-secrets.py $SC $SCT "script con un patron mas" firma-sin-codigo
+caso "scan: cache otra version"   scan-secrets.py $SC $SCT "firma de otra version: se ignora" cache-otra-version
+caso "scan: cache otra memoria"   scan-secrets.py $SC $SCT "memoria distinta: se ignora" cache-otra-memoria
+caso "scan: cachea hallazgos"     scan-secrets.py $SC $SCT "NUNCA guarda el archivo con hallazgo" cachea-hallazgos
+caso "scan: interruptor ignorado" scan-secrets.py $SC $SCT "=off, =no y =false tambien la apagan" interruptor-ignorado
+caso "scan: estado sin HOME"     scan-secrets.py $SC $SCT "con expanduser distinto de HOME" estado-sin-home
+
+# 2.130.0 (#96): repair-dualwrite se salta las tablas auxiliares del mensual (seccion 11).
+caso "aux: sin separador"        repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "una tabla sin separador no se toma por auxiliar" aux-sin-separador
+caso "aux: umbral de cabecera"   repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "solo la fila corta de pendientes es GRAVE" aux-umbral
+caso "aux: unaligned las lee"    repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "solo la fila corta de pendientes es GRAVE" aux-unaligned-las-lee
+caso "aux: pipes las lee"        repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "la fila auxiliar con | crudo no va a unrepairable" aux-pipes-las-lee
+
+# F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
+caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
+caso "solo: exige _id: pid"     journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-exige-forma
+caso "find con otro id"         journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "find_monthly_row = referencia" find-solo-otro-id
+caso "cita con otro id"         journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "fila_mensual_que_cita = referencia" cita-solo-otro-id
+caso "colkey conserva marcas"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "_colkey = original para cada caracter" colkey-conserva-marcas
+caso "colkey cache por largo"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "_colkey = original" colkey-cache-por-largo
+caso "primer bloque: <= i"      journal-compact.py      m_compact_rapido.py  test-regla-reescribible.sh  "regla_reescribible = referencia" primer-bloque-igual
+caso "primer bloque: el ultimo" journal-compact.py      m_compact_rapido.py  test-regla-reescribible.sh  "primer_bloque_abierto" primer-bloque-ultimo
+caso "migracion: bloque en 0"   learnings-migracion.py  m_compact_rapido.py  test-regla-reescribible.sh  "stdout, stderr, rc y arbol" migracion-bloque-cero
+caso "migracion: bloque seccion" learnings-migracion.py m_compact_rapido.py  test-regla-reescribible.sh  "stdout, stderr, rc y arbol" migracion-bloque-de-seccion
 
 echo
 echo "run-tests.sh (p-46153b135b): una suite que sale 0 sin su linea de resumen es FALLA"
@@ -722,6 +987,20 @@ caso_tools "sin hora es reusado"    run-tests.sh m_run_tests.py test-run-tests.s
 caso_tools "hora en el TZ del lector" run-tests.sh m_run_tests.py test-run-tests.sh "un lector con otro TZ que el dueno no le roba el candado" hora-con-tz-local
 caso_tools "no guarda la hora"      run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su hora" sin-escribir-hora
 caso_tools "sin --con-candado"     run-tests.sh m_run_tests.py test-run-tests.sh "los tres mutation-check corren su cuerpo" sin-con-candado
+# p-d4a09292da: dueno y lector en espacios de pids distintos. Sin un espacio de pids creable (macOS,
+# Windows, Linux sin unshare ni bwrap), o fuera del espacio raiz para los que miran desde el
+# anfitrion, la seccion imprime SKIP con su aserto.
+caso_tools "ns: pid de otro espacio"  run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-ignorado
+caso_tools "ns: sandbox roba"         run-tests.sh m_run_tests.py test-run-tests.sh "desde otro espacio de pids no se roba el candado" ns-sin-raiz-muerto
+caso_tools "ns: sin ns como antes"    run-tests.sh m_run_tests.py test-run-tests.sh "desde un sandbox no se roba el candado sin ns" sin-ns-como-antes
+caso_tools "ns: dueno viejo anidado"  run-tests.sh m_run_tests.py test-run-tests.sh "el candado sin ns de un dueno vivo dentro de un sandbox se respeta" anidado-viejo-ignorado
+caso_tools "ns: muerto bloquea"       run-tests.sh m_run_tests.py test-run-tests.sh "el candado de un dueno muerto de otro espacio de pids no bloquea" ns-muerto-espera
+caso_tools "ns: no lo guarda"         run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que toma el candado guarda su espacio de pids" ns-sin-escribir
+caso_tools "ns: sin /proc propio"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno vivo en un sandbox con el /proc del anfitrion se respeta" ns-compara-hora
+caso_tools "ns: latido no limpia"      run-tests.sh m_run_tests.py test-run-tests.sh "un dueno muerto con kill -9: su latido quita el candado" latido-no-limpia
+caso_tools "ns: sin aviso a mano"     run-tests.sh m_run_tests.py test-run-tests.sh "y dice como quitarlo a mano" sin-aviso-a-mano
+caso_tools "ns: suelta sin ns"        run-tests.sh m_run_tests.py test-run-tests.sh "al morir esperando, no borra el candado ajeno" suelta-sin-ns
+caso_tools "ns: sin latido"           run-tests.sh m_run_tests.py test-run-tests.sh "y su latido" sin-latido
 # 2026-10-28: la cola de turnos por orden de llegada y los avisos de quien espera.
 caso_tools "cola: sin cola"         run-tests.sh m_run_tests.py test-run-tests.sh "quien llego despues no toma el candado libre" sin-cola
 caso_tools "cola: muerto frena"     run-tests.sh m_run_tests.py test-run-tests.sh "el turno de una corrida muerta no frena la cola" turno-muerto-vivo

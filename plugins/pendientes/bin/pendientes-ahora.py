@@ -436,7 +436,10 @@ def ids_del_texto(texto, pa):
     """Los ids que un prompt pone en marcha. En un snippet `Retomamos:` solo los del Proximo
     paso: los extras ("si ese paso es corto…", "quedan N") son sugerencias, no trabajo empezado."""
     if pa is not None and hasattr(pa, "recibido") and re.search(r"retomamos:", texto, re.I):
-        return {x for x in pa.recibido(texto)["paso"] if x.startswith("p-")}
+        # 3-tier-memory F5: con `Tarea principal:` el snippet pone en marcha la tarea principal y el
+        # `Proximo paso` (`recibidos`). Un pendientes_afines anterior no trae esa clave: `paso`.
+        rec = pa.recibido(texto)
+        return {x for x in rec.get("recibidos", rec["paso"]) if x.startswith("p-")}
     return set(ID_SUELTO.findall(texto))
 
 
