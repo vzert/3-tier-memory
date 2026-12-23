@@ -10,6 +10,8 @@
 # Uso:  tools/run-tests.sh          (exit 0 = todo verde)
 #       tools/run-tests.sh -v       (vuelca la salida completa de cada suite)
 #
+#       TEST_JOBS=N tools/run-tests.sh   N suites a la vez (el CI usa 4). Sin el, en serie.
+#
 # Una suite verde sale 0 Y termina con su linea de resumen (ver RESUMEN). rc=0 sin resumen es FALLA.
 #
 # sella-huellas: no (las suites trabajan en temporales propios; este script solo las invoca)
@@ -474,47 +476,99 @@ if [ "${1:-}" = "--una" ]; then
   shift; correr "$@"; exit $(( FALLOS > 0 ))
 fi
 
-echo "Higiene del repo"
-correr "test-run-tests" bash tools/test-run-tests.sh
-correr "test-tmp-propio" bash tools/test-tmp-propio.sh
-correr "test-mutation-filtro" bash tools/test-mutation-filtro.sh
-correr "check-ignored-tracked" bash tools/check-ignored-tracked.sh
+# Con TEST_JOBS=N>1, N suites a la vez (2026-12-22: en serie eran 12 min en ubuntu y 35 en Windows; cada
+# suite ya trabaja en su propio mktemp). `lanza` apunta la suite en una cola; `recoge` la corre con N
+# obreros e imprime en el orden de siempre. Cada obrero toma la siguiente suite libre con un `mkdir`
+# (atomico; bash 3.2 no trae `wait -n`). La salida sale toda al final, no segun acaban.
+JOBS_T="${TEST_JOBS:-1}"
+case "$JOBS_T" in ''|*[!0-9]*|0) JOBS_T=1 ;; esac
+unset TEST_JOBS   # las copias de este script que corre test-run-tests no lo heredan
+NCOLA=0
+[ "$JOBS_T" -gt 1 ] && { COLA_T=$(mktemp -d) || exit 2; }
+titulo() {
+  if [ "$JOBS_T" -gt 1 ]; then
+    NCOLA=$(( NCOLA + 1 )); printf '\n%s\n' "$1" > "$COLA_T/$NCOLA.out"; : > "$COLA_T/$NCOLA.fin"
+  else echo; echo "$1"; fi
+}
+lanza() {
+  if [ "$JOBS_T" -le 1 ]; then correr "$@"; return; fi
+  NCOLA=$(( NCOLA + 1 )); printf '%q ' "$@" > "$COLA_T/$NCOLA.cmd"
+}
+obrero() {
+  local i=0
+  while [ "$i" -lt "$NCOLA" ]; do
+    i=$(( i + 1 ))
+    [ -f "$COLA_T/$i.cmd" ] && mkdir "$COLA_T/$i.toma" 2>/dev/null || continue
+    FALLOS=0; FALLIDAS=""; TOTAL=0; LENTAS=""; SALTADAS=""; PARCIALES=""
+    eval "correr $(cat "$COLA_T/$i.cmd")" > "$COLA_T/$i.out" 2>&1
+    printf '%s|%s|%s|%s|%s|%s\n' "$FALLOS" "$FALLIDAS" "$TOTAL" "$LENTAS" "$SALTADAS" "$PARCIALES" > "$COLA_T/$i.fin"
+  done
+}
+recoge() {
+  local i=0 pids="" p f fs t l s pa
+  [ "$JOBS_T" -gt 1 ] || return 0
+  while [ "$i" -lt "$JOBS_T" ]; do obrero & pids="$pids $!"; i=$(( i + 1 )); done
+  for p in $pids; do wait "$p"; done   # sus pids, no `wait` a secas: el latido del candado no acaba
+  i=0
+  while [ "$i" -lt "$NCOLA" ]; do
+    i=$(( i + 1 )); cat "$COLA_T/$i.out" 2>/dev/null
+    [ -f "$COLA_T/$i.cmd" ] || continue
+    # Sin .fin, su obrero murio: la suite no se probo. Es FALLA, no una suite que desaparece.
+    if ! IFS='|' read -r f fs t l s pa < "$COLA_T/$i.fin" 2>/dev/null; then
+      f=1; t=1; l=""; s=""; pa=""; fs=" $(cut -d' ' -f1 "$COLA_T/$i.cmd")"
+      printf '  FALLA %s: su obrero murio sin terminarla\n' "$fs"
+    fi
+    FALLOS=$(( FALLOS + f )); TOTAL=$(( TOTAL + t ))
+    FALLIDAS="$FALLIDAS$fs"; LENTAS="$LENTAS$l"; SALTADAS="$SALTADAS$s"; PARCIALES="$PARCIALES$pa"
+  done
+  rm -rf "$COLA_T"
+}
+
+SOLA=""
+titulo "Higiene del repo"
+lanza "test-run-tests" bash tools/test-run-tests.sh
+lanza "test-tmp-propio" bash tools/test-tmp-propio.sh
+lanza "test-mutation-filtro" bash tools/test-mutation-filtro.sh
+lanza "check-ignored-tracked" bash tools/check-ignored-tracked.sh
 # Que las comprobaciones editadas sigan sabiendo fallar. Un aserto que nunca se ha visto fallar no
 # se ha visto funcionar, y en esta sesion tres afirmaron cubrir mas de lo que cubrian.
 # RUN_MUTATION=0 la salta y la cuenta como saltada: el CI de macOS y Windows lo usa porque el arnes
 # mide si los asertos discriminan, y eso ya lo mide ubuntu (2 h en Windows por nada nuevo).
 if [ "${RUN_MUTATION:-1}" = 0 ]; then
-  correr "mutation-check" echo "SKIP: RUN_MUTATION=0 (corre en el job de ubuntu)"
+  lanza "mutation-check" echo "SKIP: RUN_MUTATION=0 (corre en el job de ubuntu)"
 else
-  correr "mutation-check" bash tools/mutation-check.sh
+  lanza "mutation-check" bash tools/mutation-check.sh
 fi
 # learning.update contra un parser CommonMark. Sin markdown-it-py la linea dice SKIP, no verde.
-correr "oraculo-rewrite-rule" python3 tools/oraculo-rewrite-rule.py
+lanza "oraculo-rewrite-rule" python3 tools/oraculo-rewrite-rule.py
 # Banco de recall (F0 del plan de ciclo de vida de learnings): sabotajes y equivalencia de motores
 # sobre un corpus sintetico; casos.jsonl real no se publica.
-correr "recall-bench" bash tools/recall-bench/test-bench.sh
+lanza "recall-bench" bash tools/recall-bench/test-bench.sh
 # Ningun fichero trackeado nombra un proyecto privado (p-77b0a5fc34). La lista vive fuera del
 # repo; sin ella sale SKIP (asi en CI).
-correr "sin-nombres-privados" bash tools/test-sin-nombres-privados.sh
+lanza "sin-nombres-privados" bash tools/test-sin-nombres-privados.sh
 
-echo
-echo "Suites del plugin"
+titulo "Suites del plugin"
 # Orden estable: si dos corridas difieren, que no sea por el orden del glob.
 for t in $(ls "$BIN"/test-*.sh | sort); do
-  correr "$(basename "$t" .sh)" bash "$t"
+  # test-journal-race tiene un techo de milisegundos (regla 170): con otras al lado mediria la carga.
+  if [ "$JOBS_T" -gt 1 ] && [ "$(basename "$t")" = test-journal-race.sh ]; then SOLA="$t"; continue; fi
+  lanza "$(basename "$t" .sh)" bash "$t"
 done
 
-echo
-echo "Suites del mod pendientes"
+titulo "Suites del mod pendientes"
 # El mod lee la memoria con la biblioteca de ESTE repo: --lib es su bin/, no un plugin instalado.
-correr "pendientes-ahora" python3 -I plugins/pendientes/tests/test_pendientes_ahora.py --lib "$BIN"
+lanza "pendientes-ahora" python3 -I plugins/pendientes/tests/test_pendientes_ahora.py --lib "$BIN"
 # Las pruebas del panel corren dentro del binario de Claude Code. Sin el CLI (los runners de GitHub
 # no lo traen) salen SKIP, no verde.
 if command -v claude >/dev/null 2>&1; then
-  correr "pendientes-pane" claude plugin test plugins/pendientes
+  lanza "pendientes-pane" claude plugin test plugins/pendientes
 else
-  correr "pendientes-pane" echo "SKIP: sin el CLI de claude no corre claude plugin test"
+  lanza "pendientes-pane" echo "SKIP: sin el CLI de claude no corre claude plugin test"
 fi
+
+recoge
+[ -z "$SOLA" ] || correr "$(basename "$SOLA" .sh)" bash "$SOLA"
 
 echo
 type tmp_propio_avisos >/dev/null 2>&1 && tmp_propio_avisos

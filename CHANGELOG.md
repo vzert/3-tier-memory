@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.130.0] - 2026-12-22
+## [2.131.0] - 2026-12-22
 `repair-dualwrite` leia como pendiente cualquier fila de tabla del mensual, tambien las de las
 tablas que algunas sesiones dejan debajo («Entregado esta sesion» con `Trabajo | Resultado |
 Sesion`, «Actualizados» con `Pendiente | Cambio`). Cada fila, cabecera incluida, salia GRAVE "no se
@@ -19,6 +19,24 @@ danado.
   con `|` crudo). Solo la fila corta de pendientes sale GRAVE, `unrepairable=0`, `--apply
   --fix-pipes` deja el fichero igual, y una fila sin cabecera sigue sin adivinarse. Con el codigo
   anterior fallan tres de los cinco asertos (`unaligned_rows=5`, `unrepairable=1`).
+
+## [2.130.0] - 2026-12-22
+`stamp-hilo.py` no sellaba la ficha (`motivo=la-ficha-no-es-de-esa-transcripcion`) si la sesion la
+escribio con la ruta en una variable (`F=$M/sessions/$SL.md; cat > "$F"`) o la creo desde Python
+(`python3 - <<'E'` con `open(f'memory/sessions/{S}.md','x')`). Medido en las ultimas 300
+transcripciones de otro proyecto: de 280 fichas propias reconocia 203 y ahora 275; fichas ajenas
+nuevas reconocidas como propias, 0.
+
+### Fixed
+- `escribio_la_ficha()` lee el comando de Bash como el shell (`bin/escrituras_bash.py`): sigue las
+  asignaciones en orden y mira el destino de `>`, `>>` y `tee`. Leer la ficha anterior en el mismo
+  comando (`cat "$OLD"; cat > "$F"`) no cuenta. Tambien cuenta crearla desde Python; leerla y volver a
+  escribirla desde Python no, porque asi se corrige tambien la ficha de otra sesion.
+- Ante la duda no cuenta: valor que sale de `$(...)`, de un bucle o de una reasignacion condicional,
+  comando que no se sabe leer, comando rechazado o Python caido.
+- Lo usan tambien `journal-emit.py` (liga de un pendiente nuevo a su hilo) y `checkpoint-audit.py`.
+
+Sin cubrir: el script guardado en un fichero y corrido despues (`cat > x.py; python3 x.py`).
 
 ## [2.129.0] - 2026-12-22
 `platforms` volvio a rojo en Windows al juntar 2.117.0 (#133) y 2.127.0 (#142): `test-scan-secrets-cache`
