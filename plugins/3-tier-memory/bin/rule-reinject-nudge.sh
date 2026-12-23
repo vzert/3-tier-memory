@@ -72,7 +72,7 @@ WINDOW_COUNT="${THREET_RULE_REINJECT_COUNT:-6}"
 case "$WINDOW_COUNT" in ''|*[!0-9]*) WINDOW_COUNT=6 ;; esac
 [ "$WINDOW_COUNT" -le 0 ] && exit 0
 
-# session_id sin python (2.131.0, F2a del plan de rendimiento): python3 -c costaba ~45 ms en el hook
+# session_id sin python (2.132.0, F2a del plan de rendimiento): python3 -c costaba ~45 ms en el hook
 # que mas se dispara (170 k veces en 30 dias). MEDIDO con `claude -p` (2026-12-21): en UserPromptSubmit,
 # PreToolUse y PostToolUse el JSON empieza por {"session_id":"...". La expresion va ANCLADA al inicio:
 # un "session_id": dentro de tool_input o tool_response no puede ser la primera clave, asi que no engana.

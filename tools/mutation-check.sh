@@ -1028,6 +1028,12 @@ caso "migracion: estado sin senales" learnings-migracion.py m_migracion_f2e.py t
 caso "index-reg: sin filtro"  check-index-registration.sh m_index_reg_f2f.py test-check-index-registration.sh "fuera de memory/: no lanza jq" sin-filtro
 caso "index-reg: sin escape"  check-index-registration.sh m_index_reg_f2f.py test-check-index-registration.sh "ruta con la m de memory escapada en el JSON: avisa igual que antes" sin-escape
 
+# 2.130.0 (#96): repair-dualwrite se salta las tablas auxiliares del mensual (seccion 11).
+caso "aux: sin separador"        repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "una tabla sin separador no se toma por auxiliar" aux-sin-separador
+caso "aux: umbral de cabecera"   repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "solo la fila corta de pendientes es GRAVE" aux-umbral
+caso "aux: unaligned las lee"    repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "solo la fila corta de pendientes es GRAVE" aux-unaligned-las-lee
+caso "aux: pipes las lee"        repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "la fila auxiliar con | crudo no va a unrepairable" aux-pipes-las-lee
+
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
 caso "solo: exige _id: pid"     journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-exige-forma

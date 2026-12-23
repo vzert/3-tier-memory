@@ -128,7 +128,7 @@ def truncate(text, n=240):
     return text if len(text) <= n else text[: n - 1].rstrip() + "…"
 
 
-# ---- Cache incremental (2.131.0, F2c del plan de rendimiento) ---------------------------------
+# ---- Cache incremental (2.132.0, F2c del plan de rendimiento) ---------------------------------
 # Reconstruir el indice pasa en el primer prompt tras CADA escritura de memoria (cada checkpoint) y
 # en L costaba 1,28 s: casi todo era volver a leer y partir fichas y topics que no cambiaron.
 # MEDIDO en el prototipo p4: L 1,28 a 0,49 s, M 0,41 a 0,18, XL 0,54 a 0,28. Salida identica byte a
