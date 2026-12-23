@@ -20,6 +20,29 @@ la llevaban.
 ### Tests
 - `test-revisar-hora.sh`, secciones 6 y 7.
 
+## [2.132.0] - 2026-12-23
+El arranque de sesion dice cuando toca `/triage-3t` (F6 del plan de hilos, H5). El backlog crecia sin
+revision: cada `/checkpoint-3t` reconcilia unos 40 pendientes y el barrido del resto dependia de que
+alguien se acordara. Medido el 2026-12-23 en 11 memorias de una maquina: en 6, mas de 14 dias sin
+triage y entre 28 y 195 pendientes sin tocar en 30 dias; en la que se trabaja a diario, triage ayer.
+
+### Added
+- `bin/triage-aviso.py`: `TRIAGE: N pendientes sin tocar en 30 dias y el ultimo /triage-3t fue hace D
+  dias (F). Corre /triage-3t …`. Sale con mas de 14 dias sin triage y 10 o mas pendientes sin tocar
+  (abiertos, con la fecha mas nueva de su linea de hace mas de 30 dias). Una vez al dia por proyecto.
+- `session-start.sh` la lleva al agente y a la persona, solo con una persona delante (`startup` o
+  `resume`): un arranque por `compact` o `clear` no la gasta. No sale con un agente de Paperclip.
+- `/triage-3t` Step 4b: `triage-aviso.py --guardar-estado` escribe `memory/.triage-state.json` con la
+  fecha del barrido. Sin ese fichero, el aviso cuenta desde el primer dia que la maquina ve el
+  proyecto: una memoria que ya hacia triage no recibe el aviso al actualizar.
+- `test-triage-aviso.sh` (25 asertos) y 8 mutaciones `triage:`.
+
+### Limites conocidos
+- «Sin tocar» se lee de las fechas de la linea (`_creado`, `_actualizado`, `_retomar`, `_revisar`). Un
+  evento que no deja fecha (`pendiente.relate`) no cuenta. Medido contra los eventos del journal en 3
+  memorias: 40 contra 41, 195 contra 195 y 107 contra 107.
+- La marca de «ya avise hoy» es por maquina: dos maquinas con la misma memoria avisan una vez cada una.
+
 ## [2.131.0] - 2026-12-22
 `repair-dualwrite` leia como pendiente cualquier fila de tabla del mensual, tambien las de las
 tablas que algunas sesiones dejan debajo («Entregado esta sesion» con `Trabajo | Resultado |

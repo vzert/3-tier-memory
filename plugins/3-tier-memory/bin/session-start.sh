@@ -529,6 +529,20 @@ else
     fi
   fi
 
+  # Cuando toca /triage-3t (F6 del plan de hilos, H5; 2.132.0): mas de 14 dias sin barrido y 10 o
+  # mas pendientes sin tocar en 30 dias. Una vez al dia por proyecto, y solo con una persona
+  # delante (hay_persona): un arranque por `compact` no gasta el aviso del dia. Mismos canales que
+  # CONSOLIDAR: correr el barrido lo decide la persona. Fuera de la rama del agente de Paperclip
+  # por lo mismo que CONSOLIDAR: ahi no hay pantalla.
+  if [ -f "${CLAUDE_PLUGIN_ROOT}/bin/triage-aviso.py" ] && [ -f "$MEMORY_DIR/_pendientes.md" ] && hay_persona; then
+    TRIAGE_AVISO=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/triage-aviso.py" --memory-dir "$MEMORY_DIR" --aviso --marcar 2>/dev/null | tr -d '\r' | head -1)
+    if [ -n "$TRIAGE_AVISO" ]; then
+      out "$TRIAGE_AVISO"
+      human "$TRIAGE_AVISO"
+      out ""
+    fi
+  fi
+
   # Corpus viejo sin migrar (F7, 2.51.0): lineas del Quick Reference sin enlace a su regla, o menos
   # del 90 % de las enlazadas con disparadores. Solo lo que /migrate-learnings-3t puede arreglar
   # (una linea que el journal no puede reescribir no avisa). Mismos canales y misma rama que
