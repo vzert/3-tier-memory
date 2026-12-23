@@ -19,6 +19,11 @@ fi
 # Exit silently if no memory system found
 [ -z "$MEMORY_DIR" ] && exit 0
 
+# F2d (2.133.0): tras compactar el modelo ya no tiene lo mostrado: se reinicia el estado de deduplicacion de recall de esta sesion (ver recall-dedup.sh).
+# Sin estado (la dedup viene apagada por defecto) no hace nada.
+source "$(dirname "$0")/recall-dedup.sh"
+recall_dedup_reiniciar "$HOME/.claude/projects/$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')"
+
 echo "COMPACTACION INMINENTE — Ejecuta /checkpoint-3t AHORA antes de que se pierda contexto de la conversacion."
 echo ""
 echo "Si no puedes ejecutar /checkpoint-3t completo, como minimo:"

@@ -20,7 +20,7 @@ M = {
     # 2.63.42: la marca que la sesion consumio se quita, y solo si aun apunta a la ficha retomada.
     "sin-quitar": [
         ("        if not ret or ret.group(2) != vieja:", "        if True:")],
-    # 2.132.1: la linea de estado con solo el dia no contradice al campo con hora.
+    # 2.134.1: la linea de estado con solo el dia no contradice al campo con hora.
     "dia-sin-hora": [
         ('    if rev and " " not in fecha and rev[:10] == fecha:', "    if False:")],
     # journal-compact.py
