@@ -1,5 +1,5 @@
 import io, sys
-# F2d (2.132.0): deduplicacion de recall por sesion (recall_rank.py, recall-dedup.sh y sus llamantes).
+# F2d (2.133.0): deduplicacion de recall por sesion (recall_rank.py, recall-dedup.sh y sus llamantes).
 # Cada mutacion rompe una pieza y su aserto de test-recall-dedup.sh tiene que caer.
 #
 # Uso: m_recall_dedup_f2d.py <fichero> <mutacion>

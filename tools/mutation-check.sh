@@ -1034,6 +1034,17 @@ caso "aux: umbral de cabecera"   repair-dualwrite.py m_dualwrite_aux.py test-mon
 caso "aux: unaligned las lee"    repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "solo la fila corta de pendientes es GRAVE" aux-unaligned-las-lee
 caso "aux: pipes las lee"        repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "la fila auxiliar con | crudo no va a unrepairable" aux-pipes-las-lee
 
+# 2.132.0 (F6, H5): aviso TRIAGE al arrancar sesion.
+TA=m_triage_aviso.py; TAT=test-triage-aviso.sh
+caso "triage: 14 dias avisa"       triage-aviso.py $TA $TAT "14 dias: calla" dias-incluye-14
+caso "triage: 10 no basta"         triage-aviso.py $TA $TAT "10 sin tocar y 15 dias: avisa" min-estricto
+caso "triage: 30 justos cuentan"   triage-aviso.py $TA $TAT "solo cuentan el de 31 dias" treinta-justos
+caso "triage: sin una al dia"      triage-aviso.py $TA $TAT "el mismo dia, otra vez: calla" sin-una-al-dia
+caso "triage: marca sin --marcar"  triage-aviso.py $TA $TAT "sin --marcar no gasta el dia" marca-sin-flag
+caso "triage: estado ignorado"     triage-aviso.py $TA $TAT "con estado de hace 3 dias: calla" estado-ignorado
+caso "triage: sin inicio"          triage-aviso.py $TA $TAT "y apunta el inicio" sin-inicio
+caso "triage: compact gasta"       session-start.sh $TA $TAT "compact: no hay linea" arranque-sin-persona
+
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
 caso "solo: exige _id: pid"     journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-exige-forma

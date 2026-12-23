@@ -177,6 +177,20 @@ python3 "$JBIN/journal-compact.py" --memory-dir "$MEMORY_DIR"
 Debe imprimir `quarantined=0`. Si no, abre cada `memory/.journal/quarantine/*.reason` y arreglalo
 antes de seguir con el lote siguiente.
 
+## Step 4b — Registra el barrido
+
+Cuando el compactador del Step 4 imprimio `quarantined=0` en el primer lote, registra que hubo
+triage, para que el aviso del arranque (`TRIAGE: N pendientes sin tocar …`) cuente desde hoy:
+
+```bash
+[ -f "$JBIN/triage-aviso.py" ] && python3 "$JBIN/triage-aviso.py" --memory-dir "$MEMORY_DIR" --guardar-estado
+```
+
+Escribe `memory/.triage-state.json` con la fecha de hoy y sale `triage registrado: AAAA-MM-DD`.
+Una vez por sesion basta. Corre aunque el usuario no aprobara ningun cierre: el lote se miro.
+No lo corras si no llegaste a mostrar la tabla del Step 3: el aviso callaria sobre un backlog que
+nadie reviso.
+
 ## Step 5 — Siguiente lote o cierre
 
 `triage-scan.py` imprime el cursor del lote siguiente: **`--desde FECHA:ID:DIGITO`** — el par

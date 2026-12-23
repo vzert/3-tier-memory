@@ -77,7 +77,7 @@ PROMPT=$(echo "$_HOOK_INPUT" | python3 -c "import json,sys;print(json.load(sys.s
 # RECALL_PIE (2.45.0): cada regla servida lleva debajo su topic y su prefijo, y una linea final
 # dice como retirarla o corregirla por el journal. El agente que descubre en su trabajo que una
 # regla esta vencida tiene la orden delante, en vez de seguirla o editarla a mano.
-# F2d (2.132.0): deduplicacion por sesion, APAGADA salvo THREET_RECALL_DEDUP=1|2 (ver recall-dedup.sh).
+# F2d (2.133.0): deduplicacion por sesion, APAGADA salvo THREET_RECALL_DEDUP=1|2 (ver recall-dedup.sh).
 RECALL_DEDUP_ESTADO=""
 case "${THREET_RECALL_DEDUP:-}" in
   1|2) source "$(dirname "$0")/recall-dedup.sh"; recall_dedup_ruta "$STATE_DIR" ;;
