@@ -1,5 +1,39 @@
 # Changelog
 
+## [2.132.0] - 2026-12-22
+`_learnings.md` se puede partir por seccion (p-9f575d4f20, plan-learnings-subindices). En memorias
+reales pesaba 247 KB (1282 lineas), 460 KB y 619 KB, casi todo Quick Reference y la tabla Topic Files,
+y el agente lo lee al empezar. Ningun script sabia partirlo: hacerlo a mano rompia compactador y recall.
+Una memoria entera sigue igual; una partida se lee y se escribe igual que la entera.
+
+### Added
+- `bin/partir-learnings.py` y `/partir-learnings-3t`: mueve `## Quick Reference` a
+  `memory/_learnings/quick-reference.md` y `## Topic Files` a `memory/_learnings/topics.md`; la entrada
+  queda con punteros, las secciones sueltas y `## Related`. Dry-run por defecto; `--apply` toma el
+  candado del journal, deja respaldo en `.journal/partir-learnings/` y resella las huellas. Idempotente:
+  si una version vieja vuelve a escribir esas secciones en la entrada, las junta en su sub-indice sin
+  duplicar (por la marca `<!-- regla -->` o el titulo en negrita).
+- `bin/learnings_layout.py`: donde vive cada seccion. Lo usan el compactador (`learning.add`, `update`,
+  `patch`, `retire`), journal-emit, recall, rule-reinject, learnings-migracion, migrar-tier2,
+  print-tier2-tamano, checkpoint-audit, find-dup-candidates y check-index-registration.
+- Aviso `PARTIR-LEARNINGS` en el arranque cuando `_learnings.md` entero pasa de 60 lineas con texto y
+  30 o mas son Quick Reference y Topic Files.
+- `test-learnings-subindices.sh` (42 asertos: la misma secuencia de eventos `learning.*` sobre una
+  memoria entera y su copia partida deja las mismas secciones); 10 mutaciones en `m_subindices.py`.
+
+### Changed
+- Los sub-indices estan protegidos como los indices: huellas y drift, journal-guard, bash-journal-nudge,
+  lock/unlock-tier2-write.
+- `REGLAS CRITICAS` del arranque cuenta solo el Quick Reference. Antes contaba desde ahi hasta
+  `## Related`, con las vinetas de las secciones sueltas: medido, una memoria decia 734 y eran 313, otra
+  336 y eran 201. En las memorias sin secciones sueltas el numero no cambia.
+- Plantillas save-learning, consolidate, status y audit: nombran el sub-indice si la memoria esta partida.
+
+### Fixed
+- p-da4b39dde0, parte 1: `learning.add --supersedes N --quickref-prefix QP` en un topic sin fila en
+  Topic Files borraba la linea vecina del Quick Reference (el indice se calculaba antes de insertar la
+  fila en el mismo archivo). Las otras dos partes de ese pendiente siguen abiertas.
+
 ## [2.131.0] - 2026-12-22
 Fase F2 del plan de rendimiento: arreglos baratos de hooks. Todo da la misma salida que 2.130.0
 (`tools/bench/ident.py`, con controles negativos que rompen cada pieza y dan DIFIERE), salvo dos

@@ -566,6 +566,21 @@ else
       out ""
     fi
   fi
+
+  # _learnings.md entero que pasa de 60 lineas por el Quick Reference y Topic Files (plan-learnings-
+  # subindices, 2.131.0): /partir-learnings-3t los mueve a _learnings/. Solo avisa; partir escribe en
+  # la memoria y eso lo confirma la persona. Un awk, sin python. Mismos canales y rama que MIGRAR.
+  if [ -f "$MEMORY_DIR/_learnings.md" ] && [ ! -f "$MEMORY_DIR/_learnings/quick-reference.md" ] \
+     && [ -f "${CLAUDE_PLUGIN_ROOT}/bin/partir-learnings.py" ]; then
+    PARTIR_LINEAS=$(awk 'NF {n++} /^## / {s=tolower($0)} NF && (s ~ /^## (quick reference|topic files)/) {q++} END {print n+0, q+0}' "$MEMORY_DIR/_learnings.md" 2>/dev/null)
+    PL_TOTAL=${PARTIR_LINEAS% *}; PL_SECC=${PARTIR_LINEAS#* }
+    if [ "${PL_TOTAL:-0}" -gt 60 ] 2>/dev/null && [ "${PL_SECC:-0}" -ge 30 ] 2>/dev/null; then
+      PARTIR_AVISO="PARTIR-LEARNINGS: _learnings.md tiene $PL_TOTAL lineas con texto; $PL_SECC son el Quick Reference y Topic Files. Corre /partir-learnings-3t (dry-run y tu si) para moverlos a _learnings/."
+      out "$PARTIR_AVISO"
+      human "$PARTIR_AVISO"
+      out ""
+    fi
+  fi
 fi
 
 # Migrate old command names to -3t suffix (one-time, for existing installs)
@@ -611,7 +626,7 @@ fi
 UPDATED=""
 INSTALLED=""
 
-for cmd in checkpoint-3t status-3t audit-3t backfill-3t save-learning consolidate-3t enrich-3t triage-3t migrate-learnings-3t migrar-tier2-3t; do
+for cmd in checkpoint-3t status-3t audit-3t backfill-3t save-learning consolidate-3t enrich-3t triage-3t migrate-learnings-3t migrar-tier2-3t partir-learnings-3t; do
   [ -n "${SKIP_CMD_INSTALL:-}" ] && break
   LOCAL_CMD="$CMDS_DIR/$cmd.md"
   PLUGIN_CMD="$TEMPLATES_DIR/$cmd.md"
@@ -691,7 +706,7 @@ except Exception:
 fi
 if [ -z "${SKIP_CMD_INSTALL:-}" ] && [ "$IS_SELF_REPO" = "1" ]; then
   DESYNC=""
-  for cmd in checkpoint-3t status-3t audit-3t backfill-3t save-learning consolidate-3t enrich-3t triage-3t migrate-learnings-3t migrar-tier2-3t; do
+  for cmd in checkpoint-3t status-3t audit-3t backfill-3t save-learning consolidate-3t enrich-3t triage-3t migrate-learnings-3t migrar-tier2-3t partir-learnings-3t; do
     LOCAL_CMD="$CMDS_DIR/$cmd.md"
     TREE_CMD="$SELF_TEMPLATES_DIR/$cmd.md"
     # Corre DESPUES del auto-update de arriba, que ya dejo LOCAL_CMD igual al plugin INSTALADO

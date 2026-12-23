@@ -1027,6 +1027,18 @@ caso "migracion: estado sin senales" learnings-migracion.py m_migracion_f2e.py t
 # F2f, check-index-registration.sh sin jq fuera de memory/.
 caso "index-reg: sin filtro"  check-index-registration.sh m_index_reg_f2f.py test-check-index-registration.sh "fuera de memory/: no lanza jq" sin-filtro
 caso "index-reg: sin escape"  check-index-registration.sh m_index_reg_f2f.py test-check-index-registration.sh "ruta con la m de memory escapada en el JSON: avisa igual que antes" sin-escape
+# Sub-indices de _learnings.md (plan-learnings-subindices).
+SX=m_subindices.py; SXT=test-learnings-subindices.sh
+caso "subidx: qr nunca partido"     learnings_layout.py    $SX $SXT "la tercera corregida en quick-reference.md" qr-nunca-partido
+caso "subidx: topics nunca partido" learnings_layout.py    $SX $SXT "la fila nueva de beta entro en topics.md" topics-nunca-partido
+caso "subidx: fila en la entrada"   journal-compact.py     $SX $SXT "la fila nueva de beta entro en topics.md" fila-en-la-entrada
+caso "subidx: supersedes viejo"     journal-compact.py     $SX $SXT "p-da4b39dde0: el supersedes no borra la linea de al lado" supersedes-indice-viejo
+caso "subidx: protegidos sin sub"   journal-compact.py     $SX $SXT "una escritura a mano en un sub-indice la ve --check-drift" protegidos-sin-sub
+caso "subidx: guard sin sub"        journal-guard.sh       $SX $SXT "journal-guard niega escribir a mano quick-reference.md" guard-sin-sub
+caso "subidx: partir sin punteros"  partir-learnings.py    $SX $SXT "la entrada apunta a los dos sub-indices" partir-sin-punteros
+caso "subidx: juntar duplica"       partir-learnings.py    $SX $SXT "Primera viva no se duplica" juntar-duplica
+caso "subidx: juntar filas duplica" partir-learnings.py    $SX $SXT "alfa sigue una sola vez" juntar-filas-duplica
+caso "subidx: reglas hasta related" session-start.sh       $SX $SXT "REGLAS CRITICAS no cuenta las vinetas de una seccion suelta" reglas-hasta-related
 
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
