@@ -13,9 +13,9 @@ export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
 #
 # Suggests /checkpoint-3t when the conversation crosses a configurable fraction of the
 # model's context window, computed from the ACTUAL token usage recorded in the transcript.
-# This is independent of the harness auto-compact (which may fire prematurely and does NOT
-# scale to a 1M window). It also REPLACES the PreCompact reminder for users who disable
-# auto-compact to use the full window.
+# This is independent of the harness auto-compact (its window is set with /autocompact, the
+# autoCompactWindow setting or CLAUDE_CODE_AUTO_COMPACT_WINDOW; left alone it may fire early on a
+# 1M model). It also REPLACES the PreCompact reminder for users who turn auto-compact off.
 #
 # Configurable via env (the harness does not expose the [1m] variant, so the window is a knob):
 #   THREET_CONTEXT_WINDOW    total context window in tokens (default 200000; set 1000000 on 1M models)
