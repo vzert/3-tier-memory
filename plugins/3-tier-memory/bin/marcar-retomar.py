@@ -156,6 +156,8 @@ def aparcar(seccion, vivos, hoy, pa):
     if fecha <= hoy:
         return pid, None, (f"⚠ {pid}: la linea de estado dice {fecha}, que ya llego: no aparca nada. "
                            "Pon la fecha en que hay que volver a mirar")
+    if rev and " " not in fecha and rev[:10] == fecha:
+        fecha = rev   # 2.134.1: mismo dia; la linea no repite la hora del campo, y no es contradiccion
     if rev and rev > hoy and rev != fecha:
         return pid, None, (f"⚠ {pid}: la linea de estado dice {fecha} y el pendiente tiene _revisar "
                            f"{rev}; no se cambia. Corrige la que este mal")

@@ -60,7 +60,8 @@ Tipos de evento:
                     Quita `_retomar` si todavia apunta a esa ficha: la sesion que retomo su
                     snippet ya lo consumio (marcar-retomar.py). Si la marca ya apunta a otra
                     ficha (otra sesion la movio), no hace nada.
-  pendiente.block   --id ID (--bloqueado-por "QUE" | --desbloquear) [--revisar YYYY-MM-DD]
+  pendiente.block   --id ID (--bloqueado-por "QUE" | --desbloquear)
+                    [--revisar "YYYY-MM-DD[ HH:MM]"]
                     Pone, cambia o quita `_bloqueado: QUE_` en un pendiente VIVO. Existe para
                     marcar en Step 3a uno que nacio sin el campo; no cambia el id.
                     (2.63.32) Al bloquear pone tambien `_revisar`: la fecha dada, o hoy+5 si la
