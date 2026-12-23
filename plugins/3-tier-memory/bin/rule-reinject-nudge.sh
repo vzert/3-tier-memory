@@ -107,6 +107,8 @@ DUE=$((COUNT / INTERVAL))
 [ "$DUE" -le "$DELIVERED" ] && exit 0   # nada nuevo que entregar
 
 LEARNINGS_FILE="$MEMORY_DIR/_learnings.md"
+# Memoria partida (plan-learnings-subindices): el Quick Reference vive en su sub-indice.
+[ -f "$MEMORY_DIR/_learnings/quick-reference.md" ] && LEARNINGS_FILE="$MEMORY_DIR/_learnings/quick-reference.md"
 [ -f "$LEARNINGS_FILE" ] || exit 0
 
 OUTPUT=$(LM_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)" LEARNINGS_FILE="$LEARNINGS_FILE" WINDOW_COUNT="$WINDOW_COUNT" OFFSET=$((DELIVERED * WINDOW_COUNT)) python3 <<'PYEOF' 2>/dev/null

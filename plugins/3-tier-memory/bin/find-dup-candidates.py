@@ -75,7 +75,8 @@ def load_units(index_path, tipo):
                 continue
             if u.get("tipo") != tipo:
                 continue
-            if u.get("path") == "memory/_learnings.md":
+            # Partida (plan-learnings-subindices): el Quick Reference cita su sub-indice.
+            if u.get("path") in ("memory/_learnings.md", "memory/_learnings/quick-reference.md"):
                 continue
             kws = u.get("keywords") or []
             if len(kws) < MIN_SHARED:

@@ -36,7 +36,8 @@ for _flujo in (sys.stdout, sys.stderr):
         _flujo.reconfigure(encoding="utf-8")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import learning_marks  # noqa: E402  (bin/learning_marks.py: el marcador de regla retirada)
+import learning_marks  # noqa: E402
+import learnings_layout  # noqa: E402  (donde vive cada seccion de _learnings.md)  (bin/learning_marks.py: el marcador de regla retirada)
 
 # Stopwords ES + EN — kept small and high-value; recall is lexical so we only
 # need to drop the highest-frequency noise that would pollute IDF.
@@ -161,7 +162,7 @@ def _firma_constructor():
     import hashlib
     aqui = os.path.dirname(os.path.abspath(__file__))
     h = hashlib.sha256(repr(("recall-cache", 1, sys.version_info[:2])).encode("utf-8"))
-    for f in ("build-recall-index.py", "learning_marks.py", "recall_rank.py"):
+    for f in ("build-recall-index.py", "learning_marks.py", "recall_rank.py", "learnings_layout.py"):
         try:
             with open(os.path.join(aqui, f), "rb") as fh:
                 h.update(f.encode("utf-8") + b"\0" + fh.read())
@@ -339,7 +340,10 @@ def parse_learnings(memory_dir, units):
     # (en una instalacion real: 0 unidades frente a 234 entradas). Una entrada `N. ` cuyo titulo normalizado
     # es el de una regla de un topic se salta: es la version corta de una regla que ya esta en el
     # indice, y devolver las dos gastaria uno de los 4 puestos del recall en la misma regla.
-    qref = read(os.path.join(memory_dir, "_learnings.md"))
+    # Memoria partida (plan-learnings-subindices): el Quick Reference vive en _learnings/quick-reference.md
+    # y sus unidades citan esa ruta. Entera: _learnings.md, como siempre.
+    qref = read(learnings_layout.ruta_qr(memory_dir))
+    rel_qr = learnings_layout.rel_qr(memory_dir)
     section = re.search(r"## Quick Reference(.*?)(\n## |\Z)", qref, re.DOTALL)
     if section:
         for line in section.group(1).splitlines():
@@ -348,11 +352,11 @@ def parse_learnings(memory_dir, units):
             if learning_marks.regla_retirada(s):
                 continue
             if s.startswith("- "):
-                add_unit(units, "learning", s[2:], "memory/_learnings.md", "", 8)
+                add_unit(units, "learning", s[2:], rel_qr, "", 8)
                 continue
             m = re.match(r"^\d+\.\s+(.*)$", s)
             if m and titulo_norm(m.group(1)) not in titulos:
-                add_unit(units, "learning", m.group(1), "memory/_learnings.md", "", 8)
+                add_unit(units, "learning", m.group(1), rel_qr, "", 8)
 
 
 def parse_sessions(memory_dir, units):

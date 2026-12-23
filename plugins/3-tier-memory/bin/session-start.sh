@@ -482,16 +482,28 @@ if [ -n "$CLAUDE_PLUGIN_ROOT" ] && [ -f "${CLAUDE_PLUGIN_ROOT}/bin/scan-secrets.
 fi
 
 # Detect if running in Paperclip agent
+# Reglas del ## Quick Reference (plan-learnings-subindices). Hasta 2.131 el rango iba del Quick
+# Reference hasta ## Related, asi que sumaba las vinetas de ## Topic Files y de las secciones sueltas
+# (este repo decia 165 con un Quick Reference de menos). Ahora cuenta solo la seccion, y en una memoria
+# partida la lee de _learnings/quick-reference.md.
+contar_reglas_criticas() {
+  local f="$MEMORY_DIR/_learnings.md"
+  LEARNINGS_QR_REL="_learnings.md"
+  if [ -f "$MEMORY_DIR/_learnings/quick-reference.md" ]; then
+    f="$MEMORY_DIR/_learnings/quick-reference.md"; LEARNINGS_QR_REL="_learnings/quick-reference.md"
+  fi
+  LEARNINGS_COUNT=$(awk 'tolower($0) ~ /^## quick reference/ {d=1; next} /^## / {d=0} d && /^([0-9]+\.|[-*] )/ {n++} END {print n+0}' "$f" 2>/dev/null)
+  LEARNINGS_COUNT=${LEARNINGS_COUNT:-0}
+}
 IS_PAPERCLIP_AGENT=false
 [ -n "$PAPERCLIP_RUN_ID" ] && IS_PAPERCLIP_AGENT=true
 
 if [ "$IS_PAPERCLIP_AGENT" = true ]; then
   # Paperclip agent: only inject learnings, no pendientes
   if [ -f "$MEMORY_DIR/_learnings.md" ]; then
-    LEARNINGS_COUNT=$(sed -n '/## Quick Reference/,/## Related/p' "$MEMORY_DIR/_learnings.md" 2>/dev/null | grep -cE '^([0-9]+\.|[-*] )')
-    LEARNINGS_COUNT=${LEARNINGS_COUNT:-0}
+    contar_reglas_criticas
     if [ "$LEARNINGS_COUNT" -gt 0 ]; then
-      out "REGLAS CRITICAS: $LEARNINGS_COUNT. Revisa _learnings.md para ver el detalle."
+      out "REGLAS CRITICAS: $LEARNINGS_COUNT. Revisa $LEARNINGS_QR_REL para ver el detalle."
       out ""
     fi
   fi
@@ -507,10 +519,9 @@ else
   # sidebar de pendientes, y el Como retomar y los recordatorios del cierre del checkpoint.
 
   if [ -f "$MEMORY_DIR/_learnings.md" ]; then
-    LEARNINGS_COUNT=$(sed -n '/## Quick Reference/,/## Related/p' "$MEMORY_DIR/_learnings.md" 2>/dev/null | grep -cE '^([0-9]+\.|[-*] )')
-    LEARNINGS_COUNT=${LEARNINGS_COUNT:-0}
+    contar_reglas_criticas
     if [ "$LEARNINGS_COUNT" -gt 0 ]; then
-      out "REGLAS CRITICAS: $LEARNINGS_COUNT. Revisa _learnings.md para ver el detalle."
+      out "REGLAS CRITICAS: $LEARNINGS_COUNT. Revisa $LEARNINGS_QR_REL para ver el detalle."
       out ""
     fi
   fi

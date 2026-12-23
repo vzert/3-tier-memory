@@ -129,6 +129,9 @@ for _flujo in (sys.stdout, sys.stderr):
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import learning_marks  # noqa: E402  (bin/learning_marks.py: el marcador de regla retirada)
+import learnings_layout  # noqa: E402  (donde vive cada seccion de _learnings.md: entera o partida)
+ruta_qr = learnings_layout.ruta_qr          # archivo del ## Quick Reference
+ruta_topics = learnings_layout.ruta_topics  # archivo de la tabla ## Topic Files
 
 STALE_SECONDS = 60
 POLL_SECONDS = 0.05

@@ -101,7 +101,7 @@ def quick_reference(mem):
     del compactador: la misma definicion que aplicara al evento), o "" si puede."""
     jc = compactador()
     try:
-        lineas = jc.read_lines(os.path.join(mem, "_learnings.md"))
+        lineas = jc.read_lines(jc.ruta_qr(mem))     # partida: _learnings/quick-reference.md
     except OSError:
         return []
     sec = jc.section_bounds(lineas, "## Quick Reference")

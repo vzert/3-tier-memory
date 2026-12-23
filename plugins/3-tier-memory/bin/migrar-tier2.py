@@ -82,6 +82,35 @@ for _flujo in (sys.stdout, sys.stderr):
 LIM_TITULO = 200
 MIN_CORTE = 60
 INDICES = ("_pendientes.md", "_learnings.md", "_research-index.md")
+# Memoria partida (plan-learnings-subindices): el Quick Reference y la tabla Topic Files viven en sus
+# sub-indices y se tratan igual que _learnings.md (tipo "learnings").
+LEARNINGS_SUB = ("_learnings/quick-reference.md", "_learnings/topics.md")
+
+
+def indices(mem):
+    """INDICES con los sub-indices de learnings que existan, justo detras de _learnings.md."""
+    out = []
+    for n in INDICES:
+        out.append(n)
+        if n == "_learnings.md":
+            out += [s for s in LEARNINGS_SUB if os.path.isfile(os.path.join(mem, s))]
+    return out
+
+
+def es_learnings(nombre):
+    return nombre == "_learnings.md" or nombre in LEARNINGS_SUB
+
+
+def partida(mem):
+    return any(os.path.isfile(os.path.join(mem, s)) for s in LEARNINGS_SUB)
+
+
+def filas_de(filas, lines, largas):
+    """Las filas de --destinos cuyo prefijo casa con alguna linea larga de ESTE archivo. En una memoria
+    partida cada prefijo vive en uno solo de los archivos de learnings; sin este filtro los otros
+    avisarian 'no casa con ninguna linea larga' por una linea que si se va a mover."""
+    largas_ = [l.strip() for l in lines if len(l) > largas]
+    return [(p, t) for p, t in filas if any(l.startswith(p) for l in largas_)]
 ID_RE = re.compile(r"_id:\s*(p-[0-9a-f]{10})_")
 CREADO_RE = re.compile(r"_creado:\s*(\d{4}-\d{2}-\d{2})_")
 ORIGEN_RE = re.compile(r"_origen:\s*(.*?)_(?=\s*(?:—|$))")
@@ -695,7 +724,7 @@ def contar_aviso(mem, largas):
         return bool(c) and meses.get(c.group(1)[:7], True)
 
     n = b = 0
-    for nombre in INDICES:
+    for nombre in indices(mem):
         path = os.path.join(mem, nombre)
         if not os.path.isfile(path):
             continue
@@ -723,7 +752,7 @@ def contar_aviso(mem, largas):
                     k = padre_de(lines, i) if m and m.group(1).startswith((" ", "\t")) else None
                     ok = k is not None and pendiente_movible(lines[k], True)
             else:
-                tipo = "learnings" if nombre == "_learnings.md" else "research"
+                tipo = "learnings" if es_learnings(nombre) else "research"
                 rel_ = destino_de(linea, tipo, mem)
                 ok = rel_ is not None and os.path.isfile(os.path.join(mem, rel_))
                 if ok and linea.lstrip().startswith("|"):
@@ -788,11 +817,14 @@ def main():
         if a.destinos:
             try:
                 filas = leer_destinos(a.destinos, mem)
-                lp = os.path.join(mem, "_learnings.md")
-                if filas and os.path.isfile(lp):
-                    with open(lp, encoding="utf-8", errors="replace") as fh:
-                        # split("\n") como contar_aviso: no parte en U+2028 (el plan tampoco).
-                        casar_destinos(filas, fh.read().split("\n"), a.largas)
+                for nombre_l in [n for n in indices(mem) if es_learnings(n)]:
+                    lp = os.path.join(mem, nombre_l)
+                    if filas and os.path.isfile(lp):
+                        with open(lp, encoding="utf-8", errors="replace") as fh:
+                            # split como contar_aviso: no parte en U+2028 (el plan tampoco).
+                            ls_ = fh.read().split(chr(10))
+                        # Partida: a cada archivo las filas que casan en el (ver filas_de).
+                        casar_destinos(filas_de(filas, ls_, a.largas) if partida(mem) else filas, ls_, a.largas)
             except (OSError, ValueError) as e:
                 print(f"migrar-tier2: --destinos: {e}", file=sys.stderr)
             except Exception:
@@ -836,7 +868,7 @@ def main():
             return 1
     try:
         planes = {}
-        for nombre in INDICES:
+        for nombre in indices(mem):
             path = os.path.join(mem, nombre)
             if not os.path.isfile(path):
                 continue
@@ -844,11 +876,13 @@ def main():
             if nombre == "_pendientes.md":
                 planes[nombre] = (lines, plan_pendientes(jc, mem, lines, a.largas))
             else:
-                tipo = "learnings" if nombre == "_learnings.md" else "research"
+                tipo = "learnings" if es_learnings(nombre) else "research"
                 destinos = {}
                 if tipo == "learnings" and filas_destinos:
                     try:
-                        destinos, avisos = casar_destinos(filas_destinos, lines, a.largas)
+                        destinos, avisos = casar_destinos(
+                            filas_de(filas_destinos, lines, a.largas) if partida(mem) else filas_destinos,
+                            lines, a.largas)
                     except ValueError as e:
                         print(f"migrar-tier2: --destinos: {e}", file=sys.stderr)
                         return 2
@@ -863,7 +897,7 @@ def main():
                 total += 1
                 migrables += accion is not None
                 print(f"{nombre}:{i + 1} {estado} -> {destino} | {tit[:160]}")
-                if nombre == "_learnings.md" and estado.startswith("no-migrable: no apunta"):
+                if es_learnings(nombre) and estado.startswith("no-migrable: no apunta"):
                     orden = orden_enlace(jc, mem, lines_, i)
                     if orden:
                         # Linea aparte y sangrada: el resumen de la plantilla agrupa por motivo con
