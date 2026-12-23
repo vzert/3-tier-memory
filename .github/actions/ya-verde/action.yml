@@ -1,0 +1,36 @@
+name: ya-verde
+description: Dice si este trabajo ya salio verde con los mismos ficheros (tools/huella-ci.sh).
+# Cada trabajo que termina en verde sube un artefacto vacio con su huella en el nombre. Artefactos y no
+# actions/cache: la cache de un PR no se ve desde main, y repetir en main lo que el PR acababa de pasar
+# era la mitad del gasto. Los artefactos se buscan por nombre en todo el repo.
+inputs:
+  clase: { description: suites, plugin o tools, required: true }
+  parte: { description: parte de la matriz, required: false, default: '' }
+outputs:
+  hecho: { description: si o no, value: '${{ steps.mira.outputs.hecho }}' }
+  nombre: { description: nombre del artefacto, value: '${{ steps.mira.outputs.nombre }}' }
+runs:
+  using: composite
+  steps:
+    - id: mira
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CLASE: ${{ inputs.clase }}
+        PARTE: ${{ inputs.parte }}
+      run: |
+        nombre="verde-$CLASE${PARTE:+-${PARTE//\//de}}-$(bash tools/huella-ci.sh "$CLASE")"
+        echo "nombre=$nombre" >> "$GITHUB_OUTPUT"
+        echo "hecho=no" >> "$GITHUB_OUTPUT"
+        # A mano (Run workflow) se corre siempre todo.
+        [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || exit 0
+        # Solo vale un artefacto de una rama de ESTE repo: un fork puede subir el que quiera.
+        # Si la consulta falla, se corre: no saber no es verde.
+        run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$nombre&per_page=100" --jq '
+          [.artifacts[] | select(.expired | not) | .workflow_run
+           | select(.repository_id == .head_repository_id) | .id][0] // empty') || run=""
+        if [ -n "$run" ]; then
+          echo "hecho=si" >> "$GITHUB_OUTPUT"
+          echo "No se repite: mismos ficheros, verde en $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+        fi

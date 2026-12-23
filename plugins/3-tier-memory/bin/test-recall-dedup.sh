@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prueba de la deduplicacion de recall por sesion (2.129.0, F2d; bin/recall-dedup.sh y
+# Prueba de la deduplicacion de recall por sesion (2.131.0, F2d; bin/recall-dedup.sh y
 # bin/recall_rank.py). Apagada por defecto: aqui se prueba que apagada no cambia nada y que encendida
 # no repite, nunca pierde una linea nueva, respeta la ventana y se reinicia donde debe.
 #

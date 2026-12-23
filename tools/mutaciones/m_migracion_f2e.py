@@ -1,5 +1,5 @@
 import io, sys
-# F2e (2.129.0): learnings-migracion.py --aviso no calcula consolidate().senales(). La mutacion la
+# F2e (2.131.0): learnings-migracion.py --aviso no calcula consolidate().senales(). La mutacion la
 # vuelve a calcular y el aserto de test-learnings-migracion.sh tiene que caer.
 #
 # Uso: m_migracion_f2e.py <fichero> <mutacion>

@@ -62,7 +62,7 @@ python3 tools/bench/ident.py --orig $ORIG --new $NEW --mem $B/fx/M --case scan-a
 Casos: `scan-count`, `scan-dry`, `scan-apply` (scan-secrets), `compact`, `compact-quiet`, `compact-drift`
 (journal-compact), `migracion-aviso` (learnings-migracion --aviso), `repair-dualwrite`, `repair-dualwrite-apply`,
 `session-start` (+ `-clear`, `-resume`, `-eventos`; el hook completo por `sh -c`, como `hooks.json`).
-Desde 2.129.0 (fase F2), hooks con payload propio: `reinject-*` (rule-reinject-count y -nudge: senuelos,
+Desde 2.131.0 (fase F2), hooks con payload propio: `reinject-*` (rule-reinject-count y -nudge: senuelos,
 orden de claves, ids raros), `drift-*` (journal-drift-nudge: archivos que no son indices, indice borrado,
 `fingerprints.json` vacio, `{}`, truncado, invalido, CRLF), `recall`, `recall-build` y `recall-rebuild`
 (indice de recall; con `--twice` editan en sitio una ficha y un topic con el mtime restaurado) e

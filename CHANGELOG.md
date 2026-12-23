@@ -1,7 +1,7 @@
 # Changelog
 
-## [2.129.0] - 2026-12-22
-Fase F2 del plan de rendimiento: arreglos baratos de hooks. Todo da la misma salida que 2.128.0
+## [2.131.0] - 2026-12-22
+Fase F2 del plan de rendimiento: arreglos baratos de hooks. Todo da la misma salida que 2.130.0
 (`tools/bench/ident.py`, con controles negativos que rompen cada pieza y dan DIFIERE), salvo dos
 cambios a proposito: la compuerta de drift ve huellas corruptas que antes callaba (F2b) y la
 deduplicacion de recall, que viene APAGADA (F2d). Tiempos: mediana de 15-25 rondas intercaladas con
@@ -46,6 +46,33 @@ deduplicacion de recall, que viene APAGADA (F2d). Tiempos: mediana de 15-25 rond
   es sha256 o con CRLF, la compuerta vieja callaba (el conteo cuadraba). En la pasada siguiente el
   compactador sellaba como linea base una escritura a mano. Ahora dispara al primer mensaje: cierra
   la parte de `drift-gate.sh` de p-a81f782ab4.
+## [2.130.0] - 2026-12-22
+`stamp-hilo.py` no sellaba la ficha (`motivo=la-ficha-no-es-de-esa-transcripcion`) si la sesion la
+escribio con la ruta en una variable (`F=$M/sessions/$SL.md; cat > "$F"`) o la creo desde Python
+(`python3 - <<'E'` con `open(f'memory/sessions/{S}.md','x')`). Medido en las ultimas 300
+transcripciones de otro proyecto: de 280 fichas propias reconocia 203 y ahora 275; fichas ajenas
+nuevas reconocidas como propias, 0.
+
+### Fixed
+- `escribio_la_ficha()` lee el comando de Bash como el shell (`bin/escrituras_bash.py`): sigue las
+  asignaciones en orden y mira el destino de `>`, `>>` y `tee`. Leer la ficha anterior en el mismo
+  comando (`cat "$OLD"; cat > "$F"`) no cuenta. Tambien cuenta crearla desde Python; leerla y volver a
+  escribirla desde Python no, porque asi se corrige tambien la ficha de otra sesion.
+- Ante la duda no cuenta: valor que sale de `$(...)`, de un bucle o de una reasignacion condicional,
+  comando que no se sabe leer, comando rechazado o Python caido.
+- Lo usan tambien `journal-emit.py` (liga de un pendiente nuevo a su hilo) y `checkpoint-audit.py`.
+
+Sin cubrir: el script guardado en un fichero y corrido despues (`cat > x.py; python3 x.py`).
+
+## [2.129.0] - 2026-12-22
+`platforms` volvio a rojo en Windows al juntar 2.117.0 (#133) y 2.127.0 (#142): `test-scan-secrets-cache`
+exige que `scan-secrets.py` → `dir_estado()` sea la carpeta de `tomados.ruta_marcas()`, y ya no lo era.
+
+### Fixed
+- `dir_estado()` lee `HOME` primero, como `ruta_marcas()` y los hooks. En Windows `expanduser` ignora
+  `HOME` y toma `USERPROFILE`: las dos funciones daban carpetas distintas. En Linux y macOS nada cambia.
+- `test-scan-secrets-cache.sh` reproduce el caso en Linux: un `expanduser` que no lee `HOME`. Mutacion
+  `estado-sin-home`.
 
 ## [2.128.0] - 2026-12-21
 Integra cuatro PR que solo chocaban con main en la version y el CHANGELOG: #129, #130 y #131

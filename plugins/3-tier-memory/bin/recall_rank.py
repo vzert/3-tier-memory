@@ -158,7 +158,7 @@ def rank(units, prompt, today=None, k=4):
     return scored[:k]
 
 
-# Deduplicacion por sesion (2.129.0, F2d; ver bin/recall-dedup.sh). Solo con RECALL_DEDUP=1|2 y
+# Deduplicacion por sesion (2.131.0, F2d; ver bin/recall-dedup.sh). Solo con RECALL_DEDUP=1|2 y
 # RECALL_DEDUP_ESTADO, que recall.sh pasa cuando THREET_RECALL_DEDUP esta encendida. Sin ellas, nada
 # de esto corre y la salida es la de siempre.
 DEDUP_VENTANA = 20      # turnos: con RECALL_DEDUP=1 una unidad vuelve a salir tras 20 prompts

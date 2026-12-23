@@ -79,7 +79,7 @@ drift_gate_check() {
   local MEMORY_DIR="$1" BINDIR="$2"
   local FP="$MEMORY_DIR/.journal/fingerprints.json"
   [ -f "$FP" ] || return 0
-  # 2.129.0 (F2b del plan de rendimiento): la compuerta mira EL MISMO conjunto que sella el
+  # 2.131.0 (F2b del plan de rendimiento): la compuerta mira EL MISMO conjunto que sella el
   # compactador (`indices_protegidos` de journal-compact.py: los 5 indices fijos que existen y
   # pendientes/AAAA-MM.md), no `_*.md` + `pendientes/2*.md`. MEDIDO en la memoria real mas grande
   # (2026-12-21): 15 archivos en el glob viejo contra 13 huellas, porque `_efficacy-notes.md` y

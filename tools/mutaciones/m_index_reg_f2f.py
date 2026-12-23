@@ -1,5 +1,5 @@
 import io, sys
-# F2f (2.129.0): check-index-registration.sh sale antes de jq si el JSON no nombra memory. Cada
+# F2f (2.131.0): check-index-registration.sh sale antes de jq si el JSON no nombra memory. Cada
 # mutacion rompe una pieza y su aserto de test-check-index-registration.sh tiene que caer.
 #
 # Uso: m_index_reg_f2f.py <fichero> <mutacion>

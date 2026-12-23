@@ -1,6 +1,6 @@
 #!/bin/bash
 # sella-huellas: no (solo escribe o borra su archivo de estado por sesion, fuera de memory/)
-# 3-tier-memory plugin (2.129.0, F2d del plan de rendimiento): estado por sesion de la deduplicacion
+# 3-tier-memory plugin (2.131.0, F2d del plan de rendimiento): estado por sesion de la deduplicacion
 # de recall. Lo sourcean recall.sh (para pasar la ruta a recall_rank.py), session-start.sh y
 # pre-compact.sh (para reiniciarlo) y session-end.sh (para borrarlo).
 #

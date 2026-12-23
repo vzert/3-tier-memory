@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prueba de la cache incremental de bin/build-recall-index.py (2.129.0, F2c del plan de rendimiento).
+# Prueba de la cache incremental de bin/build-recall-index.py (2.131.0, F2c del plan de rendimiento).
 #
 # La cache solo es correcta si el indice sale IGUAL byte a byte que sin ella. Cada caso construye el
 # indice con la cache y lo compara con el de THREET_RECALL_CACHE=0 sobre la MISMA memoria. Una cache

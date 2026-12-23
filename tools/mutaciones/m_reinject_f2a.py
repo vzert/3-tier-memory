@@ -1,5 +1,5 @@
 import io, sys
-# F2a (2.129.0): rule-reinject-count.sh y rule-reinject-nudge.sh leen session_id sin python y codifican
+# F2a (2.131.0): rule-reinject-count.sh y rule-reinject-nudge.sh leen session_id sin python y codifican
 # la carpeta sin sed. Cada mutacion rompe una pieza y su aserto de test-rule-reinject.sh tiene que caer.
 #
 # Uso: m_reinject_f2a.py <fichero> <mutacion>
