@@ -14,7 +14,7 @@ candado del journal, guarda el _learnings.md de antes en .journal/partir-learnin
 los archivos y resella las huellas de lo escrito.
 
 Idempotente. En una memoria ya partida, si la entrada vuelve a tener un `## Quick Reference` o un
-`## Topic Files` (lo escribe una version del plugin anterior a 2.132 desde otra maquina), sus lineas
+`## Topic Files` (lo escribe una version del plugin anterior a 2.133 desde otra maquina), sus lineas
 se MUEVEN al sub-indice: las filas de Topic Files cuyo topic no esta, y las lineas del Quick Reference
 cuyo texto no esta, renumeradas detras de la ultima.
 
@@ -126,7 +126,7 @@ def plan_partir(jc, mem):
         # Antes de la primera seccion que quede (o de ## Related), para que sea lo primero que se lee.
         at = next((i for i, l in enumerate(entrada) if l.startswith("## ")), len(entrada))
         bloque = ["## Partido", "",
-                  "Este indice esta partido por seccion (3-tier-memory 2.132 o mas). Lo escribe el compactador:",
+                  "Este indice esta partido por seccion (3-tier-memory 2.133 o mas). Lo escribe el compactador:",
                   "", "- Reglas criticas (Quick Reference): [[_learnings/quick-reference]]",
                   "- Tabla de topics (Topic Files): [[_learnings/topics]]", ""]
         entrada[at:at] = bloque

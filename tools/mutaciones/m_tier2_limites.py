@@ -26,7 +26,8 @@ M = {
     "tamano-sin-largas": [("(n > grande or k)", "(n > grande)")],
     "tamano-sin-bytes": [("(n > grande or k)", "(k)")],
     # update-puente.py
-    "puente-casa-todo": [("        if texto.count(VIEJO) != 1:", "        if False:")],
+    # 2.133.0: la guarda pasa a `== 1` (el par viejo) con una rama para el texto de memoria partida.
+    "puente-casa-todo": [("        if texto.count(VIEJO) == 1:", "        if True:")],
     "puente-sin-copia": [("        if not os.path.exists(copia):", "        if False:")],
     "puente-dry-escribe": [("        if dry:", "        if False:")],
 }

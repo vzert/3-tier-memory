@@ -208,7 +208,7 @@ def estado(mem, rapido=False):
     no_reesc = [{"regla": v, "motivo": m} for v in sin_disp_vivas
                 for m in [_no_reescribible(jc, mem, v)] if m]
     pct = round(100.0 * len(con_disp) / len(enlazadas), 1) if enlazadas else None
-    # F2e (2.131.0): el aviso (`rapido`) no usa nada de senales() -- linea_aviso solo mira enlaces y
+    # F2e (2.132.0): el aviso (`rapido`) no usa nada de senales() -- linea_aviso solo mira enlaces y
     # disparadores --, y session-start.sh ya la calcula aparte en consolidate-aviso.py --aviso con los
     # mismos argumentos. MEDIDO: 412 ms en la memoria sintetica XL (68 en L) que se tiraban.
     s = {"h11": None, "pares": None} if rapido else consolidate().senales(mem, con_pares=True)

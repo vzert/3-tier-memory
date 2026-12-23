@@ -97,7 +97,7 @@ arranque > "$T/o3"
 chk "editado a mano: sin aviso" "0" "$(grep -c 'PUENTE ACTUALIZADO' "$T/o3")"
 chk "editado a mano: mismo contenido" "$H" "$(hash "$AUTO/MEMORY.md")"
 
-echo "== 5. memoria partida (2.132.0): el grep del puente mira tambien memory/_learnings/ =="
+echo "== 5. memoria partida (2.133.0): el grep del puente mira tambien memory/_learnings/ =="
 NUEVO_1='1. Run `/status-3t` — counts of open action items, plus the ones due. Do NOT read `memory/_pendientes.md` or `memory/_learnings.md` whole: they grow without limit'
 NUEVO_2='2. Look things up with `grep -i "<term>" memory/_pendientes.md memory/_learnings.md` — consult before making changes'
 G="$T/p1.md"; puente "$G" "$NUEVO_1" "$NUEVO_2"; HG=$(hash "$G")
@@ -108,7 +108,7 @@ chk "con --partida: imprime ACTUALIZADO-PARTIDA" "ACTUALIZADO-PARTIDA" "$(python
 chk "la linea 2 busca en memory/_learnings/" "1" "$(grep -c '^2\. Look things up with `grep -i "<term>" memory/_pendientes.md memory/_learnings.md memory/_learnings/\*.md 2>/dev/null`' "$G")"
 chk "la linea 1 no cambia" "1" "$(grep -cxF "$NUEVO_1" "$G")"
 chk "el resto queda igual" "$(grep -v '^2\. ' "$T/p1.orig" | hash_)" "$(grep -v '^2\. ' "$G" | hash_)"
-chk "copia MEMORY.md.pre-2.132.0 identica al de antes" "$(hash "$T/p1.orig")" "$(hash "$T/MEMORY.md.pre-2.132.0")"
+chk "copia MEMORY.md.pre-2.133.0 identica al de antes" "$(hash "$T/p1.orig")" "$(hash "$T/MEMORY.md.pre-2.133.0")"
 chk "segunda corrida: no escribe" "" "$(python3 "$BIN/update-puente.py" "$G" --partida)"
 V="$T/p2.md"; puente "$V" "$VIEJO_1" "$VIEJO_2"
 chk "puente viejo con --partida: salta directo al texto partido" "ACTUALIZADO" "$(python3 "$BIN/update-puente.py" "$V" --partida)"

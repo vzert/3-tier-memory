@@ -6,7 +6,7 @@ description: Split _learnings.md by section — Quick Reference and Topic Files 
 
 Mueve `## Quick Reference` a `memory/_learnings/quick-reference.md` y la tabla `## Topic Files` a
 `memory/_learnings/topics.md`. `_learnings.md` queda como entrada corta con punteros. El compactador,
-recall, rule-reinject y los guardas leen y escriben las dos formas (2.132.0). Las secciones sueltas no se
+recall, rule-reinject y los guardas leen y escriben las dos formas (2.133.0). Las secciones sueltas no se
 mueven aqui: para esas esta `/migrar-tier2-3t`.
 
 <!-- worktree-memoria (2.52.0) -->
@@ -45,7 +45,7 @@ echo "JBIN=$JBIN"
 [ "$JBIN" = NONE ] || python3 "$JBIN/partir-learnings.py" --memory-dir "$MEMORY_DIR"
 ```
 
-**`JBIN=NONE`: para** y di que no se encontraron los scripts del plugin (2.132.0 o mas).
+**`JBIN=NONE`: para** y di que no se encontraron los scripts del plugin (2.133.0 o mas).
 
 Muestra a la persona, en una tabla corta: que seccion se mueve, cuantas lineas, y cuantas lineas con
 texto le quedan a la entrada. Si pasan de 60, di que el resto son secciones sueltas y que
@@ -65,6 +65,6 @@ python3 "$JBIN/partir-learnings.py" --memory-dir "$MEMORY_DIR" --apply
 Di donde quedo el respaldo (`.journal/partir-learnings/<fecha>/`). El proximo arranque de sesion pone al dia el puente de auto-memoria para que su `grep` mire tambien `memory/_learnings/` (solo si el puente tiene el texto de la plantilla; uno editado a mano no se toca). Si la memoria esta en git, el commit
 lleva `_learnings.md` y la carpeta `_learnings/`.
 
-Una version del plugin anterior a 2.132.0 en otra maquina no conoce los sub-indices: puede volver a
+Una version del plugin anterior a 2.133.0 en otra maquina no conoce los sub-indices: puede volver a
 escribir un `## Topic Files` o un `## Quick Reference` en la entrada. Correr este comando otra vez los
 junta en su sub-indice (sin duplicar lo que ya esta).

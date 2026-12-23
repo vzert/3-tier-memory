@@ -482,7 +482,7 @@ if [ -n "$CLAUDE_PLUGIN_ROOT" ] && [ -f "${CLAUDE_PLUGIN_ROOT}/bin/scan-secrets.
 fi
 
 # Detect if running in Paperclip agent
-# Reglas del ## Quick Reference (plan-learnings-subindices). Hasta 2.131 el rango iba del Quick
+# Reglas del ## Quick Reference (plan-learnings-subindices). Hasta 2.132 el rango iba del Quick
 # Reference hasta ## Related, asi que sumaba las vinetas de ## Topic Files y de las secciones sueltas
 # (este repo decia 165 con un Quick Reference de menos). Ahora cuenta solo la seccion, y en una memoria
 # partida la lee de _learnings/quick-reference.md.
@@ -568,7 +568,7 @@ else
   fi
 
   # _learnings.md entero que pasa de 60 lineas por el Quick Reference y Topic Files (plan-learnings-
-  # subindices, 2.132.0): /partir-learnings-3t los mueve a _learnings/. Solo avisa; partir escribe en
+  # subindices, 2.133.0): /partir-learnings-3t los mueve a _learnings/. Solo avisa; partir escribe en
   # la memoria y eso lo confirma la persona. Un awk, sin python. Mismos canales y rama que MIGRAR.
   if [ -f "$MEMORY_DIR/_learnings.md" ] && [ ! -f "$MEMORY_DIR/_learnings/quick-reference.md" ] \
      && [ -f "${CLAUDE_PLUGIN_ROOT}/bin/partir-learnings.py" ]; then
@@ -659,7 +659,7 @@ fi
 # plantilla vieja; un puente editado a mano no se toca. Fail-open.
 if [ -f "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" ] && [ -n "$CLAUDE_PROJECT_DIR" ]; then
   _BRIDGE="$HOME/.claude/projects/$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')/memory/MEMORY.md"
-  # Memoria partida (2.132.0): --partida hace que el grep del puente mire tambien memory/_learnings/.
+  # Memoria partida (2.133.0): --partida hace que el grep del puente mire tambien memory/_learnings/.
   _PARTIDA=""; [ -f "${MEMORY_DIR:-}/_learnings/quick-reference.md" ] && _PARTIDA="--partida"
   _PUENTE_R=""; [ -f "$_BRIDGE" ] && _PUENTE_R=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" "$_BRIDGE" $_PARTIDA 2>/dev/null)
   if [ "$_PUENTE_R" = "ACTUALIZADO" ]; then
@@ -667,7 +667,7 @@ if [ -f "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" ] && [ -n "$CLAUDE_PROJECT_
     human "MEMORIA: puente actualizado — ya no manda leer _pendientes.md ni _learnings.md enteros."
     out ""
   elif [ "$_PUENTE_R" = "ACTUALIZADO-PARTIDA" ]; then
-    out "PUENTE ACTUALIZADO: $_BRIDGE busca tambien en memory/_learnings/ (la memoria esta partida). Copia: MEMORY.md.pre-2.132.0."
+    out "PUENTE ACTUALIZADO: $_BRIDGE busca tambien en memory/_learnings/ (la memoria esta partida). Copia: MEMORY.md.pre-2.133.0."
     human "MEMORIA: puente actualizado — el grep mira tambien memory/_learnings/."
     out ""
   fi
@@ -766,7 +766,7 @@ fi
 # antes que publicar una cifra inventada.
 ENCODED=$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')
 JSONL_DIR="$HOME/.claude/projects/$ENCODED"
-# F2d (2.131.0): sesion nueva, reanudada o tras /clear o /compact: el modelo empieza sin lo que recall
+# F2d (2.132.0): sesion nueva, reanudada o tras /clear o /compact: el modelo empieza sin lo que recall
 # le mostro, asi que se reinicia el estado de deduplicacion de esta sesion y se borran los de mas de 7
 # dias. Sin estados (dedup apagada por defecto) no hace nada, ni un fork. Ver recall-dedup.sh.
 source "$(dirname "$0")/recall-dedup.sh"

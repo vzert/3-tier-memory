@@ -1042,6 +1042,12 @@ caso "subidx: reglas hasta related" session-start.sh       $SX $SXT "REGLAS CRIT
 caso "subidx: puente ignora partida" update-puente.py   $SX test-update-puente.sh "con --partida: imprime ACTUALIZADO-PARTIDA" puente-ignora-partida
 caso "subidx: arranque sin partida" session-start.sh   $SX test-update-puente.sh "arranque, memoria partida: avisa" arranque-sin-partida
 
+# 2.130.0 (#96): repair-dualwrite se salta las tablas auxiliares del mensual (seccion 11).
+caso "aux: sin separador"        repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "una tabla sin separador no se toma por auxiliar" aux-sin-separador
+caso "aux: umbral de cabecera"   repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "solo la fila corta de pendientes es GRAVE" aux-umbral
+caso "aux: unaligned las lee"    repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "solo la fila corta de pendientes es GRAVE" aux-unaligned-las-lee
+caso "aux: pipes las lee"        repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "la fila auxiliar con | crudo no va a unrepairable" aux-pipes-las-lee
+
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
 caso "solo: exige _id: pid"     journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-exige-forma

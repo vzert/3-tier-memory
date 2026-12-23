@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prueba de _learnings.md partido por seccion (plan-learnings-subindices, 2.132.0): partir-learnings.py
+# Prueba de _learnings.md partido por seccion (plan-learnings-subindices, 2.133.0): partir-learnings.py
 # y los lectores y escritores que entienden la forma partida.
 #
 # La prueba central: la MISMA secuencia de eventos learning.* sobre una memoria entera y sobre su copia

@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.132.0] - 2026-12-22
+## [2.133.0] - 2026-12-23
 `_learnings.md` se puede partir por seccion (p-9f575d4f20, plan-learnings-subindices). En memorias
 reales pesaba 247 KB (1282 lineas), 460 KB y 619 KB, casi todo Quick Reference y la tabla Topic Files,
 y el agente lo lee al empezar. Ningun script sabia partirlo: hacerlo a mano rompia compactador y recall.
@@ -18,7 +18,7 @@ Una memoria entera sigue igual; una partida se lee y se escribe igual que la ent
   print-tier2-tamano, checkpoint-audit, find-dup-candidates y check-index-registration.
 - Puente de auto-memoria: en una memoria partida, `update-puente.py --partida` (lo pasa el arranque si existe
   `_learnings/quick-reference.md`) cambia su `grep` para que mire tambien `memory/_learnings/*.md`. Solo el
-  texto exacto de la plantilla, con copia `MEMORY.md.pre-2.132.0`; en una memoria entera el puente no cambia.
+  texto exacto de la plantilla, con copia `MEMORY.md.pre-2.133.0`; en una memoria entera el puente no cambia.
 - Aviso `PARTIR-LEARNINGS` en el arranque cuando `_learnings.md` entero pasa de 60 lineas con texto y
   30 o mas son Quick Reference y Topic Files.
 - `test-learnings-subindices.sh` (42 asertos: la misma secuencia de eventos `learning.*` sobre una
@@ -37,8 +37,8 @@ Una memoria entera sigue igual; una partida se lee y se escribe igual que la ent
   Topic Files borraba la linea vecina del Quick Reference (el indice se calculaba antes de insertar la
   fila en el mismo archivo). Las otras dos partes de ese pendiente siguen abiertas.
 
-## [2.131.0] - 2026-12-22
-Fase F2 del plan de rendimiento: arreglos baratos de hooks. Todo da la misma salida que 2.130.0
+## [2.132.0] - 2026-12-23
+Fase F2 del plan de rendimiento: arreglos baratos de hooks. Todo da la misma salida que 2.131.0
 (`tools/bench/ident.py`, con controles negativos que rompen cada pieza y dan DIFIERE), salvo dos
 cambios a proposito: la compuerta de drift ve huellas corruptas que antes callaba (F2b) y la
 deduplicacion de recall, que viene APAGADA (F2d). Tiempos: mediana de 15-25 rondas intercaladas con
@@ -83,6 +83,26 @@ deduplicacion de recall, que viene APAGADA (F2d). Tiempos: mediana de 15-25 rond
   es sha256 o con CRLF, la compuerta vieja callaba (el conteo cuadraba). En la pasada siguiente el
   compactador sellaba como linea base una escritura a mano. Ahora dispara al primer mensaje: cierra
   la parte de `drift-gate.sh` de p-a81f782ab4.
+## [2.131.0] - 2026-12-22
+`repair-dualwrite` leia como pendiente cualquier fila de tabla del mensual, tambien las de las
+tablas que algunas sesiones dejan debajo («Entregado esta sesion» con `Trabajo | Resultado |
+Sesion`, «Actualizados» con `Pendiente | Cambio`). Cada fila, cabecera incluida, salia GRAVE "no se
+puede alinear" sin id ni linea de Tier 2 con que cotejarla, y el arranque las sumaba como "filas
+desalineadas". En un proyecto del autor eran 38 GRAVE, todos de estas tablas, y ningun pendiente
+danado.
+
+### Fixed
+- `unaligned_rows` y `broken_pipe_rows` se saltan las tablas cuya cabecera tiene menos de 4
+  columnas (`aux_table_rows`): ahi no cabe un pendiente (`align_row` pide texto, prioridad, creado
+  y origen). Una fila corta dentro de la tabla de pendientes se sigue reportando, porque su
+  cabecera es ancha; una tabla sin separador no tiene cabecera y no se salta.
+
+### Tests
+- `test-monthly-rows.sh` seccion 11: mensual con tabla de pendientes + dos tablas auxiliares (una
+  con `|` crudo). Solo la fila corta de pendientes sale GRAVE, `unrepairable=0`, `--apply
+  --fix-pipes` deja el fichero igual, y una fila sin cabecera sigue sin adivinarse. Con el codigo
+  anterior fallan tres de los cinco asertos (`unaligned_rows=5`, `unrepairable=1`).
+
 ## [2.130.0] - 2026-12-22
 `stamp-hilo.py` no sellaba la ficha (`motivo=la-ficha-no-es-de-esa-transcripcion`) si la sesion la
 escribio con la ruta en una variable (`F=$M/sessions/$SL.md; cat > "$F"`) o la creo desde Python

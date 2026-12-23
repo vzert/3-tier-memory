@@ -43,7 +43,7 @@ NUEVO = (
     "— consult before making changes\n"
 )
 COPIA = "MEMORY.md.pre-2.64.2"
-# 2.132.0 (plan-learnings-subindices): en una memoria PARTIDA el Quick Reference y la tabla viven en
+# 2.133.0 (plan-learnings-subindices): en una memoria PARTIDA el Quick Reference y la tabla viven en
 # memory/_learnings/, y el grep de NUEVO no los ve. Con --partida (session-start lo pasa si existe
 # _learnings/quick-reference.md) la linea 2 busca tambien ahi. Solo en memorias partidas: en las demas
 # el puente no cambia. Mismas reglas que arriba: el par exacto, nada mas, y copia la primera vez.
@@ -53,7 +53,7 @@ NUEVO_PARTIDA = (
     "2. Look things up with `grep -i \"<term>\" memory/_pendientes.md memory/_learnings.md "
     "memory/_learnings/*.md 2>/dev/null` — consult before making changes\n"
 )
-COPIA_PARTIDA = "MEMORY.md.pre-2.132.0"
+COPIA_PARTIDA = "MEMORY.md.pre-2.133.0"
 
 
 def main():
