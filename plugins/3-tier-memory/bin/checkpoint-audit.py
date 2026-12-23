@@ -1070,8 +1070,12 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     if not topicos:
         h.append(Hallazgo(HECHO, "learnings.dualwrite", "la ficha no declara learnings"))
     else:
-        idx = leer(os.path.join(memory_dir, "_learnings.md")) \
-            if os.path.exists(os.path.join(memory_dir, "_learnings.md")) else ""
+        # La fila del topic puede vivir en _learnings/topics.md si la memoria esta partida
+        # (plan-learnings-subindices): se busca en la entrada y en los sub-indices que existan.
+        idx = "\n".join(leer(p) for p in (os.path.join(memory_dir, "_learnings.md"),
+                                           os.path.join(memory_dir, "_learnings", "topics.md"),
+                                           os.path.join(memory_dir, "_learnings", "quick-reference.md"))
+                         if os.path.exists(p))
         rotos = []
         for t in topicos:
             if not os.path.exists(os.path.join(memory_dir, "learnings", t + ".md")):

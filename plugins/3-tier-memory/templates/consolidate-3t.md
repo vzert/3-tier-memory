@@ -73,7 +73,7 @@ reproducible from `.journal/applied/`.
 [ "$JBIN" != NONE ] && python3 "$JBIN/journal-compact.py" --memory-dir "$MEMORY_DIR"
 ```
 
-Then read `memory/_learnings.md` and list the topic files in `memory/learnings/`.
+Then read `memory/_learnings.md` (if the memory is split by section — `memory/_learnings/` exists — the Topic Files table lives in `memory/_learnings/topics.md` and the Quick Reference in `memory/_learnings/quick-reference.md`) and list the topic files in `memory/learnings/`.
 
 Since 2.50.0 **every** edit below goes through the journal; none is a direct edit of
 `learnings/<topic>.md` or `_learnings.md`:

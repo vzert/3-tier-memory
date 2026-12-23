@@ -48,8 +48,11 @@ elif [[ "$FILE_PATH" == *"memory/pendientes/"* ]]; then
   INDEX_FILE="$MEMORY_DIR/_pendientes.md"
 fi
 
+# Memoria partida (plan-learnings-subindices): la fila del topic vive en _learnings/topics.md.
+EXTRA_FILE=""
+[ "$INDEX_FILE" = "$MEMORY_DIR/_learnings.md" ] && [ -f "$MEMORY_DIR/_learnings/topics.md" ] && EXTRA_FILE="$MEMORY_DIR/_learnings/topics.md"
 if [ -n "$INDEX_FILE" ] && [ -n "$BASENAME" ]; then
-  if ! grep -q "$BASENAME" "$INDEX_FILE" 2>/dev/null; then
+  if ! grep -q "$BASENAME" "$INDEX_FILE" ${EXTRA_FILE:+"$EXTRA_FILE"} 2>/dev/null; then
     echo "Archivo '$BASENAME' creado en memory/ pero NO registrado en $(basename "$INDEX_FILE"). Registrarlo ahora."
   fi
 fi

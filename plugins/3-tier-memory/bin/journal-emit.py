@@ -1569,11 +1569,11 @@ def main():
             start, end = jc.body_region(lines)
             donde = f"learnings/{topic}.md"
         else:
-            path = os.path.join(memory_dir, "_learnings.md")
+            path = jc.ruta_qr(memory_dir)     # _learnings/quick-reference.md si la memoria esta partida
             lines = jc.read_lines(path) if os.path.isfile(path) else []
             sec = jc.section_bounds(lines, "## Quick Reference")
             if not sec:
-                sys.exit("journal-emit: no hay '## Quick Reference' en _learnings.md")
+                sys.exit("journal-emit: no hay '## Quick Reference' en %s" % os.path.relpath(path, memory_dir))
             start, end = sec
             donde = "'## Quick Reference'"
         try:
