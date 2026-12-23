@@ -340,11 +340,14 @@ The plugin nudges you to run `/checkpoint-3t` as the conversation fills the cont
 By **default it assumes a 200k window** — so on a **1M-context model** (e.g. `opus[1m]`) the
 reminder, and Claude Code's own auto-compaction, can feel premature. Two independent things:
 
-- **Claude Code's auto-compaction** triggers on its own threshold (often ~200k) and doesn't
-  reliably scale to 1M. The harness exposes no threshold setting — only on/off. To stop premature
-  compaction on a 1M model, disable it: `export DISABLE_AUTO_COMPACT=1` (or `/config` →
-  auto-compact off). The transcript records the base model id without the `[1m]` suffix, so the
-  plugin can't auto-detect your real window either.
+- **Claude Code's auto-compaction** has its own window, and you can choose its size instead of
+  turning it off: the `/autocompact` command, the `autoCompactWindow` setting, or the
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` environment variable. The setting and the variable take a size
+  in tokens (at least 100000) or `auto`, the window tuned for the model; `/autocompact` sets and
+  saves it from inside a session. Turning it off
+  (`export DISABLE_AUTO_COMPACT=1`, or `/config` → auto-compact off) still works. The transcript
+  records the base model id without the `[1m]` suffix, so the plugin can't auto-detect your real
+  window either.
 - **The plugin's checkpoint nudge** reads your actual token usage from the transcript and is
   **configurable**. Tell it your real window so it nudges at ~80% of *that*, not of 200k:
 
@@ -354,7 +357,7 @@ reminder, and Claude Code's own auto-compaction, can feel premature. Two indepen
   ```
 
   Put these in your shell profile (or `.claude/settings.json` `env`) so they persist. The nudge
-  is independent of auto-compaction, so it still works after you disable it.
+  is independent of auto-compaction, so it works whatever size you choose, or with it off.
 
 ## License
 
