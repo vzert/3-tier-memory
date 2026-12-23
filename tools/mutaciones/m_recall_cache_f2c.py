@@ -1,5 +1,5 @@
 import io, sys
-# F2c (2.132.0): cache incremental de build-recall-index.py. Cada mutacion rompe una pieza y su aserto
+# F2c (2.133.0): cache incremental de build-recall-index.py. Cada mutacion rompe una pieza y su aserto
 # de test-recall-cache.sh tiene que caer.
 #
 # Uso: m_recall_cache_f2c.py <fichero> <mutacion>

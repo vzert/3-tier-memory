@@ -1,5 +1,5 @@
 import io, sys
-# Sub-indices de _learnings.md (plan-learnings-subindices, 2.133.0). Cada mutacion rompe una pieza y su
+# Sub-indices de _learnings.md (plan-learnings-subindices, 2.134.0). Cada mutacion rompe una pieza y su
 # aserto de test-learnings-subindices.sh tiene que caer.
 #
 # Uso: m_subindices.py <fichero> <mutacion>

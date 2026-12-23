@@ -1,5 +1,5 @@
 import io, sys
-# F2b (2.132.0): drift-gate.sh compara el conjunto que sella el compactador, lee fingerprints.json sin
+# F2b (2.133.0): drift-gate.sh compara el conjunto que sella el compactador, lee fingerprints.json sin
 # python y hace un solo stat. Cada mutacion rompe una pieza y su aserto de test-drift-nudge.sh cae.
 #
 # Uso: m_drift_gate_f2b.py <fichero> <mutacion>

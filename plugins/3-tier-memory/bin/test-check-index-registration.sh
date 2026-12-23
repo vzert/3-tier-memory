@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prueba de bin/check-index-registration.sh (PostToolUse Write|Edit): avisa si un archivo nuevo de
-# memory/ no esta en su indice. 2.132.0 (F2f): sin `memory` en el JSON crudo sale antes de jq.
+# memory/ no esta en su indice. 2.133.0 (F2f): sin `memory` en el JSON crudo sale antes de jq.
 # sella-huellas: no (trabaja sobre un proyecto temporal)
 set -u
 BIN="$(cd "$(dirname "$0")" && pwd)"
