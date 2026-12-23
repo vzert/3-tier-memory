@@ -568,7 +568,7 @@ else
   fi
 
   # _learnings.md entero que pasa de 60 lineas por el Quick Reference y Topic Files (plan-learnings-
-  # subindices, 2.131.0): /partir-learnings-3t los mueve a _learnings/. Solo avisa; partir escribe en
+  # subindices, 2.132.0): /partir-learnings-3t los mueve a _learnings/. Solo avisa; partir escribe en
   # la memoria y eso lo confirma la persona. Un awk, sin python. Mismos canales y rama que MIGRAR.
   if [ -f "$MEMORY_DIR/_learnings.md" ] && [ ! -f "$MEMORY_DIR/_learnings/quick-reference.md" ] \
      && [ -f "${CLAUDE_PLUGIN_ROOT}/bin/partir-learnings.py" ]; then

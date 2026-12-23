@@ -10,9 +10,16 @@ _learnings.md. Asi una memoria a medio partir (o partida por una version futura 
 seccion) se lee bien, y una memoria entera no cambia en nada.
 
 Lo usan los lectores y escritores de bin/ (recall, rule-reinject, compactador, migracion, auditoria).
-El gemelo en bash es learnings-layout.sh: los dos tienen que dar las mismas rutas.
+Los scripts de bash (rule-reinject-nudge, session-start, drift-gate) preguntan lo mismo con `[ -f ]`.
 """
 import os
+import sys
+
+# UTF-8 en los dos flujos, como todo bin/ (test-utf8-streams): este modulo no imprime, pero tambien
+# corre suelto (python3 learnings_layout.py) y el detector no distingue.
+for _flujo in (sys.stdout, sys.stderr):
+    if hasattr(_flujo, "reconfigure"):
+        _flujo.reconfigure(encoding="utf-8")
 
 ENTRADA = "_learnings.md"
 SUBDIR = "_learnings"
