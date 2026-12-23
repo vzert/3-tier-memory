@@ -122,8 +122,10 @@ python3 "$JBIN/journal-emit.py" --type pendiente.resolve --id p-xxxxxxxxxx \
 **4b. Ventanas** — el item se queda abierto pero gana su campo:
 
 ```bash
-python3 "$JBIN/journal-emit.py" --type pendiente.window --id p-xxxxxxxxxx --revisar YYYY-MM-DD
+python3 "$JBIN/journal-emit.py" --type pendiente.window --id p-xxxxxxxxxx --revisar "YYYY-MM-DD"
 ```
+
+Si revisar antes de cierta hora no sirve, ponla detras, en hora local: `--revisar "YYYY-MM-DD HH:MM"`.
 
 **4c. Correcciones** — uno por item aprobado como `corregir`, con el texto y la prioridad que el
 usuario aprobo en el Step 3 (si cambio alguno, el suyo, no el tuyo):
@@ -176,6 +178,20 @@ python3 "$JBIN/journal-compact.py" --memory-dir "$MEMORY_DIR"
 
 Debe imprimir `quarantined=0`. Si no, abre cada `memory/.journal/quarantine/*.reason` y arreglalo
 antes de seguir con el lote siguiente.
+
+## Step 4b — Registra el barrido
+
+Cuando el compactador del Step 4 imprimio `quarantined=0` en el primer lote, registra que hubo
+triage, para que el aviso del arranque (`TRIAGE: N pendientes sin tocar …`) cuente desde hoy:
+
+```bash
+[ -f "$JBIN/triage-aviso.py" ] && python3 "$JBIN/triage-aviso.py" --memory-dir "$MEMORY_DIR" --guardar-estado
+```
+
+Escribe `memory/.triage-state.json` con la fecha de hoy y sale `triage registrado: AAAA-MM-DD`.
+Una vez por sesion basta. Corre aunque el usuario no aprobara ningun cierre: el lote se miro.
+No lo corras si no llegaste a mostrar la tabla del Step 3: el aviso callaria sobre un backlog que
+nadie reviso.
 
 ## Step 5 — Siguiente lote o cierre
 

@@ -2151,7 +2151,7 @@ cp "$T/h0.jsonl" "$T/h.jsonl"
 ext "$T/h.jsonl" tn edit:/repo/a.py txt:ok
 chk "trabajo antes de que el checkpoint termine su turno: calla" "0" "$(h6 "$(corre "$T/h.jsonl" false -)")"
 
-echo "== 2.131.0 (sesion f4583cc3): el snippet de una ficha de traspaso o ajena no se exige =="
+echo "== 2.135.0 (sesion f4583cc3): el snippet de una ficha de traspaso o ajena no se exige =="
 MT="$T/mt/memory"; mkdir -p "$MT/sessions"
 printf '# Pendientes\n\n## Alta prioridad\n\n- [ ] tarea demo — _creado: 2026-12-09_ — _id: p-0d0d0d0d01_\n' > "$MT/_pendientes.md"
 ficha_t() {  # $1 ruta, $2 lineas extra de frontmatter

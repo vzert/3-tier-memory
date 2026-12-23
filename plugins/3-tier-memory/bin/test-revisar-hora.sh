@@ -92,6 +92,20 @@ python3 "$BIN/marcar-retomar.py" "$M/sessions/2026-10-02-e.md" >/dev/null
 chk "bloquea con la hora y sin _retomar" "1 0" "$(linea "$A" | grep -c "_bloqueado: dev_ — _revisar: $D 10:30_" || true) $(linea "$A" | grep -c '_retomar:' || true)"
 chk "segunda pasada: callada" "" "$(python3 "$BIN/marcar-retomar.py" "$M/sessions/2026-10-02-e.md")"
 
+echo "== 6. la linea de estado dice solo el dia y el campo tiene la hora =="
+emit --type pendiente.block --id "$A" --desbloquear >/dev/null; compact
+emit --type pendiente.window --id "$A" --revisar "$D 10:30" >/dev/null; compact
+printf -- '---\ntype: session\n---\n# d\n\n## Como retomar\n\nEsperando a dev (revisar %s) — demo: leer (%s).\n' "$D" "$A" > "$M/sessions/2026-10-03-f.md"
+python3 "$BIN/marcar-retomar.py" "$M/sessions/2026-10-03-f.md" >/dev/null
+chk "mismo dia: bloquea y conserva la hora" "1" "$(linea "$A" | grep -c "_bloqueado: dev_ — _revisar: $D 10:30_" || true)"
+chk "mismo dia, segunda pasada: callada" "" "$(python3 "$BIN/marcar-retomar.py" "$M/sessions/2026-10-03-f.md")"
+printf -- '---\ntype: session\n---\n# d\n\n## Como retomar\n\nEsperando a dev (revisar 9999-12-30) — demo: leer (%s).\n' "$A" > "$M/sessions/2026-10-04-g.md"
+chk "otro dia: sigue avisando" "1" "$(python3 "$BIN/marcar-retomar.py" "$M/sessions/2026-10-04-g.md" | grep -c 'no se cambia' || true)"
+
+echo "== 7. la ayuda y la plantilla dicen que se puede poner hora =="
+chk "journal-emit: add, window y block" "3" "$(grep -c -- '--revisar "YYYY-MM-DD\[ HH:MM\]"' "$BIN/journal-emit.py" || true)"
+chk "checkpoint-3t: pendiente.add con hora" "1" "$(grep -c 'origen .*--revisar "YYYY-MM-DD\[ HH:MM\]"' "$BIN/../templates/checkpoint-3t.md" || true)"
+
 echo
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

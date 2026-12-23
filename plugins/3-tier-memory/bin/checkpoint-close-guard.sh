@@ -180,7 +180,7 @@ def invocaciones_retomar(cmd):
             j += 1
         # Sin argumento no es una invocacion: el script exige la ficha. Asi `print-como-retomar.py`
         # entre comillas invertidas en la prosa de un commit no abre un segmento falso.
-        # `--cierre` (2.131.0) es el modo del script, no la ficha: la ficha va despues.
+        # `--cierre` (2.135.0) es el modo del script, no la ficha: la ficha va despues.
         while k is not None and k < len(toks) and toks[k] == "--cierre":
             k += 1
         if k is not None and k < len(toks) and not sep(toks[k]):
@@ -713,7 +713,7 @@ if ids_cambiados or ids_a_ciegas:
 fichas = [f for f in fichas if f and os.path.isfile(f)]
 
 
-# 2.131.0 (sesion f4583cc3 de otro proyecto, 2026-12-09): el agente corrio print-como-retomar.py sobre la
+# 2.135.0 (sesion f4583cc3 de otro proyecto, 2026-12-09): el agente corrio print-como-retomar.py sobre la
 # ficha de TRASPASO de otro hilo (`status: traspaso`, la escribio el mismo para migrar el hilo) solo
 # para revisarla; este guardia le exigio pegar ese snippet al final del turno con la cabecera
 # «Siguiente sesion», el usuario lo leyo como «este agente termino» y cerro la sesion con su fase 5

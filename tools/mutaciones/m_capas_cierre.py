@@ -20,7 +20,7 @@ M = {
     # print-como-retomar.py
     "sin-cabecera-retomar": [
         ("        print(cabecera)", "        pass")],
-    # 2.131.0 (sesion f4583cc3): «Siguiente sesion» solo con --cierre, traspaso siempre de OTRO hilo.
+    # 2.135.0 (sesion f4583cc3): «Siguiente sesion» solo con --cierre, traspaso siempre de OTRO hilo.
     "cabecera-siempre-cierre": [("    if cierre:\n        return CABECERA, LINEA_CASO5", "    if True:\n        return CABECERA, LINEA_CASO5")],
     "traspaso-ignorado": [("    if es_traspaso(text):", "    if False:")],
     # checkpoint-close-guard.sh

@@ -19,7 +19,7 @@ ok()   { printf '  ok   %s\n' "$1"; }
 bad()  { printf '  FAIL %s\n' "$1"; FAIL=1; }
 check(){ [ "$2" = "$3" ] && ok "$1" || { bad "$1"; printf '       esperado: %s\n       real:     %s\n' "$3" "$2"; }; }
 
-# Las pruebas A-F miden el cierre de Step 8b, que corre con `--cierre` (2.131.0). La G mide los modos.
+# Las pruebas A-F miden el cierre de Step 8b, que corre con `--cierre` (2.135.0). La G mide los modos.
 correr() { python3 "$BIN/print-como-retomar.py" --cierre "$1"; }
 
 echo "A. forma de una linea ENVUELTA en varios renglones fisicos colapsa a una sola linea"
@@ -106,7 +106,7 @@ Ninguno — ultima seccion del archivo, sin encabezado despues.
 EOF
 check "lee hasta EOF sin fallar" "$(correr "$FF")" "🔁 Como retomar: Ninguno — ultima seccion del archivo, sin encabezado despues."
 
-echo "G. cabecera segun el modo (2.131.0, sesion f4583cc3): «Siguiente sesion» solo con --cierre"
+echo "G. cabecera segun el modo (2.135.0, sesion f4583cc3): «Siguiente sesion» solo con --cierre"
 sin() { python3 "$BIN/print-como-retomar.py" "$1"; }
 check "sin --cierre: cabecera de consulta" "$(sin "$FC" | head -1)" \
   "📋 Prompt de retomar (consulta) — esta sesión sigue abierta:"

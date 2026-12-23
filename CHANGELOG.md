@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.131.0] - 2026-12-22
+## [2.135.0] - 2026-12-23
 Un prompt de retomar de OTRO hilo ya no sale al final del turno como si la sesion hubiera cerrado.
 En la sesion f4583cc3 (otro proyecto, 2026-12-09) el agente imprimio con `print-como-retomar.py | head -5`
 la ficha de traspaso de otro hilo, solo para revisarla. El hook de cierre vio el snippet en la
@@ -28,6 +28,152 @@ agente termino»: cerro la sesion con su fase 5 abierta (decisiones d141-d144).
   del frontmatter no cuenta.
 - `test-checkpoint-close-guard.sh`: el incidente (no bloquea), la misma ficha sin traspaso (bloquea),
   ficha sellada con esta sesion (bloquea) y con otra (no bloquea), y el modo que pide el aviso.
+
+## [2.134.1] - 2026-12-23
+`/checkpoint-3t` dice cuando poner hora en `_revisar`. La hora se acepta desde 2.123.0, pero la
+plantilla solo la nombraba al final de un parrafo largo, el comando de ejemplo mostraba solo la fecha
+y otra linea decia que `_revisar` no tiene hora. En un proyecto del autor, 3 de 206 fechas abiertas
+la llevaban.
+
+### Changed
+- `checkpoint-3t.md`, Step 3b: parrafo propio. La hora va solo si revisar antes no sirve, en hora
+  local de la maquina; si no importa, solo la fecha. Los ejemplos de `--revisar` la muestran como
+  opcional. Lo mismo en `checkpoint-3t-step8.md` y `triage-3t.md`.
+- La ayuda de `pendiente.block` en `journal-emit.py` la muestra, como `add` y `window`.
+
+### Fixed
+- `marcar-retomar.py`: con hora en el campo y solo el dia en `Esperando a <quien> (revisar F)` o
+  `Aparcado hasta F`, avisaba de una contradiccion y no aparcaba el pendiente. Ahora es la misma
+  fecha y conserva la hora del campo.
+
+### Tests
+- `test-revisar-hora.sh`, secciones 6 y 7.
+
+## [2.134.0] - 2026-12-23
+`_learnings.md` se puede partir por seccion (p-9f575d4f20, plan-learnings-subindices). En memorias
+reales pesaba 247 KB (1282 lineas), 460 KB y 619 KB, casi todo Quick Reference y la tabla Topic Files,
+y el agente lo lee al empezar. Ningun script sabia partirlo: hacerlo a mano rompia compactador y recall.
+Una memoria entera sigue igual; una partida se lee y se escribe igual que la entera.
+
+### Added
+- `bin/partir-learnings.py` y `/partir-learnings-3t`: mueve `## Quick Reference` a
+  `memory/_learnings/quick-reference.md` y `## Topic Files` a `memory/_learnings/topics.md`; la entrada
+  queda con punteros, las secciones sueltas y `## Related`. Dry-run por defecto; `--apply` toma el
+  candado del journal, deja respaldo en `.journal/partir-learnings/` y resella las huellas. Idempotente:
+  si una version vieja vuelve a escribir esas secciones en la entrada, las junta en su sub-indice sin
+  duplicar (por la marca `<!-- regla -->` o el titulo en negrita).
+- `bin/learnings_layout.py`: donde vive cada seccion. Lo usan el compactador (`learning.add`, `update`,
+  `patch`, `retire`), journal-emit, recall, rule-reinject, learnings-migracion, migrar-tier2,
+  print-tier2-tamano, checkpoint-audit, find-dup-candidates y check-index-registration.
+- Puente de auto-memoria: en una memoria partida, `update-puente.py --partida` (lo pasa el arranque si existe
+  `_learnings/quick-reference.md`) cambia su `grep` para que mire tambien `memory/_learnings/*.md`. Solo el
+  texto exacto de la plantilla, con copia `MEMORY.md.pre-2.134.0`; en una memoria entera el puente no cambia.
+- Aviso `PARTIR-LEARNINGS` en el arranque cuando `_learnings.md` entero pasa de 60 lineas con texto y
+  30 o mas son Quick Reference y Topic Files.
+- `test-learnings-subindices.sh` (42 asertos: la misma secuencia de eventos `learning.*` sobre una
+  memoria entera y su copia partida deja las mismas secciones); 10 mutaciones en `m_subindices.py`.
+
+### Changed
+- Los sub-indices estan protegidos como los indices: huellas y drift, journal-guard, bash-journal-nudge,
+  lock/unlock-tier2-write.
+- `REGLAS CRITICAS` del arranque cuenta solo el Quick Reference. Antes contaba desde ahi hasta
+  `## Related`, con las vinetas de las secciones sueltas: medido, una memoria decia 734 y eran 313, otra
+  336 y eran 201. En las memorias sin secciones sueltas el numero no cambia.
+- Plantillas save-learning, consolidate, status y audit: nombran el sub-indice si la memoria esta partida.
+
+### Fixed
+- p-da4b39dde0, parte 1: `learning.add --supersedes N --quickref-prefix QP` en un topic sin fila en
+  Topic Files borraba la linea vecina del Quick Reference (el indice se calculaba antes de insertar la
+  fila en el mismo archivo). Las otras dos partes de ese pendiente siguen abiertas.
+
+## [2.133.0] - 2026-12-23
+Fase F2 del plan de rendimiento: arreglos baratos de hooks. Todo da la misma salida que 2.132.0
+(`tools/bench/ident.py`, con controles negativos que rompen cada pieza y dan DIFIERE), salvo dos
+cambios a proposito: la compuerta de drift ve huellas corruptas que antes callaba (F2b) y la
+deduplicacion de recall, que viene APAGADA (F2d). Tiempos: mediana de 15-25 rondas intercaladas con
+`hooks_paired.py` sobre memorias sinteticas; la maquina tenia carga 5-7, asi que valen las razones.
+
+### Changed
+- F2a `rule-reinject-count.sh` y `rule-reinject-nudge.sh` (el hook que mas se dispara: 170 k veces
+  en 30 dias): `session_id` sin python, con una expresion ANCLADA al inicio del JSON (medido con
+  `claude -p`: Claude Code lo manda primero en UserPromptSubmit, PreToolUse y PostToolUse). Si el
+  JSON no empieza asi, cae al python de antes. Carpeta de estado sin `sed` para rutas ASCII; con
+  acentos sigue el `sed` (con en_US.UTF-8 su rango `[A-Za-z]` acepta letras con acento y bash no).
+  13 a 8 procesos; contador 0,44x en M.
+- F2b `drift-gate.sh`: compara el MISMO conjunto que sella el compactador (`indices_protegidos`).
+  En la memoria real mas grande el glob viejo contaba 15 archivos contra 13 huellas y lanzaba
+  `--check-drift` en cada mensaje. `fingerprints.json` se lee sin python y con un solo `stat`.
+  27 a 8 procesos; XL 577 a 103 ms (0,18x).
+- F2c `build-recall-index.py`: cache incremental junto al indice (por ficha y por topic, clave con
+  tamano, mtime, ctime e inodo; memo puro por texto; nada tocado hace menos de 2 s; sin capas por
+  archivo en Windows; firma sha256 del codigo). `THREET_RECALL_CACHE=0` la apaga. Indice identico
+  byte a byte, tambien tras editar en sitio con el mtime restaurado. Reconstruir: L 0,59x, XL 0,46x;
+  recall con reconstruccion: L 0,65x (1182 a 772 ms), XL 0,41x.
+- F2e `learnings-migracion.py --aviso` ya no calcula `consolidate().senales()`, que el aviso no usa
+  y `consolidate-aviso.py` ya calcula en el arranque: 412 ms menos en XL.
+- F2f `check-index-registration.sh`: sin `memory` en el JSON, sale antes de `jq`.
+
+### Added
+- F2d deduplicacion de recall por sesion, APAGADA por defecto (Decision 2: piloto de 14 dias en una
+  cuenta). `THREET_RECALL_DEDUP=1` (ventana de 20 turnos) o `=2` (sin ventana) quita del top-4 lo
+  ya mostrado en la sesion, sin poner otra linea en su lugar: simulado con prompts reales, con
+  reposicion los bytes SUBIAN 1-3 %; sin ella bajan 60 % (este repo, 864 prompts) y 33 %
+  (otro proyecto, 444 prompts) con la ventana. Estado `.3t-sess-<sesion>` fuera de memory/:
+  se reinicia en SessionStart y PreCompact y se borra en SessionEnd (o a los 7 dias).
+- `tools/bench`: casos `reinject-*`, `drift-*`, `recall*`, `index-reg-*`; payloads de cualquier
+  evento (`session_payload` con dict), estado previo (`preparar_hook`) y edicion en sitio entre
+  pasadas (`mutar_extra`).
+- Suites `test-recall-cache.sh`, `test-recall-dedup.sh`, `test-check-index-registration.sh`; asertos
+  nuevos en `test-rule-reinject.sh`, `test-drift-nudge.sh` y `test-learnings-migracion.sh`; 34
+  mutaciones nuevas en 6 mutadores.
+
+### Fixed
+- F2b: con un `fingerprints.json` con una linea basura, sin la llave de cierre, con un valor que no
+  es sha256 o con CRLF, la compuerta vieja callaba (el conteo cuadraba). En la pasada siguiente el
+  compactador sellaba como linea base una escritura a mano. Ahora dispara al primer mensaje: cierra
+  la parte de `drift-gate.sh` de p-a81f782ab4.
+## [2.132.0] - 2026-12-23
+El arranque de sesion dice cuando toca `/triage-3t` (F6 del plan de hilos, H5). El backlog crecia sin
+revision: cada `/checkpoint-3t` reconcilia unos 40 pendientes y el barrido del resto dependia de que
+alguien se acordara. Medido el 2026-12-23 en 11 memorias de una maquina: en 6, mas de 14 dias sin
+triage y entre 28 y 195 pendientes sin tocar en 30 dias; en la que se trabaja a diario, triage ayer.
+
+### Added
+- `bin/triage-aviso.py`: `TRIAGE: N pendientes sin tocar en 30 dias y el ultimo /triage-3t fue hace D
+  dias (F). Corre /triage-3t …`. Sale con mas de 14 dias sin triage y 10 o mas pendientes sin tocar
+  (abiertos, con la fecha mas nueva de su linea de hace mas de 30 dias). Una vez al dia por proyecto.
+- `session-start.sh` la lleva al agente y a la persona, solo con una persona delante (`startup` o
+  `resume`): un arranque por `compact` o `clear` no la gasta. No sale con un agente de Paperclip.
+- `/triage-3t` Step 4b: `triage-aviso.py --guardar-estado` escribe `memory/.triage-state.json` con la
+  fecha del barrido. Sin ese fichero, el aviso cuenta desde el primer dia que la maquina ve el
+  proyecto: una memoria que ya hacia triage no recibe el aviso al actualizar.
+- `test-triage-aviso.sh` (25 asertos) y 8 mutaciones `triage:`.
+
+### Limites conocidos
+- «Sin tocar» se lee de las fechas de la linea (`_creado`, `_actualizado`, `_retomar`, `_revisar`). Un
+  evento que no deja fecha (`pendiente.relate`) no cuenta. Medido contra los eventos del journal en 3
+  memorias: 40 contra 41, 195 contra 195 y 107 contra 107.
+- La marca de «ya avise hoy» es por maquina: dos maquinas con la misma memoria avisan una vez cada una.
+
+## [2.131.0] - 2026-12-22
+`repair-dualwrite` leia como pendiente cualquier fila de tabla del mensual, tambien las de las
+tablas que algunas sesiones dejan debajo («Entregado esta sesion» con `Trabajo | Resultado |
+Sesion`, «Actualizados» con `Pendiente | Cambio`). Cada fila, cabecera incluida, salia GRAVE "no se
+puede alinear" sin id ni linea de Tier 2 con que cotejarla, y el arranque las sumaba como "filas
+desalineadas". En un proyecto del autor eran 38 GRAVE, todos de estas tablas, y ningun pendiente
+danado.
+
+### Fixed
+- `unaligned_rows` y `broken_pipe_rows` se saltan las tablas cuya cabecera tiene menos de 4
+  columnas (`aux_table_rows`): ahi no cabe un pendiente (`align_row` pide texto, prioridad, creado
+  y origen). Una fila corta dentro de la tabla de pendientes se sigue reportando, porque su
+  cabecera es ancha; una tabla sin separador no tiene cabecera y no se salta.
+
+### Tests
+- `test-monthly-rows.sh` seccion 11: mensual con tabla de pendientes + dos tablas auxiliares (una
+  con `|` crudo). Solo la fila corta de pendientes sale GRAVE, `unrepairable=0`, `--apply
+  --fix-pipes` deja el fichero igual, y una fila sin cabecera sigue sin adivinarse. Con el codigo
+  anterior fallan tres de los cinco asertos (`unaligned_rows=5`, `unrepairable=1`).
 
 ## [2.130.0] - 2026-12-22
 `stamp-hilo.py` no sellaba la ficha (`motivo=la-ficha-no-es-de-esa-transcripcion`) si la sesion la

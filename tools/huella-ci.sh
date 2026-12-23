@@ -18,7 +18,7 @@ arbol() { git ls-tree -r HEAD -- "$@"; }
 case "${1:-}" in
   suites) lista=$(git rev-parse 'HEAD^{tree}') ;;
   plugin) lista=$(arbol plugins/3-tier-memory/bin plugins/3-tier-memory/templates plugins/3-tier-memory/commands \
-                    tools/mutaciones tools/mutation-check.sh tools/corta-al-caer.py tools/run-tests.sh \
+                    tools/mutaciones tools/mutation-check.sh tools/corta-al-caer.py tools/recorta-suite.py tools/run-tests.sh \
                     tools/tmp-propio.sh tools/huella-ci.sh .github/workflows/tests.yml .github/actions) ;;
   tools)
     mc=$(git show HEAD:tools/mutation-check.sh)

@@ -604,7 +604,7 @@ Pasa la ruta de la ficha escrita en el comando, y corre el script por su nombre,
 (`for s in …; do python3 $J/$s.py`): el hook de cierre lee ese comando para saber que ficha revisar.
 Si el usuario te escribe y la revision del cierre nunca llego, pega el cierre antes de contestar.
 
-**`--cierre` solo aqui (2.131.0).** Con `--cierre` la cabecera es `🔁 Siguiente sesión — copia y
+**`--cierre` solo aqui (2.135.0).** Con `--cierre` la cabecera es `🔁 Siguiente sesión — copia y
 pega:`, y el usuario la lee como «este agente termino, puedo cerrarlo». Solo Step 8b de un
 `/checkpoint-3t`, sobre la ficha de ESTA sesion, la lleva. Cualquier otra impresion (revisar una
 ficha, rehacer el snippet tras cerrar un pendiente) va sin `--cierre` y sale con
@@ -809,7 +809,7 @@ todavia**: tapa tambien la Descripcion. Si con esa sola linea no sabes **en que 
 recordatorio, el prefijo esta mal puesto o se perdio.
 
 **Ademas, el pendiente nace con la fecha como campo**, no solo en prosa:
-`journal-emit.py --type pendiente.add … --revisar YYYY-MM-DD`. El compactador escribe
+`journal-emit.py --type pendiente.add … --revisar "YYYY-MM-DD[ HH:MM]"` (la hora, solo si importa: Step 3b). El compactador escribe
 `— _revisar: YYYY-MM-DD_` en la linea de Tier 2. Ese campo tiene dos consumidores reales:
 `expire-pendientes.py` (no caduca un item cuya ventana aun no vence) y el propio barrido manual.
 

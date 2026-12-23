@@ -62,6 +62,8 @@ class Variante(object):
         if (n_ev if n_ev is not None else ev_def):
             bl.gen_events(self.mem, n_ev if n_ev is not None else ev_def, seed=100 + ronda, hoy=self.hoy)
         stdin = bl.session_payload(self.proj, self.home, fuente) if tipo == "hook" else b""
+        if tipo == "hook":
+            bl.preparar_hook(self.home, self.proj, fuente)   # el mismo estado en cada ronda (p. ej. una entrega pendiente)
         ms, cpu, rc, out, err = bl.run_proc(bl.case_argv(caso, self.plugin, self.mem), self.env, self.proj, stdin)
         return ms, cpu, rc, len(out)
 
