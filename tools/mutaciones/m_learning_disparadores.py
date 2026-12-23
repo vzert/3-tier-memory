@@ -14,7 +14,7 @@ M = {
         ("PESO_DISPARADORES = 1.5", "PESO_DISPARADORES = 1.0")],
     # build-recall-index.py
     "frases-sin-indexar": [
-        ('            u["kw_disparadores"] = extra', "            pass")],
+        ('        u["kw_disparadores"] = extra', "        pass")],
     "qr-duplica": [
         ("            if m and titulo_norm(m.group(1)) not in titulos:", "            if m:")],
     "qr-sin-numeradas": [
@@ -22,8 +22,8 @@ M = {
     "sin-plegar": [
         ("    for w in WORD_RE.findall(_plegar(text.lower())):", "    for w in WORD_RE.findall(text.lower()):")],
     "mostrar-comentario": [
-        ("    texto = truncate(learning_marks.sin_disparadores(texto) if regla else texto)",
-         "    texto = truncate(texto)")],
+        ("    t = truncate(learning_marks.sin_disparadores(texto) if regla else texto)",
+         "    t = truncate(texto)")],
     # journal-compact.py
     "update-pierde-disparadores": [
         ("            coment = learning_marks.sufijo_disparadores(viejo)", '            coment = ""')],

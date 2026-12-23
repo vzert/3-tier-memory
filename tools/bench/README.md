@@ -51,7 +51,7 @@ todo el árbol (proyecto sin `.git`, HOME y TMPDIR: contenido, modo, enlaces) y 
 Una diferencia imprime el diff del archivo o de la salida.
 
 ```bash
-python3 tools/bench/ident.py --list                                   # los 13 casos
+python3 tools/bench/ident.py --list                                   # todos los casos
 python3 tools/bench/ident.py --orig $ORIG --new $NEW --mem $B/fx/S --plant --twice --warm   # todos los casos, S
 python3 tools/bench/ident.py --orig $ORIG --new $NEW --mem $B/fx/XL --plant --twice --warm --case scan-count,scan-dry,scan-apply
 python3 tools/bench/ident.py --orig $ORIG --new $NEW --mem $B/fx/L --case session-start --plant --twice --warm
@@ -62,6 +62,14 @@ python3 tools/bench/ident.py --orig $ORIG --new $NEW --mem $B/fx/M --case scan-a
 Casos: `scan-count`, `scan-dry`, `scan-apply` (scan-secrets), `compact`, `compact-quiet`, `compact-drift`
 (journal-compact), `migracion-aviso` (learnings-migracion --aviso), `repair-dualwrite`, `repair-dualwrite-apply`,
 `session-start` (+ `-clear`, `-resume`, `-eventos`; el hook completo por `sh -c`, como `hooks.json`).
+Desde 2.133.0 (fase F2), hooks con payload propio: `reinject-*` (rule-reinject-count y -nudge: senuelos,
+orden de claves, ids raros), `drift-*` (journal-drift-nudge: archivos que no son indices, indice borrado,
+`fingerprints.json` vacio, `{}`, truncado, invalido, CRLF), `recall`, `recall-build` y `recall-rebuild`
+(indice de recall; con `--twice` editan en sitio una ficha y un topic con el mtime restaurado) e
+`index-reg-*` (check-index-registration). El quinto campo de `benchlib.CASES` es la fuente de
+SessionStart (texto) o un dict: `ev`, `extra` (con `{PROJ}`), `sid` (None = sin id), `antes` (claves antes
+de session_id), `estado` (contador de rule-reinject), `mem` (operaciones sobre memory/ antes de correr:
+`pasado`, `viejo`, `rm`, `toca`, `fp`, `fp-trunc`, `fp-crlf`, `fp-basura`) y `en_sitio`.
 
 - `--plant`: secretos falsos (`ghp_`, `sk-ant-`, JWT, `AKIA`, bloque de clave privada, `password:` partido en dos líneas)
   en fichas, un tema y `_pendientes.md`, y un hueco de escritura doble. Se plantan en la copia inicial, no en `--mem`.

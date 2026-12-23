@@ -1,5 +1,51 @@
 # Changelog
 
+## [2.133.0] - 2026-12-23
+Fase F2 del plan de rendimiento: arreglos baratos de hooks. Todo da la misma salida que 2.132.0
+(`tools/bench/ident.py`, con controles negativos que rompen cada pieza y dan DIFIERE), salvo dos
+cambios a proposito: la compuerta de drift ve huellas corruptas que antes callaba (F2b) y la
+deduplicacion de recall, que viene APAGADA (F2d). Tiempos: mediana de 15-25 rondas intercaladas con
+`hooks_paired.py` sobre memorias sinteticas; la maquina tenia carga 5-7, asi que valen las razones.
+
+### Changed
+- F2a `rule-reinject-count.sh` y `rule-reinject-nudge.sh` (el hook que mas se dispara: 170 k veces
+  en 30 dias): `session_id` sin python, con una expresion ANCLADA al inicio del JSON (medido con
+  `claude -p`: Claude Code lo manda primero en UserPromptSubmit, PreToolUse y PostToolUse). Si el
+  JSON no empieza asi, cae al python de antes. Carpeta de estado sin `sed` para rutas ASCII; con
+  acentos sigue el `sed` (con en_US.UTF-8 su rango `[A-Za-z]` acepta letras con acento y bash no).
+  13 a 8 procesos; contador 0,44x en M.
+- F2b `drift-gate.sh`: compara el MISMO conjunto que sella el compactador (`indices_protegidos`).
+  En la memoria real mas grande el glob viejo contaba 15 archivos contra 13 huellas y lanzaba
+  `--check-drift` en cada mensaje. `fingerprints.json` se lee sin python y con un solo `stat`.
+  27 a 8 procesos; XL 577 a 103 ms (0,18x).
+- F2c `build-recall-index.py`: cache incremental junto al indice (por ficha y por topic, clave con
+  tamano, mtime, ctime e inodo; memo puro por texto; nada tocado hace menos de 2 s; sin capas por
+  archivo en Windows; firma sha256 del codigo). `THREET_RECALL_CACHE=0` la apaga. Indice identico
+  byte a byte, tambien tras editar en sitio con el mtime restaurado. Reconstruir: L 0,59x, XL 0,46x;
+  recall con reconstruccion: L 0,65x (1182 a 772 ms), XL 0,41x.
+- F2e `learnings-migracion.py --aviso` ya no calcula `consolidate().senales()`, que el aviso no usa
+  y `consolidate-aviso.py` ya calcula en el arranque: 412 ms menos en XL.
+- F2f `check-index-registration.sh`: sin `memory` en el JSON, sale antes de `jq`.
+
+### Added
+- F2d deduplicacion de recall por sesion, APAGADA por defecto (Decision 2: piloto de 14 dias en una
+  cuenta). `THREET_RECALL_DEDUP=1` (ventana de 20 turnos) o `=2` (sin ventana) quita del top-4 lo
+  ya mostrado en la sesion, sin poner otra linea en su lugar: simulado con prompts reales, con
+  reposicion los bytes SUBIAN 1-3 %; sin ella bajan 60 % (este repo, 864 prompts) y 33 %
+  (otro proyecto, 444 prompts) con la ventana. Estado `.3t-sess-<sesion>` fuera de memory/:
+  se reinicia en SessionStart y PreCompact y se borra en SessionEnd (o a los 7 dias).
+- `tools/bench`: casos `reinject-*`, `drift-*`, `recall*`, `index-reg-*`; payloads de cualquier
+  evento (`session_payload` con dict), estado previo (`preparar_hook`) y edicion en sitio entre
+  pasadas (`mutar_extra`).
+- Suites `test-recall-cache.sh`, `test-recall-dedup.sh`, `test-check-index-registration.sh`; asertos
+  nuevos en `test-rule-reinject.sh`, `test-drift-nudge.sh` y `test-learnings-migracion.sh`; 34
+  mutaciones nuevas en 6 mutadores.
+
+### Fixed
+- F2b: con un `fingerprints.json` con una linea basura, sin la llave de cierre, con un valor que no
+  es sha256 o con CRLF, la compuerta vieja callaba (el conteo cuadraba). En la pasada siguiente el
+  compactador sellaba como linea base una escritura a mano. Ahora dispara al primer mensaje: cierra
+  la parte de `drift-gate.sh` de p-a81f782ab4.
 ## [2.132.0] - 2026-12-23
 El arranque de sesion dice cuando toca `/triage-3t` (F6 del plan de hilos, H5). El backlog crecia sin
 revision: cada `/checkpoint-3t` reconcilia unos 40 pendientes y el barrido del resto dependia de que

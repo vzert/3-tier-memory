@@ -981,6 +981,52 @@ caso "scan: cache otra memoria"   scan-secrets.py $SC $SCT "memoria distinta: se
 caso "scan: cachea hallazgos"     scan-secrets.py $SC $SCT "NUNCA guarda el archivo con hallazgo" cachea-hallazgos
 caso "scan: interruptor ignorado" scan-secrets.py $SC $SCT "=off, =no y =false tambien la apagan" interruptor-ignorado
 caso "scan: estado sin HOME"     scan-secrets.py $SC $SCT "con expanduser distinto de HOME" estado-sin-home
+# F2a, rule-reinject-count.sh y rule-reinject-nudge.sh: session_id sin python y carpeta sin sed.
+RF=m_reinject_f2a.py; RT=test-rule-reinject.sh
+caso "reinject: count sin ancla"   rule-reinject-count.sh $RF $RT "anidado antes: cuenta en sesG por la caida al python" sin-ancla
+caso "reinject: count sin caida"   rule-reinject-count.sh $RF $RT "5a tool call, intervalo 5: SI entrega" sin-caida
+caso "reinject: count enc bash"    rule-reinject-count.sh $RF $RT "ruta con acentos, LC_ALL=en_US.UTF-8: carpeta = sed de ese locale" enc-siempre-bash
+caso "reinject: count id crudo"    rule-reinject-count.sh $RF $RT "id raro: normalizado como antes" safe-crudo
+caso "reinject: nudge sin caida"   rule-reinject-nudge.sh $RF $RT "5a tool call, intervalo 5: SI entrega" sin-caida
+caso "reinject: nudge sin ancla"   rule-reinject-nudge.sh $RF $RT "nudge con anidado antes: entrega a la sesion de verdad" sin-ancla
+# F2b, drift-gate.sh: el conjunto que sella el compactador, huellas sin python, un solo stat.
+DF=m_drift_gate_f2b.py; DT=test-drift-nudge.sh
+caso "drift: glob viejo"        drift-gate.sh $DF $DT "con archivos que no son indices: tampoco llama" glob-viejo
+caso "drift: sin conteo"        drift-gate.sh $DF $DT "indice sellado borrado: avisa" sin-conteo
+caso "drift: sin pertenencia"   drift-gate.sh $DF $DT "un indice borrado y otro nuevo, mismo conteo: mira" sin-pertenencia
+caso "drift: sin mtime"         drift-gate.sh $DF $DT "y una escritura a mano en un indice SI avisa" sin-mtime
+caso "drift: mtime estricto"    drift-gate.sh $DF $DT "mtime igual al del sello: mira, comparacion mayor o igual" mtime-estricto
+caso "drift: acepta basura"     drift-gate.sh $DF $DT "huellas con una linea basura: avisa ILEGIBLE" acepta-basura
+caso "drift: sin cierre"        drift-gate.sh $DF $DT "huellas sin la llave de cierre: mira" sin-cierre
+caso "drift: hash cualquiera"   drift-gate.sh $DF $DT "huella que no es sha256: mira" hash-cualquiera
+caso "drift: arreglo crudo"     drift-gate.sh $DF $DT "la compuerta se puede sourcear bajo set -u, con y sin indices" arreglo-crudo
+# F2c, build-recall-index.py: cache incremental.
+RC=m_recall_cache_f2c.py; RCT=test-recall-cache.sh
+caso "recall: sin ctime"         build-recall-index.py $RC $RCT "ficha y topic editados en sitio: igual" sin-ctime
+caso "recall: ficha sin clave"   build-recall-index.py $RC $RCT "y el texto nuevo de la ficha llega al indice" ficha-sin-clave
+caso "recall: topic sin clave"   build-recall-index.py $RC $RCT "topic con regla agregada: igual" topic-sin-clave
+caso "recall: memo sin regla"    build-recall-index.py $RC $RCT "segunda pasada .cache llena.: igual" memo-sin-regla
+caso "recall: firma sin codigo"  build-recall-index.py $RC $RCT "codigo cambiado .learning_marks.py.: la cache no se usa" firma-sin-codigo
+caso "recall: sin memoria"       build-recall-index.py $RC $RCT "otra memoria con el mismo indice: la cache no se usa" sin-memoria
+caso "recall: sin interruptor"   build-recall-index.py $RC $RCT "THREET_RECALL_CACHE=0: la cache no se usa" sin-interruptor
+caso "recall: guarda recientes"  build-recall-index.py $RC $RCT "la ficha recien tocada no entra en la cache" guarda-recientes
+# F2d, deduplicacion de recall por sesion (apagada por defecto).
+DD=m_recall_dedup_f2d.py; DDT=test-recall-dedup.sh
+caso "dedup: ventana mas uno"    recall_rank.py $DD $DDT "turno 21: las del turno 1 vuelven a salir" ventana-mas-uno
+caso "dedup: sin filtro"         recall_rank.py $DD $DDT "el mismo prompt otra vez: no sale nada, ni la cabecera" sin-filtro
+caso "dedup: con reposicion"     recall_rank.py $DD $DDT "el mismo prompt otra vez: no sale nada, ni la cabecera" con-reposicion
+# Sin caso para el `case 1|2)` de recall.sh: recall_rank.py vuelve a exigir RECALL_DEDUP=1|2, asi que
+# romper una sola de las dos guardas no cambia la salida (medido: la mutacion no cae). Es a proposito.
+caso "dedup: sin sesion"         recall-dedup.sh $DD $DDT "sesion C ve sus 4 aunque B ya las vio" sin-sesion
+caso "dedup: limpia todo"        recall-dedup.sh $DD $DDT "y deja los recientes de otras sesiones" limpia-todo
+caso "dedup: sin reinicio inicio" session-start.sh $DD $DDT "SessionStart borra el estado de su sesion" sin-reinicio-inicio
+caso "dedup: sin reinicio compact" pre-compact.sh $DD $DDT "PreCompact borra el estado" sin-reinicio-compact
+# F2e, learnings-migracion.py --aviso sin senales().
+caso "migracion: aviso calcula"   learnings-migracion.py m_migracion_f2e.py test-learnings-migracion.sh "--aviso: no llama a senales" aviso-calcula
+caso "migracion: estado sin senales" learnings-migracion.py m_migracion_f2e.py test-learnings-migracion.sh "--estado: si la llama, una vez" estado-sin-senales
+# F2f, check-index-registration.sh sin jq fuera de memory/.
+caso "index-reg: sin filtro"  check-index-registration.sh m_index_reg_f2f.py test-check-index-registration.sh "fuera de memory/: no lanza jq" sin-filtro
+caso "index-reg: sin escape"  check-index-registration.sh m_index_reg_f2f.py test-check-index-registration.sh "ruta con la m de memory escapada en el JSON: avisa igual que antes" sin-escape
 
 # 2.130.0 (#96): repair-dualwrite se salta las tablas auxiliares del mensual (seccion 11).
 caso "aux: sin separador"        repair-dualwrite.py m_dualwrite_aux.py test-monthly-rows.sh "una tabla sin separador no se toma por auxiliar" aux-sin-separador

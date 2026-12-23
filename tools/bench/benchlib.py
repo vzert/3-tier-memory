@@ -35,7 +35,7 @@ _BENCH_DIR = None
 
 # Cachés que los cambios declaran nuevas (nombres de archivo o globs). Es lo unico que ident.py deja fuera de la
 # comparacion y lo que hooks_paired.py --cold borra antes de cada pasada de la variante nueva.
-CACHES_DECLARADAS = (".3t-cache", ".scan-secrets-cache*", ".scan-cache*", ".arranque-cache*")
+CACHES_DECLARADAS = (".3t-cache", ".scan-secrets-cache*", ".scan-cache*", ".arranque-cache*", "*.jsonl.cache.json")
 
 
 def bench_dir(keep=False):
@@ -201,10 +201,134 @@ def run_proc(argv, env, cwd, stdin=b""):
     return (t1 - t0) * 1000, cpu * 1000, p.returncode, out, err
 
 
-def session_payload(proj, home, source="startup", sid="11111111-2222-4333-8444-555555555555"):
+SID = "11111111-2222-4333-8444-555555555555"
+
+
+def session_payload(proj, home, source="startup", sid=SID):
+    """Payload del hook. `source` texto = SessionStart con esa fuente. `source` dict = otro evento (casos F2):
+    ev (hook_event_name), extra (claves tras las comunes), sid (None = sin session_id), antes (claves que van
+    ANTES de session_id, para probar otro orden). Orden por defecto MEDIDO con `claude -p` (2026-12-21):
+    session_id primero, JSON compacto, en UserPromptSubmit, PreToolUse y PostToolUse."""
+    if isinstance(source, dict):
+        sid = source.get("sid", sid)
+        d = dict(source.get("antes", {}))
+        if sid is not None:
+            d["session_id"] = sid
+        d.update({"transcript_path": os.path.join(state_dir(home, proj), "%s.jsonl" % sid), "cwd": proj,
+                  "permission_mode": "default", "hook_event_name": source.get("ev", "UserPromptSubmit")})
+        d.update(source.get("extra", {}))
+        # {PROJ} en un valor = la carpeta del proyecto de esta corrida (rutas de tool_input)
+        return json.dumps(d, ensure_ascii=False, separators=(",", ":")).replace("{PROJ}", proj).replace("{ESC_M}", "\\u006d").encode("utf-8")   # {ESC_M}: una "m" escapada en el JSON
     d = {"session_id": sid, "transcript_path": os.path.join(state_dir(home, proj), sid + ".jsonl"), "cwd": proj,
          "hook_event_name": "SessionStart", "source": source}
     return json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def preparar_hook(home, proj, source):
+    """Estado previo de un caso de hook: `estado` = contenido de .rule-reinject-<sid> (contador y entregas);
+    `mem` = lista de operaciones sobre memory/ (F2b): ("viejo", rel, texto) escribe con mtime 1 h ANTES del
+    sello (un archivo que ya estaba); ("rm", rel); ("fp", bytes) reescribe .journal/fingerprints.json;
+    ("fp-trunc", n) lo corta a n bytes; ("fp-crlf",) le pone CRLF."""
+    if not isinstance(source, dict):
+        return
+    mem = os.path.join(proj, "memory")
+    fp = os.path.join(mem, ".journal", "fingerprints.json")
+    for op in source.get("mem", ()):
+        if op[0] == "pasado":
+            # mkfixture fecha los mensuales a fin de mes: en diciembre quedan DESPUES del sello y la compuerta
+            # de drift dispara siempre, en las dos variantes, sin probar su camino callado. Se llevan 60 s antes.
+            base = os.stat(fp).st_mtime
+            for raiz, dirs, files in os.walk(mem):
+                dirs[:] = [d for d in dirs if d != ".journal"]
+                for n in files:
+                    p = os.path.join(raiz, n)
+                    if os.stat(p).st_mtime >= base:
+                        os.utime(p, (base - 60, base - 60))
+        elif op[0] == "toca":
+            # como tras un checkpoint: un indice recien escrito obliga a recall.sh a reconstruir
+            append_text(os.path.join(mem, op[1]), "\n")
+        elif op[0] == "viejo":
+            p = os.path.join(mem, op[1])
+            write_text(p, op[2])
+            base = os.stat(fp).st_mtime if os.path.exists(fp) else time.time()
+            os.utime(p, (base - 3600, base - 3600))
+        elif op[0] == "rm":
+            os.unlink(os.path.join(mem, op[1]))
+        elif op[0] in ("fp", "fp-trunc", "fp-crlf", "fp-basura"):
+            with open(fp, "rb") as fh:
+                b = fh.read()
+            if op[0] == "fp":
+                b = op[1]
+            elif op[0] == "fp-trunc":
+                b = b[:op[1]]
+            elif op[0] == "fp-crlf":
+                b = b.replace(b"\n", b"\r\n")
+            else:                      # una linea que no es clave entre claves validas: JSON invalido
+                b = b.replace(b"{\n", b"{\n basura\n", 1)
+            with open(fp, "wb") as fh:
+                fh.write(b)
+    if source.get("estado") is not None:
+        sid = source.get("sid", SID) or ""
+        safe = re.sub(rb"[^A-Za-z0-9_-]", b"-", sid.encode("utf-8")).decode("ascii")   # como `tr -c`: por byte
+        write_text(os.path.join(state_dir(home, proj), ".rule-reinject-" + safe), source["estado"])
+
+
+def _flip(c):
+    if "a" <= c <= "z":
+        return chr(ord("a") + (ord(c) - ord("a") + 1) % 26)
+    if "A" <= c <= "Z":
+        return chr(ord("A") + (ord(c) - ord("A") + 1) % 26)
+    return None
+
+
+def _en_sitio(path, desde):
+    """Cambia UNA letra tras `desde` (mismo tamano, mismo inodo) y restaura el mtime: solo ctime lo delata."""
+    st = os.stat(path)
+    with open(path, "rb") as fh:
+        b = bytearray(fh.read())
+    i = b.find(desde.encode("utf-8"))
+    if i < 0:
+        return False
+    i += len(desde)
+    while i < len(b):
+        n = _flip(chr(b[i])) if b[i] < 128 else None
+        if n:
+            b[i] = ord(n)
+            break
+        i += 1
+    else:
+        return False
+    with open(path, "r+b") as fh:
+        fh.write(bytes(b))
+    os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+    return True
+
+
+def mutar_extra(mem, source):
+    """Cambio extra entre pasadas de un caso (F2c): `en_sitio` edita en sitio la 2.a ficha con Contexto y la
+    primera regla numerada del 2.o topic (mismo tamano, mtime restaurado). Una cache por mtime+tamano no lo ve."""
+    if not (isinstance(source, dict) and source.get("en_sitio")):
+        return
+    hechos = 0
+    ses = sorted(f for f in os.listdir(mem + "/sessions") if f.endswith(".md"))
+    con = [f for f in ses if "## Contexto" in open(os.path.join(mem, "sessions", f), encoding="utf-8", errors="replace").read()]
+    if len(con) > 1 and _en_sitio(os.path.join(mem, "sessions", con[1]), "## Contexto\n"):
+        hechos += 1
+    tops = sorted(f for f in os.listdir(mem + "/learnings") if f.endswith(".md")) if os.path.isdir(mem + "/learnings") else []
+    for tp in tops[1:]:
+        txt = open(os.path.join(mem, "learnings", tp), encoding="utf-8", errors="replace").read()
+        m = re.search(r"(?m)^\d+\. \*\*", txt)
+        if m and _en_sitio(os.path.join(mem, "learnings", tp), m.group(0)):
+            hechos += 1
+            break
+    if hechos != 2:
+        sys.exit("bench: la edicion en sitio no se aplico (%d de 2); la prueba de la cache no valdria" % hechos)
+
+
+_SENUELO = '{"session_id":"senuelo-no-es-la-sesion"}'
+_POST = {"ev": "PostToolUse", "extra": {"tool_name": "Bash", "tool_input": {"command": "echo " + _SENUELO},
+                                         "tool_response": {"stdout": _SENUELO * 40, "stderr": ""}, "tool_use_id": "toolu_1"}}
+_UPS = {"ev": "UserPromptSubmit", "extra": {"prompt": "revisa el compactador del journal y el indice de recall"}}
 
 
 # Casos: nombre -> (tipo, script, argumentos con {MEM}, eventos sinteticos por defecto, fuente del hook).
@@ -223,6 +347,42 @@ CASES = {
     "session-start-clear": ("hook", "session-start.sh", [], 0, "clear"),
     "session-start-resume": ("hook", "session-start.sh", [], 0, "resume"),
     "session-start-eventos": ("hook", "session-start.sh", [], 6, "startup"),
+    # F2a: contador y entrega de reglas. Cada paso de --warm/--twice cuenta otra vez sobre el mismo estado.
+    "reinject-count": ("hook", "rule-reinject-count.sh", [], 0, _POST),
+    "reinject-count-sin-id": ("hook", "rule-reinject-count.sh", [], 0, dict(_POST, sid=None)),
+    "reinject-count-raro": ("hook", "rule-reinject-count.sh", [], 0, dict(_POST, sid="sesión/1 x\\y")),
+    "reinject-count-orden": ("hook", "rule-reinject-count.sh", [], 0, dict(_POST, antes={"senuelo": _SENUELO, "a": {"session_id": "otra"}})),
+    "reinject-nudge": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, estado="130 0\n")),
+    "reinject-nudge-nada": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, estado="10 0\n")),
+    "reinject-nudge-orden": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, antes={"senuelo": _SENUELO, "a": {"session_id": "otra"}}, estado="80 1\n")),
+    # F2b: journal-drift-nudge.sh (compuerta drift-gate.sh). Con --twice, `mutar` escribe a mano en
+    # _pendientes.md: la segunda pasada TIENE que avisar en las dos variantes.
+    "drift": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",)])),
+    "drift-no-indices": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",),
+        ("viejo", "_efficacy-notes.md", "# notas\n"), ("viejo", "pendientes/2026-05-archived-trackA.md", "# archivo\n")])),
+    "drift-borrado": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("rm", "_research-index.md")])),
+    "drift-fp-vacio": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp", b"")])),
+    "drift-fp-llaves": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp", b"{}")])),
+    "drift-fp-trunc": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp-trunc", 200)])),
+    "drift-fp-invalido": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp", b'{\n "_pendientes.md": "x"\n}')])),
+    # NO estan aqui, a proposito: un fingerprints.json con una linea basura entre claves validas, o sin la "}"
+    # final. La compuerta de 2.128 no los veia (el conteo cuadraba) y la nueva si: DIFIEREN por diseno (cierra
+    # p-a81f782ab4). Los prueba test-drift-nudge.sh. ("fp-basura",) y ("fp-trunc", -1) siguen disponibles.
+    "drift-fp-crlf": ("hook", "journal-drift-nudge.sh", [], 0, dict(_UPS, mem=[("pasado",), ("fp-crlf",)])),
+    # F2c: recall con reconstruccion del indice. --twice cambia memoria (reconstruye con la cache llena);
+    # `en_sitio` ademas edita en sitio una ficha y un topic con el mtime restaurado.
+    "recall": ("hook", "recall.sh", [], 0, dict(_UPS, en_sitio=True)),
+    "recall-rebuild": ("hook", "recall.sh", [], 0, dict(_UPS, mem=[("toca", "_pendientes.md")])),
+    "recall-build": ("py", "build-recall-index.py", ["{MEM}", "{MEM}/../.recall-prueba/indice.jsonl",
+                     "{MEM}/../.recall-prueba/accion.json"], 0, {"en_sitio": True}),
+    # F2f: check-index-registration.sh (PostToolUse Write|Edit).
+    "index-reg-fuera": ("hook", "check-index-registration.sh", [], 0, {"ev": "PostToolUse", "extra": {
+        "tool_name": "Write", "tool_input": {"file_path": "{PROJ}/src/app.py", "content": "x"}}}),
+    "index-reg-ficha": ("hook", "check-index-registration.sh", [], 0, {"ev": "PostToolUse", "extra": {
+        "tool_name": "Write", "tool_input": {"file_path": "{PROJ}/memory/sessions/9999-12-31-sin-registrar.md", "content": "x"}}}),
+    "index-reg-escape": ("hook", "check-index-registration.sh", [], 0, {"ev": "PostToolUse", "extra": {
+        "tool_name": "Write", "tool_input": {"file_path": "{PROJ}/{ESC_M}emory/sessions/9999-12-31-escapada.md", "content": "x"}}}),
+    "reinject-nudge-raro": ("hook", "rule-reinject-nudge.sh", [], 0, dict(_UPS, sid="sesión/1", estado="60 1\n")),
 }
 CASE_ORDER = list(CASES)
 
