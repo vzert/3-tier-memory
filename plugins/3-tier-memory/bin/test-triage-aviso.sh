@@ -31,7 +31,8 @@ dia() { python3 -c 'import datetime,sys; print((datetime.date.fromisoformat(sys.
 memoria() {
   local n="$1"; shift; rm -rf "$M" "$E"; mkdir -p "$M"
   { printf -- '---\ntype: index\n---\n# Pendientes\n\n## Alta prioridad\n\n'
-    for i in $(seq 1 "$n"); do printf -- '- [ ] Viejo %s — _creado: %s_ — _id: p-%010d_\n' "$i" "$(dia 60)" "$i"; done
+    # Sin `seq`: el de BSD (macOS) cuenta hacia atras con `seq 1 0` y saca dos lineas.
+    local i=1; while [ "$i" -le "$n" ]; do printf -- '- [ ] Viejo %s — _creado: %s_ — _id: p-%010d_\n' "$i" "$(dia 60)" "$i"; i=$((i+1)); done
     for l in "$@"; do printf '%s\n' "$l"; done
     printf -- '\n## Media prioridad\n\n## Baja prioridad\n\n## Related\n'; } > "$M/_pendientes.md"
 }
@@ -90,8 +91,16 @@ chk "despues: calla" "" "$(aviso)"
 echo "== 6. session-start.sh: startup una vez al dia, compact no, Paperclip no =="
 P="$T/proj"; rm -rf "$P"; mkdir -p "$P"; M="$P/memory"; memoria 12
 H="$T/home"; mkdir -p "$H"
-ENC=$(printf '%s' "$P" | sed 's/[^A-Za-z0-9]/-/g'); mkdir -p "$H/.claude/projects/$ENC"
-printf '{"inicio": "2026-01-01"}' > "$H/.claude/projects/$ENC/.triage-aviso.json"
+# La carpeta de estado la calcula Python, como el hook: en Windows ve la ruta nativa (C:\\...) y un
+# `sed` sobre la ruta POSIX daria otra carpeta (platforms rojo en windows-latest, 2.132.0).
+HOME="$H" python3 - "$BIN" "$M" <<'PY'
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import tomados
+d = os.path.dirname(tomados.ruta_marcas(sys.argv[2])); os.makedirs(d, exist_ok=True)
+with open(os.path.join(d, ".triage-aviso.json"), "w", encoding="utf-8", newline="\n") as f:
+    json.dump({"inicio": "2026-01-01"}, f)
+PY
 correr() { local src="$1"; shift; printf '%s' "{\"cwd\":\"$P\",\"source\":\"$src\",\"hook_event_name\":\"SessionStart\"}" \
   | env "$@" HOME="$H" CLAUDE_PROJECT_DIR="$P" CLAUDE_PLUGIN_ROOT="$PLUGIN_ROOT" SKIP_CMD_INSTALL=1 bash "$BIN/session-start.sh" 2>/dev/null; }
 campo() { python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("hookSpecificOutput",{}).get("additionalContext","") if sys.argv[1]=="a" else d.get("systemMessage",""))' "$1"; }

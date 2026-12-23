@@ -86,7 +86,7 @@ def escribir_json(carpeta, nombre, datos):
     os.makedirs(carpeta, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=nombre + ".", suffix=".tmp", dir=carpeta)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             json.dump(datos, f, ensure_ascii=False)
         os.replace(tmp, os.path.join(carpeta, nombre))
     except BaseException:
