@@ -62,7 +62,7 @@ python3 "$JBIN/journal-compact.py" --memory-dir "$MEMORY_DIR"     # pending/ tie
 python3 "$JBIN/partir-learnings.py" --memory-dir "$MEMORY_DIR" --apply
 ```
 
-Di donde quedo el respaldo (`.journal/partir-learnings/<fecha>/`). Si la memoria esta en git, el commit
+Di donde quedo el respaldo (`.journal/partir-learnings/<fecha>/`). El proximo arranque de sesion pone al dia el puente de auto-memoria para que su `grep` mire tambien `memory/_learnings/` (solo si el puente tiene el texto de la plantilla; uno editado a mano no se toca). Si la memoria esta en git, el commit
 lleva `_learnings.md` y la carpeta `_learnings/`.
 
 Una version del plugin anterior a 2.132.0 en otra maquina no conoce los sub-indices: puede volver a

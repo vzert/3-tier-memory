@@ -659,9 +659,16 @@ fi
 # plantilla vieja; un puente editado a mano no se toca. Fail-open.
 if [ -f "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" ] && [ -n "$CLAUDE_PROJECT_DIR" ]; then
   _BRIDGE="$HOME/.claude/projects/$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')/memory/MEMORY.md"
-  if [ -f "$_BRIDGE" ] && [ "$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" "$_BRIDGE" 2>/dev/null)" = "ACTUALIZADO" ]; then
+  # Memoria partida (2.132.0): --partida hace que el grep del puente mire tambien memory/_learnings/.
+  _PARTIDA=""; [ -f "${MEMORY_DIR:-}/_learnings/quick-reference.md" ] && _PARTIDA="--partida"
+  _PUENTE_R=""; [ -f "$_BRIDGE" ] && _PUENTE_R=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" "$_BRIDGE" $_PARTIDA 2>/dev/null)
+  if [ "$_PUENTE_R" = "ACTUALIZADO" ]; then
     out "PUENTE ACTUALIZADO: $_BRIDGE ya no manda leer los indices Tier 2 enteros (usa /status-3t + grep). Copia: MEMORY.md.pre-2.64.2."
     human "MEMORIA: puente actualizado — ya no manda leer _pendientes.md ni _learnings.md enteros."
+    out ""
+  elif [ "$_PUENTE_R" = "ACTUALIZADO-PARTIDA" ]; then
+    out "PUENTE ACTUALIZADO: $_BRIDGE busca tambien en memory/_learnings/ (la memoria esta partida). Copia: MEMORY.md.pre-2.132.0."
+    human "MEMORIA: puente actualizado — el grep mira tambien memory/_learnings/."
     out ""
   fi
 fi

@@ -16,6 +16,9 @@ Una memoria entera sigue igual; una partida se lee y se escribe igual que la ent
 - `bin/learnings_layout.py`: donde vive cada seccion. Lo usan el compactador (`learning.add`, `update`,
   `patch`, `retire`), journal-emit, recall, rule-reinject, learnings-migracion, migrar-tier2,
   print-tier2-tamano, checkpoint-audit, find-dup-candidates y check-index-registration.
+- Puente de auto-memoria: en una memoria partida, `update-puente.py --partida` (lo pasa el arranque si existe
+  `_learnings/quick-reference.md`) cambia su `grep` para que mire tambien `memory/_learnings/*.md`. Solo el
+  texto exacto de la plantilla, con copia `MEMORY.md.pre-2.132.0`; en una memoria entera el puente no cambia.
 - Aviso `PARTIR-LEARNINGS` en el arranque cuando `_learnings.md` entero pasa de 60 lineas con texto y
   30 o mas son Quick Reference y Topic Files.
 - `test-learnings-subindices.sh` (42 asertos: la misma secuencia de eventos `learning.*` sobre una

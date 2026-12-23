@@ -1039,6 +1039,8 @@ caso "subidx: partir sin punteros"  partir-learnings.py    $SX $SXT "la entrada 
 caso "subidx: juntar duplica"       partir-learnings.py    $SX $SXT "Primera viva no se duplica" juntar-duplica
 caso "subidx: juntar filas duplica" partir-learnings.py    $SX $SXT "alfa sigue una sola vez" juntar-filas-duplica
 caso "subidx: reglas hasta related" session-start.sh       $SX $SXT "REGLAS CRITICAS no cuenta las vinetas de una seccion suelta" reglas-hasta-related
+caso "subidx: puente ignora partida" update-puente.py   $SX test-update-puente.sh "con --partida: imprime ACTUALIZADO-PARTIDA" puente-ignora-partida
+caso "subidx: arranque sin partida" session-start.sh   $SX test-update-puente.sh "arranque, memoria partida: avisa" arranque-sin-partida
 
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo

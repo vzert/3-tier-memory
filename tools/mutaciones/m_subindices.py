@@ -22,6 +22,9 @@ M = {
     "juntar-duplica": [("                    if not t or clave_qr(jc, t) in vistos:", "                    if not t:")],
     "juntar-filas-duplica": [("                         and re.search(r\"\\[\\[learnings/([^\\]|#]+)\", l).group(1) not in hay]",
                               "                         ]")],
+    # update-puente.py y su llamada en session-start.sh
+    "puente-ignora-partida": [("        elif partida and texto.count(NUEVO) == 1:", "        elif False:")],
+    "arranque-sin-partida": [('  _PARTIDA=""; [ -f "${MEMORY_DIR:-}/_learnings/quick-reference.md" ] && _PARTIDA="--partida"', '  _PARTIDA=""')],
     # session-start.sh
     "reglas-hasta-related": [("  LEARNINGS_COUNT=$(awk 'tolower($0) ~ /^## quick reference/ {d=1; next} /^## / {d=0} d && /^([0-9]+\\.|[-*] )/ {n++} END {print n+0}' \"$f\" 2>/dev/null)",
                               "  LEARNINGS_COUNT=$(sed -n '/## Quick Reference/,/## Related/p' \"$f\" 2>/dev/null | grep -cE '^([0-9]+\\.|[-*] )')")],
