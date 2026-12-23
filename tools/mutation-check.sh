@@ -573,6 +573,7 @@ caso "block de evento viejo"    journal-compact.py m_marcar_retomar.py $T "un ev
 caso "window deja la marca"     journal-compact.py m_marcar_retomar.py $T "window futura: sin _retomar" window-deja-marca
 caso "estado no aparca"         marcar-retomar.py m_marcar_retomar.py $T "bloqueado por quien y con su fecha" estado-no-aparca
 caso "estado pisa _revisar"     marcar-retomar.py m_marcar_retomar.py $T "y lo conserva" estado-pisa-revisar
+caso "dia contra hora"          marcar-retomar.py m_marcar_retomar.py test-revisar-hora.sh "mismo dia: bloquea y conserva la hora" dia-sin-hora
 caso "marca un bloqueado"       marcar-retomar.py m_marcar_retomar.py $T "sin _revisar: sin marca" marca-bloqueado
 caso "bloqueado vencido"        marcar-retomar.py m_marcar_retomar.py $T "_revisar pasado: se marca" bloqueado-vencido
 T=test-fecha-iso.sh

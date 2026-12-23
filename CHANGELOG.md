@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.132.1] - 2026-12-23
+`/checkpoint-3t` dice cuando poner hora en `_revisar`. La hora se acepta desde 2.123.0, pero la
+plantilla solo la nombraba al final de un parrafo largo, el comando de ejemplo mostraba solo la fecha
+y otra linea decia que `_revisar` no tiene hora. En un proyecto del autor, 3 de 206 fechas abiertas
+la llevaban.
+
+### Changed
+- `checkpoint-3t.md`, Step 3b: parrafo propio. La hora va solo si revisar antes no sirve, en hora
+  local de la maquina; si no importa, solo la fecha. Los ejemplos de `--revisar` la muestran como
+  opcional. Lo mismo en `checkpoint-3t-step8.md` y `triage-3t.md`.
+- La ayuda de `pendiente.block` en `journal-emit.py` la muestra, como `add` y `window`.
+
+### Fixed
+- `marcar-retomar.py`: con hora en el campo y solo el dia en `Esperando a <quien> (revisar F)` o
+  `Aparcado hasta F`, avisaba de una contradiccion y no aparcaba el pendiente. Ahora es la misma
+  fecha y conserva la hora del campo.
+
+### Tests
+- `test-revisar-hora.sh`, secciones 6 y 7.
+
 ## [2.131.0] - 2026-12-22
 `repair-dualwrite` leia como pendiente cualquier fila de tabla del mensual, tambien las de las
 tablas que algunas sesiones dejan debajo («Entregado esta sesion» con `Trabajo | Resultado |

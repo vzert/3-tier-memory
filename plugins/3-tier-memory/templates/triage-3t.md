@@ -122,8 +122,10 @@ python3 "$JBIN/journal-emit.py" --type pendiente.resolve --id p-xxxxxxxxxx \
 **4b. Ventanas** — el item se queda abierto pero gana su campo:
 
 ```bash
-python3 "$JBIN/journal-emit.py" --type pendiente.window --id p-xxxxxxxxxx --revisar YYYY-MM-DD
+python3 "$JBIN/journal-emit.py" --type pendiente.window --id p-xxxxxxxxxx --revisar "YYYY-MM-DD"
 ```
+
+Si revisar antes de cierta hora no sirve, ponla detras, en hora local: `--revisar "YYYY-MM-DD HH:MM"`.
 
 **4c. Correcciones** — uno por item aprobado como `corregir`, con el texto y la prioridad que el
 usuario aprobo en el Step 3 (si cambio alguno, el suyo, no el tuyo):
