@@ -133,6 +133,12 @@ import learnings_layout  # noqa: E402  (donde vive cada seccion de _learnings.md
 ruta_qr = learnings_layout.ruta_qr          # archivo del ## Quick Reference
 ruta_topics = learnings_layout.ruta_topics  # archivo de la tabla ## Topic Files
 
+
+def rel_mem(mem, path):
+    """Ruta relativa a memory/ con "/", para los motivos de cuarentena. En una memoria entera da
+    "_learnings.md", asi que esos textos no cambian."""
+    return os.path.relpath(path, mem).replace(os.sep, "/")
+
 STALE_SECONDS = 60
 POLL_SECONDS = 0.05
 REPLACE_RETRIES = 5  # Windows: antivirus/indexador pueden tener el .md abierto un instante
@@ -2733,7 +2739,7 @@ def comprobar_por_prefijo(lines, start, end, pp, propio, donde):
     return casan[0], n
 
 
-def quickref_a_quitar(ilines, qp, retirada_ya):
+def quickref_a_quitar(ilines, qp, retirada_ya, fname="_learnings.md"):
     """(s0, s1, indice) de la linea del Quick Reference a quitar, o None si no hay nada que quitar.
 
     Si la regla del topic ya estaba retirada (replay) y el prefijo no casa, la linea ya se quito:
@@ -2743,7 +2749,7 @@ def quickref_a_quitar(ilines, qp, retirada_ya):
     if not sec:
         if retirada_ya:
             return None
-        raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md y se pidio "
+        raise Quarantine(f"no-anchor: falta '## Quick Reference' en {fname} y se pidio "
                          "--quickref-prefix")
     s0, s1 = sec
     try:
@@ -2786,17 +2792,24 @@ def apply_learning_add(mem, p):
     if not os.path.isfile(ipath):
         raise Quarantine("no-index: _learnings.md no existe")
 
+    # Memoria partida (plan-learnings-subindices): la tabla vive en _learnings/topics.md y el Quick
+    # Reference en _learnings/quick-reference.md. Entera: los dos son ipath, como siempre.
+    tfpath, qpath = ruta_topics(mem), ruta_qr(mem)
+
     def asegurar_fila():
         """La fila del topic en '## Topic Files', si falta. True si la escribio."""
-        ilines = read_lines(ipath)
+        ilines = read_lines(tfpath)
         tkey = link_re("learnings/", topic)
-        if any(tkey.search(l) for l in ilines):
+        # Entera: basta un enlace al topic en cualquier parte de _learnings.md. Partida: en cualquiera
+        # de sus archivos, para que las dos formas decidan igual.
+        otros = [x for x in dict.fromkeys((ipath, qpath)) if x != tfpath and os.path.isfile(x)]
+        if any(tkey.search(l) for l in ilines) or any(tkey.search(l) for x in otros for l in read_lines(x)):
             return False
-        _, (hdr, sep, rows) = need_table(ilines, "## Topic Files", "_learnings.md")
+        _, (hdr, sep, rows) = need_table(ilines, "## Topic Files", rel_mem(mem, tfpath))
         at = (rows[-1] + 1) if rows else (sep + 1)
         ilines.insert(at, join_cells([title, f"[[learnings/{topic}]]", p.get("when") or ""]))
         bump_updated(ilines)
-        atomic_write(ipath, ilines)
+        atomic_write(tfpath, ilines)
         return True
 
     sup = p.get("supersedes")
@@ -2866,7 +2879,7 @@ def apply_learning_add(mem, p):
                 retiro = (hits[0], learning_marks.con_marca(tv, learning_marks.marca_canonica(
                     p.get("fecha") or today, "superada", nuevo_n, p.get("nota") or "")))
             if qp:
-                quitar_qr = quickref_a_quitar(read_lines(ipath), qp, retirada_ya)
+                quitar_qr = quickref_a_quitar(read_lines(qpath), qp, retirada_ya, rel_mem(mem, qpath))
         if retiro:
             rewrite_rule(lines, retiro[0], related, retiro[1], f"learnings/{topic}.md")
         if existe is None:
@@ -2907,11 +2920,17 @@ def apply_learning_add(mem, p):
 
     q = normalize_text(p.get("quickref") or "")
     if q or quitar_qr:
-        ilines = read_lines(ipath)
+        ilines = read_lines(qpath)
         qchanged = False
+        if quitar_qr:
+            # p-da4b39dde0, parte 1 (2.62.1): el indice se calculo ANTES de asegurar_fila, y en una memoria entera la
+            # fila nueva entra en el mismo archivo por encima del Quick Reference: con el indice viejo
+            # se borraba la linea de arriba de la que tocaba. Se vuelve a buscar sobre lo de hoy (ya
+            # se valido arriba, antes de escribir nada, asi que aqui no puede ir a cuarentena nueva).
+            quitar_qr = quickref_a_quitar(ilines, qp, retirada_ya, rel_mem(mem, qpath))
         sec = section_bounds(ilines, "## Quick Reference")
         if q and not sec:
-            raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md "
+            raise Quarantine(f"no-anchor: falta '## Quick Reference' en {rel_mem(mem, qpath)} "
                              "(la regla ya quedo en el topic file; agrega el Quick Ref a mano)")
         # El maximo se toma ANTES de quitar la linea vieja: si era la ultima, la version corta nueva
         # reutilizaria su numero, y un numero no se reutiliza (I1).
@@ -2930,7 +2949,7 @@ def apply_learning_add(mem, p):
                 qchanged = True
         if qchanged:
             bump_updated(ilines)
-            atomic_write(ipath, ilines)
+            atomic_write(qpath, ilines)
             changed = True
     return changed
 
@@ -3366,13 +3385,13 @@ def apply_learning_patch(mem, p):
     _learnings.md (las legacy de vinetas). Ver el comentario de PROHIBIDO_EN_TROZO."""
     viejo, nuevo = p["viejo"], p["nuevo"]
     if p.get("quickref_prefix"):
-        path = os.path.join(mem, "_learnings.md")
-        if not os.path.isfile(path):
+        if not os.path.isfile(os.path.join(mem, "_learnings.md")):
             raise Quarantine("no-index: _learnings.md no existe")
+        path = ruta_qr(mem)                    # partida: _learnings/quick-reference.md
         lines = read_lines(path)
         sec = section_bounds(lines, "## Quick Reference")
         if not sec:
-            raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md")
+            raise Quarantine(f"no-anchor: falta '## Quick Reference' en {rel_mem(mem, path)}")
         start, end = sec
         prefix, donde = p["quickref_prefix"], "'## Quick Reference'"
     elif p.get("seccion"):
@@ -3495,11 +3514,12 @@ def apply_learning_update(mem, p):
 
     q = normalize_text(p.get("quickref") or "")
     qregla = (p.get("quickref_regla") or "").strip()
+    qpath = ruta_qr(mem)                       # partida: _learnings/quick-reference.md
     if q or qregla:
-        ilines = read_lines(ipath)
+        ilines = read_lines(qpath)
         sec = section_bounds(ilines, "## Quick Reference")
         if not sec:
-            raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md")
+            raise Quarantine(f"no-anchor: falta '## Quick Reference' en {rel_mem(mem, qpath)}")
         s0, s1 = sec
         if qregla:
             comprobar_regla_qr(mem, qregla)
@@ -3516,17 +3536,18 @@ def apply_learning_update(mem, p):
         if normalize_text(final) != normalize_text(viejo):
             rewrite_rule(ilines, i, s1, final, "'## Quick Reference'")
             bump_updated(ilines)
-            atomic_write(ipath, ilines)
+            atomic_write(qpath, ilines)
             changed = True
 
     title = normalize_text(p.get("title") or "")
     when = p.get("when") or ""
     if title or when:
-        ilines = read_lines(ipath)
+        tfpath = ruta_topics(mem)              # partida: _learnings/topics.md
+        ilines = read_lines(tfpath)
         hit = find_topic_row(ilines, topic)
         if hit is None:
             raise Quarantine(f"no-anchor: no hay fila de [[learnings/{topic}]] en '## Topic Files' "
-                             f"de _learnings.md")
+                             f"de {rel_mem(mem, tfpath)}")
         cells = pad(split_cells(ilines[hit]), 3)
         new = list(cells)
         if title:
@@ -3536,7 +3557,7 @@ def apply_learning_update(mem, p):
         if new != cells:
             ilines[hit] = join_cells(new)
             bump_updated(ilines)
-            atomic_write(ipath, ilines)
+            atomic_write(tfpath, ilines)
             changed = True
 
     lv = p.get("last_verified") or ""
@@ -3674,11 +3695,12 @@ def apply_learning_retire(mem, p):
     qp = normalize_text(p.get("quickref_prefix") or "")
     quitar = None
     ilines = None
+    qpath = ruta_qr(mem)                       # partida: _learnings/quick-reference.md
     if qp:
         if not os.path.isfile(ipath):
             raise Quarantine("no-index: _learnings.md no existe")
-        ilines = read_lines(ipath)
-        quitar = quickref_a_quitar(ilines, qp, ya)
+        ilines = read_lines(qpath)
+        quitar = quickref_a_quitar(ilines, qp, ya, rel_mem(mem, qpath))
     changed = False
     if nuevo is not None:
         if bloqueo:
@@ -3692,7 +3714,7 @@ def apply_learning_retire(mem, p):
     if quitar:
         del ilines[quitar[2]]
         bump_updated(ilines)
-        atomic_write(ipath, ilines)
+        atomic_write(qpath, ilines)
         changed = True
     return changed
 
@@ -5162,6 +5184,8 @@ MENSUAL_RE = re.compile(r"^\d{4}-\d{2}\.md$")
 def indices_protegidos(mem):
     """Los ficheros que pertenecen al compactador. Mismo conjunto que journal-guard.sh."""
     out = [n for n in INDICES_FIJOS if os.path.isfile(os.path.join(mem, n))]
+    # Sub-indices de una memoria partida (plan-learnings-subindices): los escribe el compactador igual.
+    out += [r for r in (learnings_layout.QR_REL, learnings_layout.TOPICS_REL) if os.path.isfile(os.path.join(mem, r))]
     d = os.path.join(mem, "pendientes")
     if os.path.isdir(d):
         out += [f"pendientes/{n}" for n in sorted(os.listdir(d)) if MENSUAL_RE.match(n)]

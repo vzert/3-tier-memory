@@ -99,6 +99,10 @@ drift_gate_check() {
   for _n in _pendientes.md _learnings.md _session-index.md _plans-index.md _research-index.md; do
     [ -f "$MEMORY_DIR/$_n" ] && _P+=("$_n")
   done
+  # Sub-indices de una memoria partida (plan-learnings-subindices), en el orden de indices_protegidos.
+  for _n in _learnings/quick-reference.md _learnings/topics.md; do
+    [ -f "$MEMORY_DIR/$_n" ] && _P+=("$_n")
+  done
   for _f in "$MEMORY_DIR"/pendientes/[0123456789][0123456789][0123456789][0123456789]-[0123456789][0123456789].md; do
     [ -f "$_f" ] && _P+=("pendientes/${_f##*/}")
   done

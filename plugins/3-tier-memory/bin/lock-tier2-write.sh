@@ -37,7 +37,7 @@ RAW=$(cat)
 # Fast path: substring-test the raw JSON before spawning any subprocess. The overwhelming
 # majority of Write/Edit calls never touch a Tier-2 file — pay zero jq/subshell cost for those.
 case "$RAW" in
-  *_pendientes.md*|*_session-index.md*|*_learnings.md*|*_plans-index.md*|*_research-index.md*) ;;
+  *_pendientes.md*|*_session-index.md*|*_learnings.md*|*_learnings/quick-reference.md*|*_learnings/topics.md*|*_plans-index.md*|*_research-index.md*) ;;
   *) exit 0 ;;
 esac
 
@@ -51,6 +51,8 @@ TOOL_USE_ID=$(printf '%s' "$RAW" | jq -r '.tool_use_id // empty' 2>/dev/null)
 BASENAME=$(basename "$FILE_PATH")
 case "$BASENAME" in
   _pendientes.md|_session-index.md|_learnings.md|_plans-index.md|_research-index.md) ;;
+  # sub-indices de una memoria partida (plan-learnings-subindices): solo dentro de _learnings/
+  quick-reference.md|topics.md) case "$FILE_PATH" in */_learnings/"$BASENAME") ;; *) exit 0 ;; esac ;;
   *) exit 0 ;;
 esac
 
