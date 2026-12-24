@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.135.1] - 2026-12-23
+El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas las suites.
+
+### Fixed
+- `tools/run-tests.sh`: una corrida dentro de un sandbox ya no borra de la cola el turno vivo de una
+  corrida del anfitrion (`p-63114252e4`, limite escrito en el PR #132). Cada turno guarda, como el
+  candado, el espacio de pids de quien lo saco (`ns`), y se juzga con la misma regla:
+  - Desde el anfitrion, un turno de un sandbox se busca en `/proc` por su espacio y su pid de dentro:
+    si esta, sigue en la cola; si no, se borra. Antes el turno de un sandbox muerto podia quedarse.
+  - Desde un sandbox, un turno de otro espacio, o sin `ns` (de una version vieja), va delante y no se
+    borra nunca. Con el candado libre se salta tras `RUN_TESTS_COLA_PACIENCIA` vueltas, como a uno
+    parado.
+  - Un turno que alguien borro vuelve con su espacio y su hora; antes volvia vacio.
+
+### Tests
+- `tools/test-run-tests.sh`: lector en un sandbox con un turno vivo del anfitrion (con y sin `ns`),
+  lector en el anfitrion con turnos de dos sandboxes (con `/proc` propio y con el del anfitrion), vivos
+  y muertos. Con el `run-tests.sh` de 2.134.1 caen 8 asertos.
+- `tools/mutation-check.sh`: seis mutaciones nuevas; «cola: muerto frena» apunta a la linea nueva.
+
+### Limites
+- Una corrida de una version vieja dentro de un sandbox sigue borrando turnos del anfitrion; el dueno
+  vivo vuelve a crear el suyo en la vuelta siguiente, con su misma llegada.
+- Si solo hay corridas dentro de sandboxes, el turno de un sandbox muerto lo salta cada una tras su
+  paciencia (30 vueltas); lo borra la siguiente corrida del anfitrion.
+
 ## [2.135.0] - 2026-12-23
 Un prompt de retomar de OTRO hilo ya no sale al final del turno como si la sesion hubiera cerrado.
 En la sesion f4583cc3 (otro proyecto, 2026-12-09) el agente imprimio con `print-como-retomar.py | head -5`
