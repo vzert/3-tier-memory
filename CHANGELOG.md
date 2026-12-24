@@ -26,6 +26,35 @@ El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas
 - Si solo hay corridas dentro de sandboxes, el turno de un sandbox muerto lo salta cada una tras su
   paciencia (30 vueltas); lo borra la siguiente corrida del anfitrion.
 
+## [2.135.0] - 2026-12-23
+Un prompt de retomar de OTRO hilo ya no sale al final del turno como si la sesion hubiera cerrado.
+En la sesion f4583cc3 (otro proyecto, 2026-12-09) el agente imprimio con `print-como-retomar.py | head -5`
+la ficha de traspaso de otro hilo, solo para revisarla. El hook de cierre vio el snippet en la
+salida de la herramienta, no en la respuesta, y bloqueo el turno hasta que el agente lo pego al
+final con la cabecera «🔁 Siguiente sesión — copia y pega». el usuario lee esa cabecera como «este
+agente termino»: cerro la sesion con su fase 5 abierta (decisiones d141-d144).
+
+### Fixed
+- `checkpoint-close-guard.sh` ya no exige pegar el snippet de una ficha con `status: traspaso` en
+  el frontmatter, ni el de una ficha sellada con el `session_id` de otra sesion. Una ficha sin sello
+  sigue contando: no se sabe de quien es.
+- `print-como-retomar.py` elige la cabecera por modo: `🔁 Siguiente sesión — copia y pega:` solo con
+  `--cierre`; sin el, `📋 Prompt de retomar (consulta) — esta sesión sigue abierta:`; una ficha de
+  traspaso siempre `↪️ Prompt de OTRO hilo (traspaso) — esta sesión sigue abierta, no la cierres:`.
+  La forma de una linea: `🔁 Como retomar:` solo con `--cierre`; si no, `📋 Prompt de retomar
+  (consulta; esta sesión sigue abierta):` o `↪️ Prompt de OTRO hilo (traspaso; …):`. Fuera del
+  cierre ninguna forma dice «Como retomar» ni «Siguiente sesión»: el supervisor lookout
+  (`retomar.py`) toma esas frases como el bloque de cierre del agente y con el jubila o releva la
+  pestaña. La palabra de estado sigue justo tras los dos puntos.
+- Step 8b de `/checkpoint-3t` corre el script con `--cierre`. El hook recalcula el snippet con el
+  mismo modo (con `--cierre` solo en un turno de `/checkpoint-3t`) y lo pide asi en su aviso.
+
+### Tests
+- `test-print-como-retomar.sh` seccion G: los tres modos, traspaso en una linea, `status:` fuera
+  del frontmatter no cuenta.
+- `test-checkpoint-close-guard.sh`: el incidente (no bloquea), la misma ficha sin traspaso (bloquea),
+  ficha sellada con esta sesion (bloquea) y con otra (no bloquea), y el modo que pide el aviso.
+
 ## [2.134.1] - 2026-12-23
 `/checkpoint-3t` dice cuando poner hora en `_revisar`. La hora se acepta desde 2.123.0, pero la
 plantilla solo la nombraba al final de un parrafo largo, el comando de ejemplo mostraba solo la fecha

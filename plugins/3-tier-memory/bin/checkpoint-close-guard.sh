@@ -123,7 +123,7 @@ def es_prompt_real(r):
 
 
 SCRIPT_RETOMAR = "print-como-retomar.py"
-_RE_MENCION = re.compile(r"print-como-retomar\.py[\"']?\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
+_RE_MENCION = re.compile(r"print-como-retomar\.py[\"']?\s+(?:--cierre\s+)?(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
 _RE_PYTHON = re.compile(r"^python(?:3(?:\.\d+)?)?(?:\.exe)?$")
 _RE_ASIGNA = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # Palabras de shell que pueden ir delante del programa de un segmento (`for …; do python3 …`).
@@ -180,6 +180,9 @@ def invocaciones_retomar(cmd):
             j += 1
         # Sin argumento no es una invocacion: el script exige la ficha. Asi `print-como-retomar.py`
         # entre comillas invertidas en la prosa de un commit no abre un segmento falso.
+        # `--cierre` (2.135.0) es el modo del script, no la ficha: la ficha va despues.
+        while k is not None and k < len(toks) and toks[k] == "--cierre":
+            k += 1
         if k is not None and k < len(toks) and not sep(toks[k]):
             out.append(toks[k])
         while i < len(toks) and not sep(toks[i]):
@@ -708,6 +711,30 @@ if ids_cambiados or ids_a_ciegas:
             ult_disparo = max(ult_disparo, idx_cambio)
             fichas.append(f)
 fichas = [f for f in fichas if f and os.path.isfile(f)]
+
+
+# 2.135.0 (sesion f4583cc3 de otro proyecto, 2026-12-09): el agente corrio print-como-retomar.py sobre la
+# ficha de TRASPASO de otro hilo (`status: traspaso`, la escribio el mismo para migrar el hilo) solo
+# para revisarla; este guardia le exigio pegar ese snippet al final del turno con la cabecera
+# «Siguiente sesion», el usuario lo leyo como «este agente termino» y cerro la sesion con su fase 5
+# abierta. El snippet de una ficha de traspaso, o de una ficha sellada con el `session_id` de OTRA
+# sesion, no es el cierre de esta sesion: no se exige pegarlo. Una ficha sin sello sigue contando
+# (no se sabe de quien es: un aviso de mas, nunca uno de menos).
+def ajena_o_traspaso(ruta):
+    try:
+        cabeza = open(ruta, encoding="utf-8").read(2000)
+    except Exception:
+        return False
+    fm = re.match(r"---\s*\n([\s\S]*?)\n---", cabeza)
+    if not fm:
+        return False
+    if re.search(r"(?m)^status:\s*['\"]?traspaso['\"]?\s*$", fm.group(1)):
+        return True
+    m = re.search(r"(?m)^session_id:\s*(\S+)\s*$", fm.group(1))
+    return bool(m and SID and m.group(1) != SID)
+
+
+fichas = [f for f in fichas if not ajena_o_traspaso(f)]
 # Step 8b real (p-e1799cd04c): `python3 "$JBIN/print-como-retomar.py" "$SESSION_FILE"`. resolver() no
 # expande la variable y, si la ficha se escribio en un turno anterior (Step 2 antes de una respuesta
 # del usuario), el turno de Step 8b quedaba sin ficha y el guard entero callaba (el pendiente cita 9
@@ -728,11 +755,11 @@ def sin_sello_con_retomar(ruta):
 if con_variable:
     _propias = [f for f in (resolver(r, cwd) for r in reversed(fichas_sesion)) if f and os.path.isfile(f)]
     f = next((f for f in _propias if de_esta_sesion(f)), None) \
-        or next((f for f in _propias if sin_sello_con_retomar(f)), None)
+        or next((f for f in _propias if sin_sello_con_retomar(f) and not ajena_o_traspaso(f)), None)
     if f:
         fichas.append(f)
 if not fichas:
-    fichas = [f for f in escritas[-1:] if f and os.path.isfile(f)]
+    fichas = [f for f in escritas[-1:] if f and os.path.isfile(f) and not ajena_o_traspaso(f)]
 # Un /checkpoint-3t sin ficha reconocida: la plantilla manda NO pegar el snippet hasta que este hook
 # pida la revision, asi que callar aqui es dejar al usuario sin el. Pasa si el script corre dentro de un
 # bucle (`for s in print-como-retomar …; do python3 $J/$s.py $F`) o si un segundo checkpoint actualiza
@@ -781,7 +808,7 @@ def ficha_por_sello():
 
 if por_checkpoint and not fichas:
     _f = ficha_por_sello()
-    if _f:
+    if _f and not ajena_o_traspaso(_f):
         fichas = [_f]
 # ---- F2 del plan de hilos (H6, 2.73.0) ----------------------------------------------------------
 # (1) Una vez por checkpoint (p-c42ead8e3d, p-66dd0052b6). Un mensaje inyectado (teammate,
@@ -1069,7 +1096,7 @@ COLA_MAX = 300
 # exige tambien esas cabeceras; en una ficha anterior, la respuesta se escribio con el formato viejo
 # y solo se exige el contenido (las cabeceras se quitan y el `🔁 ` delante de la linea del caso 5).
 CORTE_CAPAS = "2026-10-01"
-EMOJIS = ("🔁", "🔔", "➕", "🗓️")
+EMOJIS = ("🔁", "🔔", "➕", "🗓️", "📋", "↪️")
 
 
 def pregunta_final(texto):
@@ -1210,13 +1237,17 @@ def revisar(ficha):
         problemas.append(pref + "`## Como retomar` de la ficha sigue con su placeholder: Step 8 no corrio.")
     elif sec is not None:
         try:
-            r = subprocess.run([sys.executable, os.path.join(BIN, "print-como-retomar.py"), ficha],
+            # Mismo modo que el agente: en un turno de /checkpoint-3t, Step 8b corre con `--cierre`
+            # (cabecera «🔁 Siguiente sesion»); fuera de el, sin modo (cabecera de consulta).
+            r = subprocess.run([sys.executable, os.path.join(BIN, "print-como-retomar.py")]
+                               + (["--cierre"] if por_checkpoint else []) + [ficha],
                                capture_output=True, text=True, timeout=20)
             salida = r.stdout if r.returncode == 0 else ""
         except Exception:
             salida = ""
         esperado = exigidas(salida, nueva)
-        cmd = f"`python3 \"{BIN}/print-como-retomar.py\" \"{ficha}\"`"
+        _modo = "--cierre " if por_checkpoint else ""
+        cmd = f"`python3 \"{BIN}/print-como-retomar.py\" {_modo}\"{ficha}\"`"
         if esperado and (diferido and not reentrante):
             reclamar(f"la salida de {cmd}", esperado, salida, 1)
         elif esperado and diferido and reentrante and not falta(esperado, base):
@@ -1229,7 +1260,7 @@ def revisar(ficha):
                 problemas.append(pref +
                     f"El snippet `Como retomar` no esta en tu respuesta ({n} de {len(esperado)} lineas "
                     "faltan). Solo lo viste tu en la salida de una herramienta. Corre "
-                    f"`python3 \"$JBIN/print-como-retomar.py\" \"{ficha}\"` y pega su salida tal cual.")
+                    f"`python3 \"$JBIN/print-como-retomar.py\" {_modo}\"{ficha}\"` y pega su salida tal cual.")
 
     # 1-bis. El bloque de pendiente (Step 8e): lo que print-pendiente-opcional.py imprime AHORA desde
     # `_pendientes.md` — desde 2.44.0, 🔔 el que vence hoy (la capa ➕ se quito en 2.70.0). Se genera
