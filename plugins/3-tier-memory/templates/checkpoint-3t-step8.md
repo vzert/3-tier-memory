@@ -597,12 +597,21 @@ sellaba. No ligues a mano lo que este script ya liga.
 **8b. Imprimir al terminal — corre el script, no redactes el bloque otra vez**:
 
 ```bash
-python3 "$JBIN/print-como-retomar.py" "$SESSION_FILE"
+python3 "$JBIN/print-como-retomar.py" --cierre "$SESSION_FILE"
 ```
 
 Pasa la ruta de la ficha escrita en el comando, y corre el script por su nombre, no dentro de un bucle
 (`for s in …; do python3 $J/$s.py`): el hook de cierre lee ese comando para saber que ficha revisar.
 Si el usuario te escribe y la revision del cierre nunca llego, pega el cierre antes de contestar.
+
+**`--cierre` solo aqui (2.135.0).** Con `--cierre` la cabecera es `🔁 Siguiente sesión — copia y
+pega:`, y el usuario la lee como «este agente termino, puedo cerrarlo». Solo Step 8b de un
+`/checkpoint-3t`, sobre la ficha de ESTA sesion, la lleva. Cualquier otra impresion (revisar una
+ficha, rehacer el snippet tras cerrar un pendiente) va sin `--cierre` y sale con
+`📋 Prompt de retomar (consulta) — esta sesión sigue abierta:`. Una ficha con `status: traspaso`
+sale siempre con `↪️ Prompt de OTRO hilo (traspaso) — esta sesión sigue abierta, no la cierres:`, y
+el hook de cierre no exige pegarla (sesion f4583cc3, 2026-12-09: un snippet de traspaso pegado al
+final como «Siguiente sesion» hizo que el usuario cerrara un agente con trabajo abierto).
 
 **Cuando lo pegas (2.43.0).** En un turno de `/checkpoint-3t` **no pegues todavia** la salida de
 8b, ni la de 8e, ni la de 8c. Corre el script igual: comprueba que 8a lleno la seccion. Termina el
@@ -622,7 +631,7 @@ cierre (🔁 8b, 🔔 8e y 🗓️ 8c, en ese orden) va seguido y al final de tu
 correcto por ti — `🔁 Como retomar: <estado> — …` en una linea si el caso 5 aplica (`Aparcado
 hasta`, `Esperando a`, `Lo lleva otra sesión` o `Ninguno`, con la palabra justo tras los dos
 puntos); si no, la
-cabecera `🔁 Siguiente sesión — copia y pega:` y el snippet dentro de un fence ``` — leyendo el
+cabecera `🔁 Siguiente sesión — copia y pega:` (con `--cierre`) y el snippet dentro de un fence ``` — leyendo el
 MISMO `## Como retomar` que acabas de escribir en 8a. No existe una segunda redaccion que pueda
 divergir de la primera, porque no hay una segunda redaccion: hay una lectura.
 
