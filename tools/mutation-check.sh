@@ -1116,6 +1116,13 @@ caso_tools "ns: latido no limpia"      run-tests.sh m_run_tests.py test-run-test
 caso_tools "ns: sin aviso a mano"     run-tests.sh m_run_tests.py test-run-tests.sh "y dice como quitarlo a mano" sin-aviso-a-mano
 caso_tools "ns: suelta sin ns"        run-tests.sh m_run_tests.py test-run-tests.sh "al morir esperando, no borra el candado ajeno" suelta-sin-ns
 caso_tools "ns: sin latido"           run-tests.sh m_run_tests.py test-run-tests.sh "y su latido" sin-latido
+# p-63114252e4: los turnos de la cola llevan su espacio de pids.
+caso_tools "turno ns: no lo guarda" run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que espera guarda su espacio de pids en su turno" turno-ns-sin-escribir
+caso_tools "turno ns: ignorado" run-tests.sh m_run_tests.py test-run-tests.sh "desde un sandbox, el turno vivo de una corrida del anfitrion sigue en la cola" turno-ns-ignorado
+caso_tools "turno ns: el del candado" run-tests.sh m_run_tests.py test-run-tests.sh "el turno vivo de una corrida de un sandbox sigue en la cola del anfitrion" turno-ns-del-candado
+caso_tools "turno ns: muerto frena" run-tests.sh m_run_tests.py test-run-tests.sh "el turno de una corrida muerta de un sandbox no frena al anfitrion" turno-ns-muerto-espera
+caso_tools "turno ns: compara hora" run-tests.sh m_run_tests.py test-run-tests.sh "y el de un sandbox con el /proc del anfitrion" turno-ns-compara-hora
+caso_tools "turno ns: vuelve vacio" run-tests.sh m_run_tests.py test-run-tests.sh "un turno borrado vuelve con su espacio de pids y su hora" turno-vuelve-vacio
 # 2026-10-28: la cola de turnos por orden de llegada y los avisos de quien espera.
 caso_tools "cola: sin cola"         run-tests.sh m_run_tests.py test-run-tests.sh "quien llego despues no toma el candado libre" sin-cola
 caso_tools "cola: muerto frena"     run-tests.sh m_run_tests.py test-run-tests.sh "el turno de una corrida muerta no frena la cola" turno-muerto-vivo
