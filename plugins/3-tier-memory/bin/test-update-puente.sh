@@ -97,5 +97,37 @@ arranque > "$T/o3"
 chk "editado a mano: sin aviso" "0" "$(grep -c 'PUENTE ACTUALIZADO' "$T/o3")"
 chk "editado a mano: mismo contenido" "$H" "$(hash "$AUTO/MEMORY.md")"
 
+echo "== 5. memoria partida (2.134.0): el grep del puente mira tambien memory/_learnings/ =="
+NUEVO_1='1. Run `/status-3t` — counts of open action items, plus the ones due. Do NOT read `memory/_pendientes.md` or `memory/_learnings.md` whole: they grow without limit'
+NUEVO_2='2. Look things up with `grep -i "<term>" memory/_pendientes.md memory/_learnings.md` — consult before making changes'
+G="$T/p1.md"; puente "$G" "$NUEVO_1" "$NUEVO_2"; HG=$(hash "$G")
+chk "sin --partida: el puente nuevo no cambia" "" "$(python3 "$BIN/update-puente.py" "$G")"
+chk "sin --partida: mismo contenido" "$HG" "$(hash "$G")"
+cp "$G" "$T/p1.orig"
+chk "con --partida: imprime ACTUALIZADO-PARTIDA" "ACTUALIZADO-PARTIDA" "$(python3 "$BIN/update-puente.py" "$G" --partida)"
+chk "la linea 2 busca en memory/_learnings/" "1" "$(grep -c '^2\. Look things up with `grep -i "<term>" memory/_pendientes.md memory/_learnings.md memory/_learnings/\*.md 2>/dev/null`' "$G")"
+chk "la linea 1 no cambia" "1" "$(grep -cxF "$NUEVO_1" "$G")"
+chk "el resto queda igual" "$(grep -v '^2\. ' "$T/p1.orig" | hash_)" "$(grep -v '^2\. ' "$G" | hash_)"
+chk "copia MEMORY.md.pre-2.134.0 identica al de antes" "$(hash "$T/p1.orig")" "$(hash "$T/MEMORY.md.pre-2.134.0")"
+chk "segunda corrida: no escribe" "" "$(python3 "$BIN/update-puente.py" "$G" --partida)"
+V="$T/p2.md"; puente "$V" "$VIEJO_1" "$VIEJO_2"
+chk "puente viejo con --partida: salta directo al texto partido" "ACTUALIZADO" "$(python3 "$BIN/update-puente.py" "$V" --partida)"
+chk "y su linea 2 busca en memory/_learnings/" "1" "$(grep -c 'memory/_learnings/\*.md' "$V")"
+# El comando del puente, tal cual, en una memoria partida y en una entera.
+cmd=$(sed -n 's/^2\. Look things up with `\(.*\)` — consult.*/\1/p' "$G" | sed 's/<term>/palabraclave/')
+MP="$T/mp"; mkdir -p "$MP/memory/_learnings"; printf -- '# P\n' > "$MP/memory/_pendientes.md"; printf -- '# L\n' > "$MP/memory/_learnings.md"
+printf -- '1. **palabraclave** — en el sub-indice\n' > "$MP/memory/_learnings/quick-reference.md"
+chk "el grep del puente encuentra lo del sub-indice" "1" "$(cd "$MP" && bash -c "$cmd" | grep -c 'quick-reference.md')"
+ME="$T/me"; mkdir -p "$ME/memory"; printf -- '# P\npalabraclave\n' > "$ME/memory/_pendientes.md"; printf -- '# L\n' > "$ME/memory/_learnings.md"
+chk "y en una memoria entera no escupe errores" "" "$(cd "$ME" && bash -c "$cmd" 2>&1 >/dev/null)"
+# Extremo a extremo: el arranque pasa --partida solo si la memoria esta partida.
+puente "$AUTO/MEMORY.md" "$NUEVO_1" "$NUEVO_2"
+arranque > "$T/o4"
+chk "arranque, memoria entera: el puente nuevo no cambia" "0" "$(grep -c 'memory/_learnings/' "$AUTO/MEMORY.md")"
+mkdir -p "$P/memory/_learnings"; printf -- '---\ntype: index\n---\n# QR\n\n## Quick Reference\n\n1. **x** — y\n' > "$P/memory/_learnings/quick-reference.md"
+arranque > "$T/o5"
+chk "arranque, memoria partida: avisa" "1" "$(grep -c 'busca tambien en memory/_learnings/' "$T/o5")"
+chk "arranque, memoria partida: el puente busca en memory/_learnings/" "1" "$(grep -c 'memory/_learnings/\*.md' "$AUTO/MEMORY.md")"
+
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

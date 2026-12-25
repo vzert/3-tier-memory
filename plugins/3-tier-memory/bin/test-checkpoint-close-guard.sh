@@ -311,7 +311,7 @@ open(out, "w", encoding="utf-8").write("\n".join(json.dumps(r) for r in R) + "\n
 PYT
 chk "bloquea por la segunda ficha del mismo comando" "1" "$(corre "$T/t.jsonl" false - | grep -c 'recordatorios de calendario no estan')"
 
-# 2.120.0 (d226): fuera de un turno de /checkpoint-3t, cerrar/caducar/bloquear un pendiente que cita
+# 2.136.0 (d226): fuera de un turno de /checkpoint-3t, cerrar/caducar/bloquear un pendiente que cita
 # el snippet ya no bloquea: deja un aviso de una linea (systemMessage). `avisa` da "<avisos> <bloqueos>".
 avisa() { printf '%s %s' "$(printf '%s' "$1" | grep -c 'que ya cambiaste de estado (cerrado, caducado o bloqueado); actualiza su')" "$(bloquea "$1")"; }
 echo "== 2.33.1 (p-c72a33ae7a), caso REAL: se cierra un pendiente que el snippet cita y el snippet no se rehace =="
@@ -369,12 +369,12 @@ O=$(corre "$T/t.jsonl" false -)
 chk "turno real fuera del checkpoint: avisa sin bloquear" "1 0" "$(avisa "$O")"
 chk "el aviso nombra el id cerrado que sigue en el snippet" "1" "$(printf '%s' "$O" | grep -c 'cita p-477bb60303, que ya cambiaste de estado')"
 
-echo "== 2.120.0 (d226): el mismo cierre DENTRO de un turno de /checkpoint-3t sigue bloqueando =="
+echo "== 2.136.0 (d226): el mismo cierre DENTRO de un turno de /checkpoint-3t sigue bloqueando =="
 TX2_SKILL=1 tx2 "$T/t.jsonl" "$FX2/comando-resolve.txt" "$FX2/respuesta-tras-el-push.txt"
 O=$(corre "$T/t.jsonl" false -)
 chk "en el checkpoint: bloquea" "1" "$(bloquea "$O")"
 chk "en el checkpoint: sin el aviso de una linea" "0" "$(printf '%s' "$O" | grep -c 'que ya cambiaste de estado (cerrado, caducado o bloqueado); actualiza su')"
-echo "== 2.120.0 (d226): fuera del checkpoint, el texto del bloqueo no dice «antes de terminar» =="
+echo "== 2.136.0 (d226): fuera del checkpoint, el texto del bloqueo no dice «antes de terminar» =="
 chk "la plantilla del bloqueo elige el final segun el checkpoint" "2" "$(grep -c 'if por_checkpoint else \"y luego sigue con tu tarea' "$HOOK")"
 
 echo "== control: el mismo turno, pero la ficha ya corregida y el snippet nuevo pegado =="
@@ -2080,18 +2080,32 @@ chk "el verbo en el nombre del servidor no cuenta (mcp__deploy-bot__status)" "0"
 chk "un MCP de escritura fallido: no es trabajo" "0" "$(cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue mcperr:mcp__chatbase__chatbase_update_source txt:ok; h6 "$(corre "$T/h.jsonl" false -)")"
 # Opcion B (decision del supervisor, 2.99.0): un MCP sin verbo conocido se lee por su entrada.
 CF=mcp__plugin_cloudflare_cloudflare-api__execute
-chk "un execute generico con method POST: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method: \\\"POST\\\", path: '/zones/z/dns_records', body: {}})\"}")"
-chk "un execute generico con method DELETE: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({ method: 'DELETE', path: '/zones/z/dns_records/r' })\"}")"
-chk "un execute generico con method GET: no es trabajo" "0" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method:\\\"GET\\\", path:\\\"/zones\\\"})\"}")"
-chk "un execute generico con POST a GraphQL (lectura): no es trabajo" "0" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}})\"}")"
-chk "GraphQL y despues un PUT en la misma llamada: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => { await cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}}); const pad = '$(printf 'x%.0s' $(seq 1 300))'; await cloudflare.request({method: 'PUT', path: '/zones/z/settings/ssl', body: {}}) }\"}")"
-chk "n8n execute_workflow: avisa siempre" "1" "$(caso_h6 mcpin:"mcp__n8n-zap__execute_workflow|{\"workflowId\": \"w1\", \"executionMode\": \"manual\"}")"
-chk "un MCP de lectura con method POST en la entrada: sigue sin contar" "0" "$(caso_h6 mcpin:"mcp__x__get_report|{\"method\": \"POST\"}")"
+# El JSON va en variables y no dentro de "$(…)": el bash 3.2 de macOS entregaba roto un texto con
+# comillas escapadas anidado en la sustitucion (platforms en main tras 2.99.0, 2.107.0).
+J_POST="{\"code\": \"async () => cloudflare.request({method: \\\"POST\\\", path: '/zones/z/dns_records', body: {}})\"}"
+J_DELETE="{\"code\": \"async () => cloudflare.request({ method: 'DELETE', path: '/zones/z/dns_records/r' })\"}"
+J_GET="{\"code\": \"async () => cloudflare.request({method:\\\"GET\\\", path:\\\"/zones\\\"})\"}"
+J_GQL="{\"code\": \"async () => cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}})\"}"
+PAD=$(printf 'x%.0s' $(seq 1 300))
+J_GQL_PUT="{\"code\": \"async () => { await cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}}); const pad = '$PAD'; await cloudflare.request({method: 'PUT', path: '/zones/z/settings/ssl', body: {}}) }\"}"
+J_N8N='{"workflowId": "w1", "executionMode": "manual"}'
+J_M_POST1='{"method": "POST"}'
+J_M_POST='{"method": "POST", "path": "/items"}'
+J_M_NEST='{"request": {"method": "DELETE", "path": "/items/1"}}'
+J_M_GET='{"method": "GET", "path": "/items"}'
+J_M_GQL='{"method": "POST", "path": "/graphql"}'
+chk "un execute generico con method POST: avisa" "1" "$(caso_h6 mcpin:"$CF|$J_POST")"
+chk "un execute generico con method DELETE: avisa" "1" "$(caso_h6 mcpin:"$CF|$J_DELETE")"
+chk "un execute generico con method GET: no es trabajo" "0" "$(caso_h6 mcpin:"$CF|$J_GET")"
+chk "un execute generico con POST a GraphQL (lectura): no es trabajo" "0" "$(caso_h6 mcpin:"$CF|$J_GQL")"
+chk "GraphQL y despues un PUT en la misma llamada: avisa" "1" "$(caso_h6 mcpin:"$CF|$J_GQL_PUT")"
+chk "n8n execute_workflow: avisa siempre" "1" "$(caso_h6 mcpin:"mcp__n8n-zap__execute_workflow|$J_N8N")"
+chk "un MCP de lectura con method POST en la entrada: sigue sin contar" "0" "$(caso_h6 mcpin:"mcp__x__get_report|$J_M_POST1")"
 # Revisor externo r2: el metodo como clave de un diccionario, no dentro de un texto.
-chk "un MCP sin verbo con {\"method\": \"POST\"}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"POST\", \"path\": \"/items\"}")"
-chk "un MCP sin verbo con el metodo anidado {request: {method: DELETE}}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|{\"request\": {\"method\": \"DELETE\", \"path\": \"/items/1\"}}")"
-chk "un MCP sin verbo con {\"method\": \"GET\"}: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"GET\", \"path\": \"/items\"}")"
-chk "un MCP sin verbo con {\"method\": \"POST\"} a GraphQL: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"POST\", \"path\": \"/graphql\"}")"
+chk "un MCP sin verbo con {\"method\": \"POST\"}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_POST")"
+chk "un MCP sin verbo con el metodo anidado {request: {method: DELETE}}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_NEST")"
+chk "un MCP sin verbo con {\"method\": \"GET\"}: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_GET")"
+chk "un MCP sin verbo con {\"method\": \"POST\"} a GraphQL: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_GQL")"
 
 echo "== F2/H6: la marca solo vale en el bloqueo propio =="
 # La expansion del skill (isMeta) cita la marca DESPUES de la invocacion, como la plantilla de 2.71
@@ -2155,7 +2169,7 @@ cp "$T/h0.jsonl" "$T/h.jsonl"
 ext "$T/h.jsonl" tn edit:/repo/a.py txt:ok
 chk "trabajo antes de que el checkpoint termine su turno: calla" "0" "$(h6 "$(corre "$T/h.jsonl" false -)")"
 
-echo "== 2.108.0 (sesion f4583cc3): el snippet de una ficha de traspaso o ajena no se exige =="
+echo "== 2.135.0 (sesion f4583cc3): el snippet de una ficha de traspaso o ajena no se exige =="
 MT="$T/mt/memory"; mkdir -p "$MT/sessions"
 printf '# Pendientes\n\n## Alta prioridad\n\n- [ ] tarea demo — _creado: 2026-12-09_ — _id: p-0d0d0d0d01_\n' > "$MT/_pendientes.md"
 ficha_t() {  # $1 ruta, $2 lineas extra de frontmatter
@@ -2182,31 +2196,82 @@ a([{"type": "text", "text": "Ya estan los prompts de retomar de lo que migre. Fa
 open(out, "w", encoding="utf-8").write("\n".join(json.dumps(r, ensure_ascii=False) for r in R) + "\n")
 PY
 }
-corre_sid() {  # $1 transcript, $2 session_id
+corre_sid_t() {  # $1 transcript, $2 session_id
   python3 -c 'import json,sys; print(json.dumps({"transcript_path":sys.argv[1],"stop_hook_active":False,"last_assistant_message":"","cwd":sys.argv[2],"session_id":sys.argv[3]}))' "$1" "$SG" "$2" \
     | bash "$HOOK" 2>/dev/null | RAIZ_EXP="$SG" expande
 }
 FT="$MT/sessions/2026-12-09-traspaso-tarea-demo.md"
 ficha_t "$FT" 'status: traspaso\nhilo_paso: p-0d0d0d0d01\n'
 tx_t "$T/tt.jsonl" "$FT" print
-chk "incidente f4583cc3: ficha de traspaso impresa con | head -5 no bloquea" "0" "$(bloquea "$(corre_sid "$T/tt.jsonl" sesion-esta)")"
+chk "incidente f4583cc3: ficha de traspaso impresa con | head -5 no bloquea" "0" "$(bloquea "$(corre_sid_t "$T/tt.jsonl" sesion-esta)")"
 tx_t "$T/tt.jsonl" "$FT" skill
-chk "traspaso en un turno de /checkpoint-3t: no exige su snippet" "0" "$(corre_sid "$T/tt.jsonl" sesion-esta | grep -c 'traspaso-tarea-demo')"
+chk "traspaso en un turno de /checkpoint-3t: no exige su snippet" "0" "$(corre_sid_t "$T/tt.jsonl" sesion-esta | grep -c 'traspaso-tarea-demo')"
 FP="$MT/sessions/2026-12-09-propia.md"
 ficha_t "$FP" ''
 tx_t "$T/tt.jsonl" "$FP" print
-O=$(corre_sid "$T/tt.jsonl" sesion-esta)
+O=$(corre_sid_t "$T/tt.jsonl" sesion-esta)
 chk "control: la misma ficha SIN traspaso (propia, sin sello) sigue bloqueando" "1" "$(bloquea "$O")"
 chk "control: fuera del checkpoint pide la salida sin --cierre" "0" "$(printf '%s' "$O" | grep -c -- '--cierre')"
 tx_t "$T/tt.jsonl" "$FP" skill
-O=$(corre_sid "$T/tt.jsonl" sesion-esta)
+O=$(corre_sid_t "$T/tt.jsonl" sesion-esta)
 chk "control: en un turno de /checkpoint-3t pide la salida con --cierre" "1" "$(printf '%s' "$O" | grep -c -- 'print-como-retomar.py\\" --cierre')"
 ficha_t "$FP" 'session_id: sesion-esta\n'
 tx_t "$T/tt.jsonl" "$FP" print
-chk "ficha sellada con ESTA sesion: sigue bloqueando" "1" "$(bloquea "$(corre_sid "$T/tt.jsonl" sesion-esta)")"
+chk "ficha sellada con ESTA sesion: sigue bloqueando" "1" "$(bloquea "$(corre_sid_t "$T/tt.jsonl" sesion-esta)")"
 ficha_t "$FP" 'session_id: otra-sesion\n'
 tx_t "$T/tt.jsonl" "$FP" print
-chk "ficha sellada con OTRA sesion: no bloquea" "0" "$(bloquea "$(corre_sid "$T/tt.jsonl" sesion-esta)")"
+chk "ficha sellada con OTRA sesion: no bloquea" "0" "$(bloquea "$(corre_sid_t "$T/tt.jsonl" sesion-esta)")"
+
+echo "== 2.124.0: la ficha que el guard no veia (14 + 2 + 7 cierres reales sin snippet) =="
+# txck TRANSCRIPT COMANDO [TIMESTAMP]: /checkpoint-3t por Skill y UN Bash; sin Write que sirva de respaldo.
+txck() {
+  python3 - "$@" <<'PYK'
+import json, sys
+out, cmd = sys.argv[1:3]
+ck = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "s", "name": "Skill", "input": {"skill": "checkpoint-3t"}}]}}
+if len(sys.argv) > 3:
+    ck["timestamp"] = sys.argv[3]
+R = [{"type": "user", "message": {"role": "user", "content": "guarda el checkpoint"}}, ck,
+     {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "s", "content": "ok"}]}},
+     {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b", "name": "Bash", "input": {"command": cmd}}]}},
+     {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b", "content": "(salida)"}]}},
+     {"type": "assistant", "message": {"content": [{"type": "text", "text": "Checkpoint guardado."}]}}]
+open(out, "w", encoding="utf-8").write("\n".join(json.dumps(r) for r in R) + "\n")
+PYK
+}
+ver() { bloquea "$(corre_sid "$T/k.jsonl")"; }
+armar "$M" "$FX/snippet-2120.txt"; fecha30 "$F"; mkdir -p "$CWV/memory/sessions"
+K="$CWV/memory/sessions/2026-09-22-k.md"; cp "$F" "$K"   # sin sello: solo vale la ruta
+P8='python3 "$J/print-como-retomar.py"'
+txck "$T/k.jsonl" 'M=$PWD/memory; F=$M/sessions/2026-09-22-k.md; printf x >> $F; '"$P8"' $F'
+chk "ficha con PWD: bloquea y exige el snippet" "1 0" "$(O=$(corre_sid "$T/k.jsonl"); echo "$(bloquea "$O") $(printf '%s' "$O" | grep -c 'no encuentro la ficha' || true)")"
+txck "$T/k.jsonl" 'F=$(pwd)/memory/sessions/2026-09-22-k.md; '"$P8"' "$F"'
+chk "ficha con pwd en subshell: no pide la ruta literal" "0" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha' || true)"
+txck "$T/k.jsonl" 'cd memory; '"$P8"' "$PWD/sessions/2026-09-22-k.md"'
+chk "PWD tras un cd es la carpeta del cd" "0" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha' || true)"
+txck "$T/k.jsonl" "$P8"' "$CLAUDE_PROJECT_DIR/memory/sessions/2026-09-22-k.md"'
+chk "ficha con CLAUDE_PROJECT_DIR: no pide la ruta literal" "0" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha' || true)"
+BUCLE='for s in print-como-retomar print-recordatorios; do python3 $J/$s.py $X; done'
+txck "$T/k.jsonl" "$BUCLE"
+chk "8b corrio y no hay ficha que reconocer: pide la ruta literal" "1" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha de esta sesion' || true)"
+txck "$T/k.jsonl" "ls memory"
+chk "sin ficha y sin Step 8b, checkpoint a la mitad: calla" "" "$(corre_sid "$T/k.jsonl")"
+F_ANTES="$F"; F="$K"; sellar sesion-8b; F="$F_ANTES"
+txck "$T/k.jsonl" "$BUCLE"
+chk "script en un bucle: la ficha sale del sello" "1 0" "$(O=$(corre_sid "$T/k.jsonl"); echo "$(bloquea "$O") $(printf '%s' "$O" | grep -c 'no encuentro la ficha' || true)")"
+txck "$T/k.jsonl" "git status" 2020-01-01T00:00:00Z
+chk "segundo checkpoint sin reimprimir, ficha cambiada: bloquea" "1" "$(ver)"
+txck "$T/k.jsonl" "git status" 9999-01-01T00:00:00Z
+chk "ficha sin cambios desde el checkpoint: calla" "" "$(corre_sid "$T/k.jsonl")"
+python3 - "$K" <<'PYH'
+import re, sys; p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+n = re.sub(r"(?s)(## Como retomar\n).*?(?=\n## )", r"\1\n<filled in Step 8>\n", t, count=1)
+assert n != t
+open(p, "w", encoding="utf-8").write(n)
+PYH
+txck "$T/k.jsonl" "git status" 2020-01-01T00:00:00Z
+chk "ficha con el placeholder de Step 8: calla" "" "$(corre_sid "$T/k.jsonl")"
+rm -r "$CWV/memory"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

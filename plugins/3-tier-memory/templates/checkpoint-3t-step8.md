@@ -566,8 +566,21 @@ pierde entre los demas pendientes (decision del usuario, 2026-10-16). Es un camp
 `_revisar` a proposito: 8e, el hilo y el calendario lo ignoran, asi que no sale como 🔔 en el cierre
 de otra sesion ni saca el pendiente del hilo. Si un id tiene `_revisar` futuro, no lo marca y lo
 avisa con `⚠`: el `Proximo paso` no debe ser trabajo de fecha futura (regla de 8a), corrige el paso.
-Un paso sin `p-…` (un plan, o la linea de estado del caso 5) no marca nada y no imprime nada.
-La `Tarea principal:` aparcada no se marca: ya tiene su `_revisar` y su recordatorio. Su salida (`📌`, `·`,
+Tampoco marca un `_bloqueado` cuya espera sigue viva (sin `_revisar`, o de hoy).
+Un paso sin `p-…` (un plan) no marca nada y no imprime nada.
+**Con `Esperando a <quien> (revisar F) — …` o `Aparcado hasta F — …` aparca el pendiente** que nombra
+la linea (el primero abierto), si no lo estaba ya: `pendiente.block` con ese `<quien>` y esa fecha, o
+`pendiente.window` (`⏳`). Asi lo que espera a otra persona queda con fecha en `_revisar` y sin
+`_retomar`, y nadie lo despierta hoy sin nada que hacer. Si la fecha de la linea ya llego, o el
+pendiente tiene otro `_revisar` futuro, solo avisa con `⚠`: corrige la que este mal. Bloquear un
+pendiente o darle una ventana futura en cualquier otro momento tambien le quita el `_retomar`.
+Avisa tambien si OTRA ventana viva del proyecto tiene marcado en `.tomados.json` un id del paso
+(2.104.0, `p-f6e7be7f35`, sobre el «tomado por» de 2.88.0): `⚠ tomado por: p-…, el Proximo paso, lo
+trabaja la ventana viva «<nombre>» desde las <hora>`. Preguntale por SendMessage si lo lleva; si lo
+lleva, rehaz el paso o usa `Lo lleva otra sesión — …` (regla de `snippet.paso_compartido`). Solo
+avisa: no cambia la marca ni el codigo de salida, y no cuenta la marca de esta sesion (la reconoce
+por el `session_id` del frontmatter; sin el no consulta).
+La `Tarea principal:` aparcada no se marca: ya tiene su `_revisar` y su recordatorio. Su salida (`📌`, `⏳`, `·`,
 `⚠`) no va en el cierre; si sale `⚠`, arregla el paso antes de 8b. La marca entra en el commit de
 8f con lo demas. Si reescribes el snippet despues, vuelve a correrlo: la marca nombra esta ficha.
 Tambien quita la marca que esta sesion consumio (2.63.42): si arranco con el snippet de otra ficha
@@ -587,7 +600,11 @@ sellaba. No ligues a mano lo que este script ya liga.
 python3 "$JBIN/print-como-retomar.py" --cierre "$SESSION_FILE"
 ```
 
-**`--cierre` solo aqui (2.108.0).** Con `--cierre` la cabecera es `🔁 Siguiente sesión — copia y
+Pasa la ruta de la ficha escrita en el comando, y corre el script por su nombre, no dentro de un bucle
+(`for s in …; do python3 $J/$s.py`): el hook de cierre lee ese comando para saber que ficha revisar.
+Si el usuario te escribe y la revision del cierre nunca llego, pega el cierre antes de contestar.
+
+**`--cierre` solo aqui (2.135.0).** Con `--cierre` la cabecera es `🔁 Siguiente sesión — copia y
 pega:`, y el usuario la lee como «este agente termino, puedo cerrarlo». Solo Step 8b de un
 `/checkpoint-3t`, sobre la ficha de ESTA sesion, la lleva. Cualquier otra impresion (revisar una
 ficha, rehacer el snippet tras cerrar un pendiente) va sin `--cierre` y sale con
@@ -671,13 +688,13 @@ hook no corre (instalacion sin hooks), el cierre no se pega; queda en la ficha.
 cierras, caducas o bloqueas un pendiente que el `## Como retomar` cita, el snippet que el usuario
 ya tiene quedo viejo. Si estas en un `/checkpoint-3t`, rehaz la linea afectada en la ficha, vuelve a
 correr `print-como-retomar.py` y pega el snippet nuevo en esa misma respuesta. Si no, sigue con tu
-tarea y actualizalo en tu proximo `/checkpoint-3t` (2.120.0): al retomar desde tu propia ficha,
+tarea y actualizalo en tu proximo `/checkpoint-3t` (2.136.0): al retomar desde tu propia ficha,
 cerrar el `Proximo paso` al terminarlo es lo normal. Caso real: tras el checkpoint de 2.33.0 se resolvio
 `p-477bb60303` (el push) y la respuesta no aviso; el snippet seguia listandolo en `Sigue abierto`
 (linea quitada en 2.35.0). Lo vigila el hook: en un turno que corrio `/checkpoint-3t` (o que ya
 disparaba por otra causa) y emite `pendiente.resolve`, `pendiente.expire` o `pendiente.block` sobre
 un id citado en la ficha de esta sesion, vuelve a exigir el snippet y el bloque de pendiente de Step
-8e, que se genera en vivo. Fuera de eso no te frena (2.120.0): deja un aviso de una linea para
+8e, que se genera en vivo. Fuera de eso no te frena (2.136.0): deja un aviso de una linea para
 actualizar la ficha en tu proximo `/checkpoint-3t`, y sigues con tu tarea. Cuando si bloquea fuera de
 un checkpoint, su texto dice «y luego sigue con tu tarea», no «antes de terminar». En fichas anteriores al 2026-09-23 `checkpoint-audit.py` sigue marcando `SALTADO` en
 `snippet.ids_vivos` si `Sigue abierto:` nombra un id que ya no esta abierto. Registrar un pendiente NUEVO tambien puede cambiar el snippet (un Alta nuevo gana
@@ -796,7 +813,7 @@ todavia**: tapa tambien la Descripcion. Si con esa sola linea no sabes **en que 
 recordatorio, el prefijo esta mal puesto o se perdio.
 
 **Ademas, el pendiente nace con la fecha como campo**, no solo en prosa:
-`journal-emit.py --type pendiente.add … --revisar YYYY-MM-DD`. El compactador escribe
+`journal-emit.py --type pendiente.add … --revisar "YYYY-MM-DD[ HH:MM]"` (la hora, solo si importa: Step 3b). El compactador escribe
 `— _revisar: YYYY-MM-DD_` en la linea de Tier 2. Ese campo tiene dos consumidores reales:
 `expire-pendientes.py` (no caduca un item cuya ventana aun no vence) y el propio barrido manual.
 
@@ -883,7 +900,7 @@ futuro (ya tiene su recordatorio de calendario) ni el que cita `Proximo paso:`. 
 (`checkpoint-close-guard.sh`) lo vuelve a correr y exige cada linea en tu respuesta. Si en la misma
 sesion cambias el estado de un pendiente citado en la ficha dentro de un `/checkpoint-3t` (o en un
 turno que ya disparaba por otra causa), el hook lo pide otra vez con el estado nuevo; fuera de eso
-solo deja un aviso de una linea para tu proximo `/checkpoint-3t` (2.120.0). Limite: cerrar DESPUES el pendiente que este bloque propone, sin tocar ninguno de la ficha,
+solo deja un aviso de una linea para tu proximo `/checkpoint-3t` (2.136.0). Limite: cerrar DESPUES el pendiente que este bloque propone, sin tocar ninguno de la ficha,
 no vuelve a disparar el hook; el propio prompt dice "si ya no aplica, cierralo".
 
 ### 8f. Commit de la cola (2.52.0) — ULTIMO paso, despues de 8a-8e

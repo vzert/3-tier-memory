@@ -104,7 +104,8 @@ WIKILINK_LEARNING = re.compile(r"\[\[learnings/([^\]|]+?)(?:\|[^\]]*)?\]\]")
 DECISION_LEARNING = re.compile(
     r"decision:\s*(nueva|(?:ya existe|corrige|reemplaza|retira)\s+#(\d+))\b", re.IGNORECASE)
 WIKILINK_RESEARCH = re.compile(r"\[\[research/([^\]|]+?)(?:\|[^\]]*)?\]\]")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# La hora es opcional (2.123.0) y aqui no cuenta: este script trabaja por dia.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})?_")
 # `_bloqueado: QUE_` (2.33.0): el pendiente espera a algo FUERA de la sesion. Lo escribe el
 # compactador desde `--bloqueado-por` (pendiente.add) o `pendiente.block`. Es el campo
 # estructurado que hace mecanico el defecto 1 de p-daf3051915 sin clasificar prosa (regla 216).
@@ -1069,8 +1070,12 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     if not topicos:
         h.append(Hallazgo(HECHO, "learnings.dualwrite", "la ficha no declara learnings"))
     else:
-        idx = leer(os.path.join(memory_dir, "_learnings.md")) \
-            if os.path.exists(os.path.join(memory_dir, "_learnings.md")) else ""
+        # La fila del topic puede vivir en _learnings/topics.md si la memoria esta partida
+        # (plan-learnings-subindices): se busca en la entrada y en los sub-indices que existan.
+        idx = "\n".join(leer(p) for p in (os.path.join(memory_dir, "_learnings.md"),
+                                           os.path.join(memory_dir, "_learnings", "topics.md"),
+                                           os.path.join(memory_dir, "_learnings", "quick-reference.md"))
+                         if os.path.exists(p))
         rotos = []
         for t in topicos:
             if not os.path.exists(os.path.join(memory_dir, "learnings", t + ".md")):

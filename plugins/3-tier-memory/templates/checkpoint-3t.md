@@ -511,10 +511,10 @@ Para los pendientes DENTRO del alcance, clasifica cada uno en exactamente uno de
   next session takes with the agent) and its line has no `_bloqueado:`, mark it:
   `journal-emit.py --type pendiente.block --id p-… --bloqueado-por "<what it waits for>"`.
   Without the field, Step 8 can promote it to `Proximo paso` (see Step 3b, `--bloqueado-por`).
-  The event also sets `_revisar` (today+5, or `--revisar YYYY-MM-DD` when the date to look is
+  The event also sets `_revisar` (today+5, or `--revisar "YYYY-MM-DD[ HH:MM]"` when the date to look is
   known) so the item comes back that day (2.63.32). A still-open `_bloqueado` line this session
   lists that has no `_revisar` gets one: `journal-emit.py --type pendiente.window --id p-…
-  --revisar YYYY-MM-DD` — the audit marks it `SALTADO` otherwise (`pendientes.bloqueado_sin_fecha`).
+  --revisar "YYYY-MM-DD[ HH:MM]"` — the audit marks it `SALTADO` otherwise (`pendientes.bloqueado_sin_fecha`).
   If a still-open item clearly goes with a pendiente or plan this session touched and its line
   has no `_relacionado:`, link it: `journal-emit.py --type pendiente.relate --id p-…
   --relacionado <p-… | plan-slug>` (2.55.0). That is what brings it back in the next snippet
@@ -753,7 +753,7 @@ usuario ya lo aprobo.
 
 ```bash
 python3 "$JBIN/journal-emit.py" --type pendiente.add --text "<texto del pendiente>" \
-  --prioridad Alta|Media|Baja --origen "[[sessions/DATE-SLUG]]" [--revisar YYYY-MM-DD] \
+  --prioridad Alta|Media|Baja --origen "[[sessions/DATE-SLUG]]" [--revisar "YYYY-MM-DD[ HH:MM]"] \
   [--titulo "<resumen de una linea, max 200 caracteres>"] \
   [--bloqueado-por "<que espera, fuera de esta sesion>"] [--relacionado p-…|plan-<slug>]...
 ```
@@ -850,6 +850,13 @@ prosa y ningun codigo la miro nunca**. Con el campo tiene dos consumidores: `exp
 (no toca un item cuya ventana no ha vencido; caduca el que si) y el Step 8c, que imprime el
 recordatorio de calendario. `--revisar` no cambia el `_id`: la ventana no es parte de la identidad.
 
+**Hora en `--revisar`: ponla solo si importa.** Si revisar antes de cierta hora no sirve (despues de
+un corte, de una ventana de mantenimiento o de una prueba que termina a esa hora), va detras de la
+fecha, en hora local de la maquina y entre comillas: `--revisar "YYYY-MM-DD HH:MM"`. Si la hora viene
+en otra zona ("11:51 UTC"), conviertela. Si no importa, solo la fecha: no inventes una hora. Vale en
+`pendiente.add`, `pendiente.window` y `pendiente.block`; `pendiente.retomar` no la admite. La usa
+quien despierta pendientes por hora; los pasos de este comando miran solo el dia.
+
 **Si el pendiente es del tipo "esperar y luego revisar"** (depende de que pase tiempo o actividad
 acumulada, no de una condicion o decision) **el texto debe nombrar un intervalo concreto ANTES de
 emitir el evento** — nunca lo dejes en prosa abierta como "revisar periodicamente" o "monitorear
@@ -858,7 +865,7 @@ misma fecha), y una sola salida sin fecha — la fecha ya vencida o de hoy, dent
 1. **Si el propio usuario o la sesion ya dijeron UN SOLO numero POSITIVO (mayor que cero) de
    horas, dias naturales o semanas, o UNA SOLA fecha futura inequivoca, sin condicion** ("T+7",
    "en 2 semanas" → dias × 7, "en 48 horas" → dias = horas ÷ 24 redondeado HACIA ARRIBA (48h → 2
-   dias; 30h → 2 dias, nunca hacia abajo — `_revisar` es una fecha sin hora, y redondear hacia
+   dias; 30h → 2 dias, nunca hacia abajo — este comando mira solo el dia de `_revisar`, y redondear hacia
    abajo revisaria antes de que termine de pasar el tiempo pedido), "el 2026-09-30") — conviertelo
    a fecha, igual que ya haces con "T+7". Solo cuentan horas/dias naturales (calendario): "dias
    habiles" u otra unidad que dependa de un calendario que este proyecto no define (feriados, fin
@@ -878,7 +885,8 @@ misma fecha), y una sola salida sin fecha — la fecha ya vencida o de hoy, dent
    `/goalspec:adversary`, 2026-09-16).
 
 Convierte el resultado a `--revisar YYYY-MM-DD`, la misma disciplina que ya aplicas para "T+7" —
-salvo la fecha ya vencida o de hoy de la regla 1, que va sin `--revisar`. Un pendiente que SI espera
+salvo la fecha ya vencida o de hoy de la regla 1, que va sin `--revisar`. Si importa la hora,
+va detras (parrafo "Hora en `--revisar`"). Un pendiente que SI espera
 tiempo y queda sin `--revisar` no cae en la exclusion de Step 8 (2.25.7) — se
 queda flotando indefinidamente como candidato de `<next-step>` por pura prioridad,
 sin importar que tan pronto sea razonable revisarlo. Caso real (2026-09-16, proyecto
@@ -1197,7 +1205,7 @@ Actualizado: <DATE>
 
 **Si la próxima acción espera una fecha futura** (medir mañana, revisar a 24 h), escríbela con la
 fecha en formato `AAAA-MM-DD` (`El 2026-10-14 después de las 11:51 UTC: …`) y registra el pendiente
-con `--revisar <fecha>` en Step 3b. Step 8 la manda al recordatorio de calendario de ese día, no al
+con `--revisar <fecha>` en Step 3b (con la hora detras, en hora local, si importa). Step 8 la manda al recordatorio de calendario de ese día, no al
 snippet de la sesión siguiente (2.56.0).
 
 **Cada fase abierta o disparador de un plan tocado es un pendiente ligado al plan (2.63.33,

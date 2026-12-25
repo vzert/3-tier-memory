@@ -36,7 +36,7 @@ M = {
     "sin-candado": [
         ("  candado_toma", "  :")],
     "muerto-bloquea": [
-        ('elif ! candado_vivo "$quien"; then', 'elif false; then')],
+        ('    elif [ "$ns_rc" = 1 ] || { [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; }; then', '    elif false; then')],
     "una-con-candado": [
         ('if [ "${1:-}" != "--una" ]; then', 'if true; then')],
     "no-suelta": [
@@ -62,7 +62,7 @@ M = {
         ('if [ "${1:-}" = "--con-candado" ]; then shift; type tmp_propio_avisos >/dev/null 2>&1 && tmp_propio_avisos; "$@"; exit $?; fi', ':')],
     # p-7c1fa85c1e: el candado guarda la hora de arranque de su dueno.
     "sin-comparar-hora": [
-        ('    elif candado_reusado "$quien"; then', '    elif false; then')],
+        ('    elif [ "$ns_rc" = 0 ] && candado_reusado "$aqui"; then', '    elif false; then')],
     "hora-siempre-distinta": [
         ('  [ -n "$ahora" ] && [ "$ahora" != "$guardada" ]', '  true')],
     "sin-hora-es-reusado": [
@@ -75,8 +75,8 @@ M = {
     "sin-cola": [
         ('  [ -n "$TURNO" ] || return 0', '  return 0')],
     "turno-muerto-vivo": [
-        ('    if ! candado_vivo "$pid" || turno_reusado "$t" "$pid"; then',
-         '    if turno_reusado "$t" "$pid"; then')],
+        ('    if [ "$rc" = 1 ] || { [ "$rc" = 0 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; }; then',
+         '    if [ "$rc" = 1 ] || { [ "$rc" = 0 ] && turno_reusado "$t" "$aqui"; }; then')],
     "turno-reusado-vivo": [
         ('  [ -n "$ahora_t" ] && [ "$ahora_t" != "$antes" ]', '  false')],
     "turno-vivo-borrado": [
@@ -103,6 +103,56 @@ M = {
         ('          *" $quien "*) ;;', '          *" nadie-casa "*) ;;')],
     "sin-aviso-periodico": [
         ('      if [ $(( $(date +%s) - ultimo )) -ge "${RUN_TESTS_CANDADO_AVISO:-600}" ]; then', '      if false; then')],
+    # p-d4a09292da: dueno y lector en espacios de pids distintos (el sandbox de codex).
+    "ns-ignorado": [
+        ('  if [ -z "$mio" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi', '  echo "$1"; return 0')],
+    "ns-sin-raiz-muerto": [
+        ('    return 2', '    return 1')],
+    "sin-ns-como-antes": [
+        ('  if [ -z "$mio" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi',
+         '  if [ -z "$mio" ] || [ -z "$suyo" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi')],
+    "anidado-viejo-ignorado": [
+        ('  if [ -n "$guardada" ]; then', '  if false; then')],
+    "ns-muerto-espera": [
+        ('    elif [ "$ns_rc" = 1 ] || { [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; }; then',
+         '    elif [ "$ns_rc" = 0 ] && ! candado_vivo "$aqui"; then')],
+    "ns-sin-escribir": [
+        ('      candado_ns > "$CANDADO/ns" 2>/dev/null   # tambien antes que el pid (p-d4a09292da)', '      :')],
+    # Adversario, ronda 3: encontrado por su espacio y su pid de dentro, su hora no se compara.
+    "ns-compara-hora": [
+        ('      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 3; }',
+         '      [ "$(readlink "$f/ns/pid" 2>/dev/null)" = "$suyo" ] && { echo "${f#/proc/}"; return 0; }')],
+    # Revisor externo, ronda 3 de 2.114.0: el latido quita el candado de su dueno muerto.
+    "latido-no-limpia": [
+        ('        atascado=0; candado_abandonado "$dueno" "su latido vio morir al pid $dueno"; sleep "$cada"; continue',
+         '        exit 0')],
+    # Decision del usuario (d214): desde un sandbox no se quita; el aviso dice como quitarlo a mano.
+    "sin-aviso-a-mano": [
+        ('        echo "  Si su dueno murio (con todo su sandbox), quitalo a mano: rm -rf \\"$CANDADO\\"" >&2', '        :')],
+    # Revisor externo, ciclo 2: al soltar, suyo es su pid y su espacio, no solo su pid.
+    "suelta-sin-ns": [
+        ('  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] && [ "$(cat "$CANDADO/ns" 2>/dev/null)" = "$(candado_ns)" ] \\',
+         '  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] \\')],
+    # p-63114252e4: los turnos de la cola tambien llevan su espacio de pids.
+    "turno-ns-sin-escribir": [
+        ('candado_ns > "$TURNO/ns"; ', '')],
+    "turno-ns-ignorado": [
+        ('    aqui=$(candado_pid_aqui "$pid" "$t"); rc=$?', '    aqui=$pid; rc=0')],
+    "turno-ns-del-candado": [
+        ('    aqui=$(candado_pid_aqui "$pid" "$t"); rc=$?', '    aqui=$(candado_pid_aqui "$pid"); rc=$?')],
+    "turno-ns-muerto-espera": [
+        ('    if [ "$rc" = 1 ] || { [ "$rc" = 0 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; }; then',
+         '    if [ "$rc" = 0 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; then')],
+    "turno-ns-compara-hora": [
+        ('    if [ "$rc" = 1 ] || { [ "$rc" = 0 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; }; then',
+         '    if [ "$rc" = 1 ] || { [ "$rc" != 2 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; }; then')],
+    "turno-vuelve-vacio": [
+        ('mkdir "$TURNO" 2>/dev/null; turno_anota; fi', 'mkdir "$TURNO" 2>/dev/null; fi')],
+    # 2026-12-22: TEST_JOBS.
+    "par-pierde-fallos": [
+        ('    FALLOS=$(( FALLOS + f )); TOTAL=$(( TOTAL + t ))', '    TOTAL=$(( TOTAL + t ))')],
+    "sin-latido": [
+        ('  candado_latido_inicia   # mientras lo tenga, toca su latido (p-d4a09292da)', '  :')],
 }
 p, nombre = sys.argv[1], sys.argv[2]
 s = io.open(p, encoding="utf-8", newline="").read()

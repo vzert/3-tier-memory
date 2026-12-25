@@ -482,16 +482,28 @@ if [ -n "$CLAUDE_PLUGIN_ROOT" ] && [ -f "${CLAUDE_PLUGIN_ROOT}/bin/scan-secrets.
 fi
 
 # Detect if running in Paperclip agent
+# Reglas del ## Quick Reference (plan-learnings-subindices). Hasta 2.133 el rango iba del Quick
+# Reference hasta ## Related, asi que sumaba las vinetas de ## Topic Files y de las secciones sueltas
+# (este repo decia 165 con un Quick Reference de menos). Ahora cuenta solo la seccion, y en una memoria
+# partida la lee de _learnings/quick-reference.md.
+contar_reglas_criticas() {
+  local f="$MEMORY_DIR/_learnings.md"
+  LEARNINGS_QR_REL="_learnings.md"
+  if [ -f "$MEMORY_DIR/_learnings/quick-reference.md" ]; then
+    f="$MEMORY_DIR/_learnings/quick-reference.md"; LEARNINGS_QR_REL="_learnings/quick-reference.md"
+  fi
+  LEARNINGS_COUNT=$(awk 'tolower($0) ~ /^## quick reference/ {d=1; next} /^## / {d=0} d && /^([0-9]+\.|[-*] )/ {n++} END {print n+0}' "$f" 2>/dev/null)
+  LEARNINGS_COUNT=${LEARNINGS_COUNT:-0}
+}
 IS_PAPERCLIP_AGENT=false
 [ -n "$PAPERCLIP_RUN_ID" ] && IS_PAPERCLIP_AGENT=true
 
 if [ "$IS_PAPERCLIP_AGENT" = true ]; then
   # Paperclip agent: only inject learnings, no pendientes
   if [ -f "$MEMORY_DIR/_learnings.md" ]; then
-    LEARNINGS_COUNT=$(sed -n '/## Quick Reference/,/## Related/p' "$MEMORY_DIR/_learnings.md" 2>/dev/null | grep -cE '^([0-9]+\.|[-*] )')
-    LEARNINGS_COUNT=${LEARNINGS_COUNT:-0}
+    contar_reglas_criticas
     if [ "$LEARNINGS_COUNT" -gt 0 ]; then
-      out "REGLAS CRITICAS: $LEARNINGS_COUNT. Revisa _learnings.md para ver el detalle."
+      out "REGLAS CRITICAS: $LEARNINGS_COUNT. Revisa $LEARNINGS_QR_REL para ver el detalle."
       out ""
     fi
   fi
@@ -507,10 +519,9 @@ else
   # sidebar de pendientes, y el Como retomar y los recordatorios del cierre del checkpoint.
 
   if [ -f "$MEMORY_DIR/_learnings.md" ]; then
-    LEARNINGS_COUNT=$(sed -n '/## Quick Reference/,/## Related/p' "$MEMORY_DIR/_learnings.md" 2>/dev/null | grep -cE '^([0-9]+\.|[-*] )')
-    LEARNINGS_COUNT=${LEARNINGS_COUNT:-0}
+    contar_reglas_criticas
     if [ "$LEARNINGS_COUNT" -gt 0 ]; then
-      out "REGLAS CRITICAS: $LEARNINGS_COUNT. Revisa _learnings.md para ver el detalle."
+      out "REGLAS CRITICAS: $LEARNINGS_COUNT. Revisa $LEARNINGS_QR_REL para ver el detalle."
       out ""
     fi
   fi
@@ -525,6 +536,20 @@ else
     if [ -n "$CONSOL_AVISO" ]; then
       out "$CONSOL_AVISO"
       human "$CONSOL_AVISO"
+      out ""
+    fi
+  fi
+
+  # Cuando toca /triage-3t (F6 del plan de hilos, H5; 2.132.0): mas de 14 dias sin barrido y 10 o
+  # mas pendientes sin tocar en 30 dias. Una vez al dia por proyecto, y solo con una persona
+  # delante (hay_persona): un arranque por `compact` no gasta el aviso del dia. Mismos canales que
+  # CONSOLIDAR: correr el barrido lo decide la persona. Fuera de la rama del agente de Paperclip
+  # por lo mismo que CONSOLIDAR: ahi no hay pantalla.
+  if [ -f "${CLAUDE_PLUGIN_ROOT}/bin/triage-aviso.py" ] && [ -f "$MEMORY_DIR/_pendientes.md" ] && hay_persona; then
+    TRIAGE_AVISO=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/triage-aviso.py" --memory-dir "$MEMORY_DIR" --aviso --marcar 2>/dev/null | tr -d '\r' | head -1)
+    if [ -n "$TRIAGE_AVISO" ]; then
+      out "$TRIAGE_AVISO"
+      human "$TRIAGE_AVISO"
       out ""
     fi
   fi
@@ -552,6 +577,21 @@ else
     if [ -n "$TIER2_AVISO" ]; then
       out "$TIER2_AVISO"
       human "$TIER2_AVISO"
+      out ""
+    fi
+  fi
+
+  # _learnings.md entero que pasa de 60 lineas por el Quick Reference y Topic Files (plan-learnings-
+  # subindices, 2.134.0): /partir-learnings-3t los mueve a _learnings/. Solo avisa; partir escribe en
+  # la memoria y eso lo confirma la persona. Un awk, sin python. Mismos canales y rama que MIGRAR.
+  if [ -f "$MEMORY_DIR/_learnings.md" ] && [ ! -f "$MEMORY_DIR/_learnings/quick-reference.md" ] \
+     && [ -f "${CLAUDE_PLUGIN_ROOT}/bin/partir-learnings.py" ]; then
+    PARTIR_LINEAS=$(awk 'NF {n++} /^## / {s=tolower($0)} NF && (s ~ /^## (quick reference|topic files)/) {q++} END {print n+0, q+0}' "$MEMORY_DIR/_learnings.md" 2>/dev/null)
+    PL_TOTAL=${PARTIR_LINEAS% *}; PL_SECC=${PARTIR_LINEAS#* }
+    if [ "${PL_TOTAL:-0}" -gt 60 ] 2>/dev/null && [ "${PL_SECC:-0}" -ge 30 ] 2>/dev/null; then
+      PARTIR_AVISO="PARTIR-LEARNINGS: _learnings.md tiene $PL_TOTAL lineas con texto; $PL_SECC son el Quick Reference y Topic Files. Corre /partir-learnings-3t (dry-run y tu si) para moverlos a _learnings/."
+      out "$PARTIR_AVISO"
+      human "$PARTIR_AVISO"
       out ""
     fi
   fi
@@ -600,7 +640,7 @@ fi
 UPDATED=""
 INSTALLED=""
 
-for cmd in checkpoint-3t status-3t audit-3t backfill-3t save-learning consolidate-3t enrich-3t triage-3t migrate-learnings-3t migrar-tier2-3t; do
+for cmd in checkpoint-3t status-3t audit-3t backfill-3t save-learning consolidate-3t enrich-3t triage-3t migrate-learnings-3t migrar-tier2-3t partir-learnings-3t; do
   [ -n "${SKIP_CMD_INSTALL:-}" ] && break
   LOCAL_CMD="$CMDS_DIR/$cmd.md"
   PLUGIN_CMD="$TEMPLATES_DIR/$cmd.md"
@@ -633,9 +673,16 @@ fi
 # plantilla vieja; un puente editado a mano no se toca. Fail-open.
 if [ -f "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" ] && [ -n "$CLAUDE_PROJECT_DIR" ]; then
   _BRIDGE="$HOME/.claude/projects/$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')/memory/MEMORY.md"
-  if [ -f "$_BRIDGE" ] && [ "$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" "$_BRIDGE" 2>/dev/null)" = "ACTUALIZADO" ]; then
+  # Memoria partida (2.134.0): --partida hace que el grep del puente mire tambien memory/_learnings/.
+  _PARTIDA=""; [ -f "${MEMORY_DIR:-}/_learnings/quick-reference.md" ] && _PARTIDA="--partida"
+  _PUENTE_R=""; [ -f "$_BRIDGE" ] && _PUENTE_R=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" "$_BRIDGE" $_PARTIDA 2>/dev/null)
+  if [ "$_PUENTE_R" = "ACTUALIZADO" ]; then
     out "PUENTE ACTUALIZADO: $_BRIDGE ya no manda leer los indices Tier 2 enteros (usa /status-3t + grep). Copia: MEMORY.md.pre-2.64.2."
     human "MEMORIA: puente actualizado — ya no manda leer _pendientes.md ni _learnings.md enteros."
+    out ""
+  elif [ "$_PUENTE_R" = "ACTUALIZADO-PARTIDA" ]; then
+    out "PUENTE ACTUALIZADO: $_BRIDGE busca tambien en memory/_learnings/ (la memoria esta partida). Copia: MEMORY.md.pre-2.134.0."
+    human "MEMORIA: puente actualizado — el grep mira tambien memory/_learnings/."
     out ""
   fi
 fi
@@ -680,7 +727,7 @@ except Exception:
 fi
 if [ -z "${SKIP_CMD_INSTALL:-}" ] && [ "$IS_SELF_REPO" = "1" ]; then
   DESYNC=""
-  for cmd in checkpoint-3t status-3t audit-3t backfill-3t save-learning consolidate-3t enrich-3t triage-3t migrate-learnings-3t migrar-tier2-3t; do
+  for cmd in checkpoint-3t status-3t audit-3t backfill-3t save-learning consolidate-3t enrich-3t triage-3t migrate-learnings-3t migrar-tier2-3t partir-learnings-3t; do
     LOCAL_CMD="$CMDS_DIR/$cmd.md"
     TREE_CMD="$SELF_TEMPLATES_DIR/$cmd.md"
     # Corre DESPUES del auto-update de arriba, que ya dejo LOCAL_CMD igual al plugin INSTALADO
@@ -733,6 +780,11 @@ fi
 # antes que publicar una cifra inventada.
 ENCODED=$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')
 JSONL_DIR="$HOME/.claude/projects/$ENCODED"
+# F2d (2.133.0): sesion nueva, reanudada o tras /clear o /compact: el modelo empieza sin lo que recall
+# le mostro, asi que se reinicia el estado de deduplicacion de esta sesion y se borran los de mas de 7
+# dias. Sin estados (dedup apagada por defecto) no hace nada, ni un fork. Ver recall-dedup.sh.
+source "$(dirname "$0")/recall-dedup.sh"
+recall_dedup_reiniciar "$JSONL_DIR" limpiar
 if [ -d "$JSONL_DIR" ]; then
   REMAINING=$(_HOOK_INPUT="${_HOOK_INPUT:-}" python3 - "$JSONL_DIR" "${MEMORY_DIR:-}" <<'PYEOF' 2>/dev/null
 import json, os, re, sys

@@ -27,7 +27,7 @@
 #     `Proximo paso:` o `## Recordatorios de calendario`, o
 #   - cerro, caduco o bloqueo un pendiente que cita el `## Como retomar` de una ficha de esta
 #     sesion: con `journal-emit.py` en el comando (2.33.1), o con `expire-pendientes.py --apply`,
-#     cuyos ids se leen de su linea final `EXPIRE ids:` (2.36.0). Desde 2.120.0 este disparo SOLO
+#     cuyos ids se leen de su linea final `EXPIRE ids:` (2.36.0). Desde 2.136.0 este disparo SOLO
 #     cuenta si el turno corrio /checkpoint-3t o ya disparaba por otra causa: al retomar desde su
 #     propia ficha, cerrar el `Proximo paso` al terminarlo es lo normal, y bloquear ahi sacaba al
 #     agente del trabajo a reparar la ficha (caso real 2026-12-13, decision d226). Fuera de eso deja
@@ -56,8 +56,9 @@
 
 source "$(dirname "$0")/resolve-project-dir.sh"
 
-HOOK_INPUT="$_HOOK_INPUT" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" python3 - <<'PY'
+HOOK_INPUT="$_HOOK_INPUT" MEM_PROJ="$MEMORY_PROJECT_DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" python3 - <<'PY'
 import json, os, re, shlex, subprocess, sys
+from datetime import datetime
 
 for _f in (sys.stdout, sys.stderr):
     if hasattr(_f, "reconfigure"):
@@ -184,7 +185,7 @@ def invocaciones_retomar(cmd):
             j += 1
         # Sin argumento no es una invocacion: el script exige la ficha. Asi `print-como-retomar.py`
         # entre comillas invertidas en la prosa de un commit no abre un segmento falso.
-        # `--cierre` (2.108.0) es el modo del script, no la ficha: la ficha va despues.
+        # `--cierre` (2.135.0) es el modo del script, no la ficha: la ficha va despues.
         while k is not None and k < len(toks) and toks[k] == "--cierre":
             k += 1
         if k is not None and k < len(toks) and not sep(toks[k]):
@@ -277,6 +278,7 @@ disparo = False
 por_checkpoint = False # el turno corrio /checkpoint-3t (no solo reimprimio un snippet)
 fichas = []            # fichas que el turno CERRO: argumento de print-como-retomar.py o Edit con marca
 escritas = []          # fichas escritas con Write (Step 2 del checkpoint, o /backfill-3t)
+paso_8b = False        # algun Bash del turno nombro print-como-retomar (tambien en un bucle `$s.py`)
 con_variable = False   # print-como-retomar.py recibio la ficha en una variable ("$SESSION_FILE")
 preguntas = []         # tool_use_id de cada AskUserQuestion del turno (Step 3b, 2.53.0; 2.54.1: y de los checkpoints anteriores)
 n_preg = {}            # tool_use_id -> cuantas preguntas lleva ese modal (2.54.0)
@@ -299,14 +301,27 @@ MARCAS_EDIT = ("## Como retomar", "Proximo paso:", "Próximo paso:", "Tarea prin
 _RE_ASIGNACION = re.compile(r"(?:^|[;&|\n(]|\s)(?:export\s+)?([A-Za-z_]\w*)=(\"[^\"]*\"|'[^']*'|[^\s;&|)]*)")
 
 
+_RE_PWD = re.compile(r"\$\(\s*pwd(?:\s+-[LP])?\s*\)|`\s*pwd(?:\s+-[LP])?\s*`")
+
+
+def sin_pwd(cmd):
+    """`$(pwd)` y su forma con comillas invertidas como `$PWD`, que expandir() si conoce. Antes de
+    asignaciones(): su valor se corta en el `)`."""
+    return _RE_PWD.sub("${PWD}", cmd)
+
+
 def asignaciones(cmd):
     """`VAR=valor` del comando, sin comillas; la ultima gana."""
     return {m.group(1): m.group(2)[1:-1] if m.group(2)[:1] in "\"'" and len(m.group(2)) > 1
             else m.group(2) for m in _RE_ASIGNACION.finditer(cmd)}
 
 
-def expandir(arg, asigna):
-    """Sustituye `$VAR` y `${VAR}` con las asignaciones del comando; lo que no se conoce queda."""
+def expandir(arg, asigna, base):
+    """Sustituye `$VAR` y `${VAR}` con las asignaciones del comando y con las tres variables que toda
+    shell trae; lo que no se conoce queda. `$PWD` es `base` (el cwd, o el `cd` del comando): desde el
+    2026-12-18 los agentes escriben la ficha con `F=$PWD/memory/sessions/…; cat > $F` y sin Write que
+    sirviera de respaldo el guard callaba y el snippet no se pegaba (14 de 23 cierres medidos)."""
+    asigna = {"PWD": base, "CLAUDE_PROJECT_DIR": cwd, "HOME": os.path.expanduser("~"), **asigna}
     for _ in range(5):
         nuevo = re.sub(r"\$\{(\w+)\}|\$(\w+)",
                        lambda m: asigna.get(m.group(1) or m.group(2), m.group(0)), arg)
@@ -359,12 +374,13 @@ def escritas_por_bash(cmd):
     cuenta (el estado del shell no pasa de una llamada Bash a otra)."""
     if "sessions" not in cmd:
         return []
+    cmd = sin_pwd(cmd)
     m_cd = _RE_CD.search(cmd)
     base = (resolver(m_cd.group(1).strip("\"'"), cwd) or cwd) if m_cd else cwd
     asigna = asignaciones(cmd)
     out = []
     for m in _RE_REDIRIGE.finditer(cmd):
-        f = resolver(expandir(m.group(1).strip("\"'"), asigna), base)
+        f = resolver(expandir(m.group(1).strip("\"'"), asigna, base), base)
         if f and SESION_RE_G.search(f):
             out.append(f)
     return out
@@ -597,6 +613,9 @@ for _k, r in enumerate(turno):
             if n_apply and inicio + _k > FRONTERA:
                 expiraciones.append((b.get("id"), n_apply))
                 idx_cambio = inicio + _k
+            if "print-como-retomar" in cmd:
+                paso_8b = True
+            cmd = sin_pwd(cmd)
             args_retomar = invocaciones_retomar(cmd)
             if not args_retomar:
                 continue
@@ -619,7 +638,7 @@ for _k, r in enumerate(turno):
             # (adversario externo de 2.63.31).
             asigna = asignaciones(cmd)
             for a in args_retomar:
-                e = expandir(a, asigna) if a else a
+                e = expandir(a, asigna, base) if a else a
                 f = resolver(e, base) if e else None
                 if f and FICHA_RE.search(f) and ("$" not in a or os.path.isfile(f)):
                     fichas.append(f)
@@ -699,12 +718,12 @@ if ids_cambiados or ids_a_ciegas:
             ids_viejos |= {i for i in ids_cambiados if i in sec}
     if viejas and (por_checkpoint or disparo):
         # En un turno de /checkpoint-3t, o si el turno ya disparaba por otra causa: la ficha entra
-        # al cierre, como antes de 2.120.0.
+        # al cierre, como antes de 2.136.0.
         disparo = True
         ult_disparo = max(ult_disparo, idx_cambio)
         fichas.extend(viejas)
     elif viejas and not any(stop_final(r) for r in recs[idx_cambio + 1:]):
-        # Fuera de un turno de /checkpoint-3t (2.120.0, d226): un aviso de una linea, sin bloquear ni
+        # Fuera de un turno de /checkpoint-3t (2.136.0, d226): un aviso de una linea, sin bloquear ni
         # pedir la revision del cierre. Una vez por cambio: si despues ya hubo un Stop que dejo
         # terminar el turno, calla.
         nombres = ", ".join(os.path.basename(f) for f in dict.fromkeys(viejas))
@@ -716,7 +735,7 @@ if ids_cambiados or ids_a_ciegas:
 fichas = [f for f in fichas if f and os.path.isfile(f)]
 
 
-# 2.108.0 (sesion f4583cc3 de otro proyecto, 2026-12-09): el agente corrio print-como-retomar.py sobre la
+# 2.135.0 (sesion f4583cc3 de otro proyecto, 2026-12-09): el agente corrio print-como-retomar.py sobre la
 # ficha de TRASPASO de otro hilo (`status: traspaso`, la escribio el mismo para migrar el hilo) solo
 # para revisarla; este guardia le exigio pegar ese snippet al final del turno con la cabecera
 # «Siguiente sesion», el usuario lo leyo como «este agente termino» y cerro la sesion con su fase 5
@@ -763,6 +782,56 @@ if con_variable:
         fichas.append(f)
 if not fichas:
     fichas = [f for f in escritas[-1:] if f and os.path.isfile(f) and not ajena_o_traspaso(f)]
+# Un /checkpoint-3t sin ficha reconocida: la plantilla manda NO pegar el snippet hasta que este hook
+# pida la revision, asi que callar aqui es dejar al usuario sin el. Pasa si el script corre dentro de un
+# bucle (`for s in print-como-retomar …; do python3 $J/$s.py $F`) o si un segundo checkpoint actualiza
+# la ficha por Bash sin volver a imprimirla (9 de 23 cierres medidos). La ficha se busca por su sello:
+# la mas reciente de memory/sessions/ con el `session_id` de esta sesion. Con el placeholder de Step 8
+# todavia puesto, o sin cambios desde que empezo el checkpoint, no se toma: va a la mitad (espera a un
+# subagente; dos paradas reales asi en la medicion).
+def inicio_checkpoint():
+    """Epoch del ultimo /checkpoint-3t, o 0 si el registro no trae fecha."""
+    for r in reversed(recs):
+        if es_checkpoint(r):
+            try:
+                return datetime.fromisoformat(str(r.get("timestamp")).replace("Z", "+00:00")).timestamp()
+            except ValueError:
+                return 0
+    return 0
+
+
+def ficha_por_sello():
+    if not SID:
+        return None
+    desde = inicio_checkpoint()
+    vistas = []
+    for raiz in dict.fromkeys(x for x in (os.environ.get("MEM_PROJ"), cwd) if x):
+        carpeta = os.path.join(raiz, "memory", "sessions")
+        try:
+            nombres = [n for n in os.listdir(carpeta) if n.endswith(".md")]
+        except OSError:
+            continue
+        for n in nombres:
+            f = os.path.join(carpeta, n)
+            if de_esta_sesion(f):
+                vistas.append(f)
+        if vistas:
+            break
+    for f in sorted(vistas, key=os.path.getmtime, reverse=True):
+        if os.path.getmtime(f) < desde:
+            return None
+        try:
+            sec = seccion(open(f, encoding="utf-8").read(), "Como retomar")
+        except Exception:
+            continue
+        return f if sec and sec.strip() and "<filled in Step 8>" not in sec else None
+    return None
+
+
+if por_checkpoint and not fichas:
+    _f = ficha_por_sello()
+    if _f and not ajena_o_traspaso(_f):
+        fichas = [_f]
 # ---- F2 del plan de hilos (H6, 2.73.0) ----------------------------------------------------------
 # (1) Una vez por checkpoint (p-c42ead8e3d, p-66dd0052b6). Un mensaje inyectado (teammate,
 # task-notification, supervisor de lookout) no abre turno (INYECTADO), asi que tras el checkpoint
@@ -982,6 +1051,14 @@ if not disparo or not fichas:
     hablo = False
     if not reentrante and not disparo:
         hablo = bool(aviso_trabajo_posterior())
+    elif not reentrante and por_checkpoint and paso_8b:
+        # Step 8b corrio y ni el comando ni el sello dicen que ficha es: se avisa una vez.
+        print(json.dumps({"decision": "block", "reason":
+                          "checkpoint-3t: no encuentro la ficha de esta sesion, asi que no puedo revisar el "
+                          "cierre y el snippet no esta pegado. Corre `python3 \"" + BIN + "/print-como-retomar.py\" "
+                          "--cierre <ruta absoluta de tu ficha>`, sin variables ni bucles, y pega su salida tal cual "
+                          "como lo ultimo de tu respuesta."}, ensure_ascii=False))
+        hablo = True
     if aviso_estado and not hablo:
         print(json.dumps({"systemMessage": aviso_estado}, ensure_ascii=False))
     sys.exit(0)
@@ -1598,7 +1675,7 @@ else:
     partes = []
     if problemas:
         # «antes de terminar» solo en un turno de /checkpoint-3t: fuera de el, el aviso no cierra la
-        # sesion y el agente sigue con su tarea (2.120.0, d226).
+        # sesion y el agente sigue con su tarea (2.136.0, d226).
         cuando = "antes de terminar" if por_checkpoint else "y luego sigue con tu tarea"
         partes.append("Cierre de /checkpoint-3t incompleto (checkpoint-close-guard.sh). Arreglalo "
                       f"{cuando}; el usuario solo ve tu texto, no la salida de las herramientas:\n"

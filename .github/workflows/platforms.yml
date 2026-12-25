@@ -35,7 +35,7 @@ jobs:
         # `chmod`, un `bash.exe` sin sus DLL, el pty) se SALTAN Y SE CUENTAN, no se dan por buenos.
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: version de las herramientas
@@ -55,4 +55,5 @@ jobs:
         shell: bash
         env:
           RUN_MUTATION: '0'
+          TEST_JOBS: '4'   # suites a la vez (2026-12-22: Windows tardaba 35 min en serie)
         run: bash tools/run-tests.sh

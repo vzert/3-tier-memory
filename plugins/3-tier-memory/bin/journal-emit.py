@@ -17,7 +17,7 @@ Tipos de evento:
                     [--titulo TT]   (2.63.47, p-206fd62e68) Tier 2 lleva SOLO TT (<=200 caracteres)
                     y --text va entero a la fila mensual (Tier 3) como detalle. El id es el hash de
                     TT. Sin --titulo y con --text de mas de 200 caracteres avisa por stderr.
-                    [--revisar YYYY-MM-DD]   (ventana declarada; la lee expire-pendientes.py)
+                    [--revisar "YYYY-MM-DD[ HH:MM]"]   (ventana declarada; la lee expire-pendientes.py)
                     [--bloqueado-por "QUE"]  (espera a algo FUERA de la sesion: otra
                     instalacion, un peer, un PR ajeno; nunca una decision del usuario,
                     que va en el `Proximo paso`; checkpoint-audit.py rechaza un
@@ -51,7 +51,7 @@ Tipos de evento:
                     Rechaza --nota: no tiene donde guardarla; va en el --text o en resolve --nota.
   pendiente.expire  --id ID --dias N [--line "<linea verbatim>"]   (caducidad por edad)
   pendiente.reopen  --id ID [--prioridad P]             (reversa de expire y de resolve)
-  pendiente.window  --id ID --revisar YYYY-MM-DD                  (pone/actualiza la ventana)
+  pendiente.window  --id ID --revisar "YYYY-MM-DD[ HH:MM]"        (pone/actualiza la ventana)
   pendiente.retomar --id ID --retomar YYYY-MM-DD --ficha sessions/<slug>
                     Pone o cambia `_retomar: FECHA sessions/<slug>_`: el pendiente que cita el
                     `Proximo paso` de esa ficha, para que el mod pendientes lo saque en PLANES ACTIVOS.
@@ -60,7 +60,8 @@ Tipos de evento:
                     Quita `_retomar` si todavia apunta a esa ficha: la sesion que retomo su
                     snippet ya lo consumio (marcar-retomar.py). Si la marca ya apunta a otra
                     ficha (otra sesion la movio), no hace nada.
-  pendiente.block   --id ID (--bloqueado-por "QUE" | --desbloquear) [--revisar YYYY-MM-DD]
+  pendiente.block   --id ID (--bloqueado-por "QUE" | --desbloquear)
+                    [--revisar "YYYY-MM-DD[ HH:MM]"]
                     Pone, cambia o quita `_bloqueado: QUE_` en un pendiente VIVO. Existe para
                     marcar en Step 3a uno que nacio sin el campo; no cambia el id.
                     (2.63.32) Al bloquear pone tambien `_revisar`: la fecha dada, o hoy+5 si la
@@ -567,6 +568,16 @@ def fecha_real(v):
         return True
     except ValueError:
         return False
+
+
+VENTANA_RE = re.compile(r"(\d{4}-\d{2}-\d{2})(?: (?:[01]\d|2[0-3]):[0-5]\d)?")
+
+
+def ventana_real(v):
+    """True si `v` sirve de `_revisar`: AAAA-MM-DD, con hora opcional ` HH:MM` (2.123.0, hora local).
+    La hora es para quien despierta al pendiente; los demas scripts solo miran el dia."""
+    m = VENTANA_RE.fullmatch(v) if isinstance(v, str) else None
+    return bool(m) and fecha_real(m.group(1))
 
 
 # 2.63.32: ventana de un bloqueado que nace sin fecha. Es la regla 2 de Step 3b de /checkpoint-3t
@@ -1324,8 +1335,8 @@ def main():
         if not fecha_real(creado):
             sys.exit("journal-emit: --creado debe ser una fecha real YYYY-MM-DD")
         revisar = (a.revisar or "").strip()
-        if revisar and not fecha_real(revisar):
-            sys.exit("journal-emit: --revisar debe ser una fecha real YYYY-MM-DD")
+        if revisar and not ventana_real(revisar):
+            sys.exit("journal-emit: --revisar debe ser una fecha real YYYY-MM-DD, con hora opcional HH:MM")
         # `revisar` NO entra en el hash: es la ventana, no la identidad. Anadirla cambiaria el id
         # de un pendiente que ya existe y el compactador lo veria como uno nuevo.
         pid = pendiente_id(text, creado, origen)
@@ -1559,11 +1570,11 @@ def main():
             start, end = jc.body_region(lines)
             donde = f"learnings/{topic}.md"
         else:
-            path = os.path.join(memory_dir, "_learnings.md")
+            path = jc.ruta_qr(memory_dir)     # _learnings/quick-reference.md si la memoria esta partida
             lines = jc.read_lines(path) if os.path.isfile(path) else []
             sec = jc.section_bounds(lines, "## Quick Reference")
             if not sec:
-                sys.exit("journal-emit: no hay '## Quick Reference' en _learnings.md")
+                sys.exit("journal-emit: no hay '## Quick Reference' en %s" % os.path.relpath(path, memory_dir))
             start, end = sec
             donde = "'## Quick Reference'"
         try:
@@ -1787,9 +1798,12 @@ def main():
         if not ID_RE.match(pid):
             sys.exit("journal-emit: --id debe tener la forma p-<10 hex>")
         rev = (a.revisar or "").strip()
-        if not fecha_real(rev):
+        if not ventana_real(rev):
             sys.exit("journal-emit: pendiente.window necesita --revisar con una fecha real")
-        base["payload"] = {"id": pid, "revisar": rev, "fecha": date.today().isoformat()}
+        # `quita_retomar`: una ventana futura aparca el pendiente y la marca `_retomar` sobra. El
+        # campo distingue este evento de los anteriores, que no la tocaban y se aplican igual.
+        base["payload"] = {"id": pid, "revisar": rev, "fecha": date.today().isoformat(),
+                           "quita_retomar": True}
         write_event(memory_dir, base)
         print(pid)
         return
@@ -1836,8 +1850,8 @@ def main():
             sys.exit("journal-emit: pendiente.block necesita --bloqueado-por \"QUE\" o "
                      "--desbloquear (uno de los dos)")
         rev = (a.revisar or "").strip()
-        if rev and not fecha_real(rev):
-            sys.exit("journal-emit: --revisar debe ser una fecha real YYYY-MM-DD")
+        if rev and not ventana_real(rev):
+            sys.exit("journal-emit: --revisar debe ser una fecha real YYYY-MM-DD, con hora opcional HH:MM")
         base["payload"] = {"id": pid, "bloqueado": bloqueado}
         if not bloqueado:
             # 2.63.32: el `_revisar` de un bloqueado es la fecha de mirar si llego la espera; sin
@@ -1854,6 +1868,7 @@ def main():
             base["payload"]["revisar"] = rev or revisar_por_defecto()
             base["payload"]["revisar_defecto"] = not rev
             base["payload"]["fecha"] = date.today().isoformat()
+            base["payload"]["quita_retomar"] = True     # como en pendiente.window
             if not rev:
                 print(f"journal-emit: bloqueado sin --revisar: ventana por defecto "
                       f"{base['payload']['revisar']} (hoy+{DIAS_BLOQUEADO}) si la linea no trae "

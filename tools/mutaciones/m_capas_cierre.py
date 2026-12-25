@@ -20,7 +20,7 @@ M = {
     # print-como-retomar.py
     "sin-cabecera-retomar": [
         ("        print(cabecera)", "        pass")],
-    # 2.108.0 (sesion f4583cc3): «Siguiente sesion» solo con --cierre, traspaso siempre de OTRO hilo.
+    # 2.135.0 (sesion f4583cc3): «Siguiente sesion» solo con --cierre, traspaso siempre de OTRO hilo.
     "cabecera-siempre-cierre": [("    if cierre:\n        return CABECERA, LINEA_CASO5", "    if True:\n        return CABECERA, LINEA_CASO5")],
     "traspaso-ignorado": [("    if es_traspaso(text):", "    if False:")],
     # checkpoint-close-guard.sh
@@ -41,7 +41,7 @@ M = {
     # checkpoint-audit.py
     "reco-sin-dueno-pasa": [
         ('pendientes_reco.append((r, "sin pendiente que la lleve", l.strip()))', "pass")],
-    # checkpoint-close-guard.sh, 2.120.0 (d226): fuera de un /checkpoint-3t, cerrar un pendiente citado avisa.
+    # checkpoint-close-guard.sh, 2.136.0 (d226): fuera de un /checkpoint-3t, cerrar un pendiente citado avisa.
     "guard-estado-siempre-bloquea": [("    if viejas and (por_checkpoint or disparo):", "    if viejas:")],
     "guard-estado-sin-aviso": [("    if aviso_estado and not hablo:", "    if False:")],
     "guard-antes-de-terminar-siempre": [('        cuando = "antes de terminar" if por_checkpoint else "y luego sigue con tu tarea"',

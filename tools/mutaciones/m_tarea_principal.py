@@ -26,6 +26,9 @@ M = {
     "tp-sigue-fuera": [("        if ids_v and not ids_v & sigue_ok:", "        if False:")],
     "tp-sigue-estricto": [("miembros_abiertos(ficha_texto, todos, slug, amplio=True)} | ids_rec",
                            "miembros_abiertos(ficha_texto, todos, slug, amplio=False)} | ids_rec")],
+    # 2.125.0: un plan del paso no es otra cosa si el paso cita un pendiente de la tarea principal
+    "tp-plan-mismo-id": [("    otros_planes = set() if ids_pp & ids_tp else (", "    otros_planes = set() if False else (")],
+    "tp-plan-siempre": [("    otros_planes = set() if ids_pp & ids_tp else (", "    otros_planes = set() if True else (")],
     "tp-sin-estado-fecha": [("    if otra and not ESTADO_CON_FECHA.search(_sin_tildes(tp)):", "    if False:")],
     "vuelta-orden": [('key=lambda v: (v[0][0] != "hoy", v[0][1] or "9999-99-99", v[0][0]))',
                       'key=lambda v: (v[0][0] != "hoy", v[0][0] == "aparcado", v[0][1] or ""))')],
