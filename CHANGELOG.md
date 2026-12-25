@@ -1,5 +1,27 @@
 # Changelog
 
+## [2.136.0] - 2026-12-24
+El hook de cierre ya no frena a mitad del trabajo por cerrar un pendiente que la ficha cita. Caso
+real de otro proyecto (2026-12-13): el agente retomaba desde su propia ficha, cerro con
+`journal-emit.py` el pendiente del `Proximo paso` al terminarlo, sin `/checkpoint-3t` en el turno,
+y el hook le exigio «N problemas del cierre … antes de terminar» (decisiones d225, d226).
+
+### Changed
+- `checkpoint-close-guard.sh`: cerrar, caducar o bloquear un pendiente que cita el `## Como retomar`
+  de una ficha de esta sesion solo dispara la revision del cierre si el turno corrio
+  `/checkpoint-3t` o ya disparaba por otra causa. Si no, deja un aviso de una linea
+  (`systemMessage`, no bloquea): «<ficha> cita p-…, que ya cambiaste de estado (cerrado, caducado
+  o bloqueado); actualiza su «Como retomar» en tu proximo /checkpoint-3t». El aviso de trabajo tras el checkpoint (H6) bloquea y tiene
+  prioridad. Limite: el `systemMessage` lo ve la persona, no el agente.
+- Cuando el hook bloquea sin `/checkpoint-3t` en el turno, su texto dice «y luego sigue con tu
+  tarea» en lugar de «antes de terminar».
+- `checkpoint-3t-step8.md` explica la regla nueva.
+
+### Tests
+- `test-checkpoint-close-guard.sh`: los casos de 2.33.1/2.36.0 pasan a esperar el aviso sin bloqueo;
+  caso nuevo: el mismo cierre dentro de un `/checkpoint-3t` sigue bloqueando; mutaciones nuevas en
+  `m_capas_cierre.py` y `m_guard_una_vez.py` sigue la linea cambiada.
+
 ## [2.135.1] - 2026-12-23
 El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas las suites.
 

@@ -27,7 +27,12 @@
 #     `Proximo paso:` o `## Recordatorios de calendario`, o
 #   - cerro, caduco o bloqueo un pendiente que cita el `## Como retomar` de una ficha de esta
 #     sesion: con `journal-emit.py` en el comando (2.33.1), o con `expire-pendientes.py --apply`,
-#     cuyos ids se leen de su linea final `EXPIRE ids:` (2.36.0).
+#     cuyos ids se leen de su linea final `EXPIRE ids:` (2.36.0). Desde 2.136.0 este disparo SOLO
+#     cuenta si el turno corrio /checkpoint-3t o ya disparaba por otra causa: al retomar desde su
+#     propia ficha, cerrar el `Proximo paso` al terminarlo es lo normal, y bloquear ahi sacaba al
+#     agente del trabajo a reparar la ficha (caso real 2026-12-13, decision d226). Fuera de eso deja
+#     un aviso de una linea (`systemMessage`, no bloquea) para actualizar la ficha en el proximo
+#     /checkpoint-3t. Limite: el `systemMessage` lo ve la persona, no el agente.
 # En cualquier otro turno se calla: un Stop que habla en cada turno se aprende a ignorar. Un
 # `Write` de ficha NO dispara por si solo (lo hace /backfill-3t con decenas de fichas).
 # Desde 2.73.0 (F2 del plan de hilos) mira cada checkpoint UNA vez: si despues del ultimo disparo
@@ -696,9 +701,11 @@ def de_esta_sesion(ruta):
     return bool(m and m.group(1) == SID)
 
 
+aviso_estado = ""
 if ids_cambiados or ids_a_ciegas:
     candidatas = [resolver(r, cwd) for r in fichas_sesion]
     candidatas += [f for f in (resolver(r, cwd) for r in impresas) if f and de_esta_sesion(f)]
+    viejas, ids_viejos = [], set()
     for f in dict.fromkeys(candidatas):
         if not f or not os.path.isfile(f):
             continue
@@ -707,9 +714,24 @@ if ids_cambiados or ids_a_ciegas:
         except Exception:
             continue
         if any(i in sec for i in ids_cambiados) or (ids_a_ciegas and re.search(r"p-[0-9a-f]{10}", sec)):
-            disparo = True
-            ult_disparo = max(ult_disparo, idx_cambio)
-            fichas.append(f)
+            viejas.append(f)
+            ids_viejos |= {i for i in ids_cambiados if i in sec}
+    if viejas and (por_checkpoint or disparo):
+        # En un turno de /checkpoint-3t, o si el turno ya disparaba por otra causa: la ficha entra
+        # al cierre, como antes de 2.136.0.
+        disparo = True
+        ult_disparo = max(ult_disparo, idx_cambio)
+        fichas.extend(viejas)
+    elif viejas and not any(stop_final(r) for r in recs[idx_cambio + 1:]):
+        # Fuera de un turno de /checkpoint-3t (2.136.0, d226): un aviso de una linea, sin bloquear ni
+        # pedir la revision del cierre. Una vez por cambio: si despues ya hubo un Stop que dejo
+        # terminar el turno, calla.
+        nombres = ", ".join(os.path.basename(f) for f in dict.fromkeys(viejas))
+        ids = ", ".join(sorted(ids_viejos)) or "un pendiente"
+        # Se emite al final, solo si nada mas habla: el aviso de trabajo tras el checkpoint (H6)
+        # bloquea y tiene prioridad.
+        aviso_estado = (f"memoria: {nombres} cita {ids}, que ya cambiaste de estado (cerrado, "
+                        "caducado o bloqueado); actualiza su «Como retomar» en tu proximo /checkpoint-3t.")
 fichas = [f for f in fichas if f and os.path.isfile(f)]
 
 
@@ -1022,18 +1044,23 @@ def aviso_trabajo_posterior():
               "/checkpoint-3t o editando `## Cambios realizados`, `## Bugs fixed` y `## Como retomar`. "
               "Este aviso sale una sola vez por checkpoint.")
     print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+    return True
 
 
 if not disparo or not fichas:
+    hablo = False
     if not reentrante and not disparo:
-        aviso_trabajo_posterior()
+        hablo = bool(aviso_trabajo_posterior())
     elif not reentrante and por_checkpoint and paso_8b:
         # Step 8b corrio y ni el comando ni el sello dicen que ficha es: se avisa una vez.
         print(json.dumps({"decision": "block", "reason":
                           "checkpoint-3t: no encuentro la ficha de esta sesion, asi que no puedo revisar el "
                           "cierre y el snippet no esta pegado. Corre `python3 \"" + BIN + "/print-como-retomar.py\" "
-                          "<ruta absoluta de tu ficha>`, sin variables ni bucles, y pega su salida tal cual "
+                          "--cierre <ruta absoluta de tu ficha>`, sin variables ni bucles, y pega su salida tal cual "
                           "como lo ultimo de tu respuesta."}, ensure_ascii=False))
+        hablo = True
+    if aviso_estado and not hablo:
+        print(json.dumps({"systemMessage": aviso_estado}, ensure_ascii=False))
     sys.exit(0)
 fichas = list(dict.fromkeys(fichas))
 
@@ -1647,8 +1674,11 @@ elif reentrante:
 else:
     partes = []
     if problemas:
-        partes.append("Cierre de /checkpoint-3t incompleto (checkpoint-close-guard.sh). Arreglalo antes "
-                      "de terminar; el usuario solo ve tu texto, no la salida de las herramientas:\n"
+        # «antes de terminar» solo en un turno de /checkpoint-3t: fuera de el, el aviso no cierra la
+        # sesion y el agente sigue con su tarea (2.136.0, d226).
+        cuando = "antes de terminar" if por_checkpoint else "y luego sigue con tu tarea"
+        partes.append("Cierre de /checkpoint-3t incompleto (checkpoint-close-guard.sh). Arreglalo "
+                      f"{cuando}; el usuario solo ve tu texto, no la salida de las herramientas:\n"
                       + cuerpo)
     if pedir_revision:
         partes.append(
@@ -1752,13 +1782,14 @@ else:
         n = len(problemas)
         que = [f"{n} problema(s) del cierre"] if n else []
         que += ["la revision del cierre"] if pedir_revision else []
+        fin = "antes de terminar." if por_checkpoint else "y luego sigue con tu tarea."
         reason = (f"/checkpoint-3t: falta {' y '.join(que)}. Lee con Read `{aviso}` y haz lo que "
-                  "dice antes de terminar.")
+                  f"dice {fin}")
         if len(reason) > 300:
             # Una ruta de proyecto muy larga: la forma relativa a la raiz del repo mantiene el aviso
             # corto (adversario externo de 2.59.0: 469 caracteres con una ruta larga).
             reason = (f"/checkpoint-3t: falta {' y '.join(que)}. Lee con Read `{corto}` (relativa "
-                      "a tu directorio de trabajo) y haz lo que dice antes de terminar.")
+                      f"a tu directorio de trabajo) y haz lo que dice {fin}")
     except Exception:
         reason = completo
     print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))

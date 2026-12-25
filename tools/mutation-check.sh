@@ -283,6 +283,9 @@ caso "cabecera 🔁 del snippet" print-como-retomar.py m_capas_cierre.py test-pr
 caso "🔁 solo con --cierre" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "sin --cierre: cabecera de consulta" cabecera-siempre-cierre
 caso "traspaso de OTRO hilo" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "traspaso CON --cierre: sigue siendo de OTRO hilo" traspaso-ignorado
 caso "el hook no exige traspasos" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "incidente f4583cc3" guard-exige-traspaso
+caso "estado fuera del checkpoint avisa" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "turno real fuera del checkpoint: avisa sin bloquear" guard-estado-siempre-bloquea
+caso "aviso de estado sale" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "turno real fuera del checkpoint: avisa sin bloquear" guard-estado-sin-aviso
+caso "sin antes de terminar fuera" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "la plantilla del bloqueo elige el final" guard-antes-de-terminar-siempre
 caso "el hook recalcula con --cierre" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "silencio" guard-sin-modo-cierre
 caso "🗓️ sin fence" print-recordatorios.py m_capas_cierre.py test-print-recordatorios.sh "sin fences" calendario-con-fence
 caso "el hook exige el emoji" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "reclama el snippet sin emoji" emoji-no-exigido

@@ -41,6 +41,11 @@ M = {
     # checkpoint-audit.py
     "reco-sin-dueno-pasa": [
         ('pendientes_reco.append((r, "sin pendiente que la lleve", l.strip()))', "pass")],
+    # checkpoint-close-guard.sh, 2.136.0 (d226): fuera de un /checkpoint-3t, cerrar un pendiente citado avisa.
+    "guard-estado-siempre-bloquea": [("    if viejas and (por_checkpoint or disparo):", "    if viejas:")],
+    "guard-estado-sin-aviso": [("    if aviso_estado and not hablo:", "    if False:")],
+    "guard-antes-de-terminar-siempre": [('        cuando = "antes de terminar" if por_checkpoint else "y luego sigue con tu tarea"',
+                                         '        cuando = "antes de terminar"')],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""

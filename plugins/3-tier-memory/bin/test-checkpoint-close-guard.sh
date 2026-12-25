@@ -311,6 +311,9 @@ open(out, "w", encoding="utf-8").write("\n".join(json.dumps(r) for r in R) + "\n
 PYT
 chk "bloquea por la segunda ficha del mismo comando" "1" "$(corre "$T/t.jsonl" false - | grep -c 'recordatorios de calendario no estan')"
 
+# 2.136.0 (d226): fuera de un turno de /checkpoint-3t, cerrar/caducar/bloquear un pendiente que cita
+# el snippet ya no bloquea: deja un aviso de una linea (systemMessage). `avisa` da "<avisos> <bloqueos>".
+avisa() { printf '%s %s' "$(printf '%s' "$1" | grep -c 'que ya cambiaste de estado (cerrado, caducado o bloqueado); actualiza su')" "$(bloquea "$1")"; }
 echo "== 2.33.1 (p-c72a33ae7a), caso REAL: se cierra un pendiente que el snippet cita y el snippet no se rehace =="
 # Fixture: bin/fixtures/cierre-9ce2e917/ — el snippet que el usuario tenia (con p-477bb60303 en
 # `Sigue abierto`), el comando real que lo resolvio y la respuesta real de ese turno.
@@ -345,7 +348,14 @@ R = [{"type": "user", "message": {"role": "user", "content": "guarda el checkpoi
         "input": {"command": f'python3 x/print-como-retomar.py "{ficha}"'}}]}},
      {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "p", "content": "x"}]}},
      {"type": "assistant", "message": {"content": [{"type": "text", "text": open(snip, encoding="utf-8").read()}]}},
-     {"type": "user", "message": {"role": "user", "content": "<bash-input> git push origin main</bash-input>"}},
+     {"type": "user", "message": {"role": "user", "content": "<bash-input> git push origin main</bash-input>"}}]
+import os
+if os.environ.get("TX2_SKILL"):
+    R += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "s", "name": "Skill",
+             "input": {"skill": "checkpoint-3t"}}]}},
+          {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "s",
+             "content": "Launching skill: checkpoint-3t"}]}}]
+R += [
      {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "r", "name": "Bash",
         "input": {"command": open(cmd, encoding="utf-8").read()}}]}},
      {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "r", "content": res}]}},
@@ -356,8 +366,16 @@ PYT
 viejo
 tx2 "$T/t.jsonl" "$FX2/comando-resolve.txt" "$FX2/respuesta-tras-el-push.txt"
 O=$(corre "$T/t.jsonl" false -)
-chk "bloquea el turno real" "1" "$(bloquea "$O")"
-chk "nombra el id cerrado que sigue en el snippet" "1" "$(printf '%s' "$O" | grep -c 'snippet.ids_vivos.*p-477bb60303')"
+chk "turno real fuera del checkpoint: avisa sin bloquear" "1 0" "$(avisa "$O")"
+chk "el aviso nombra el id cerrado que sigue en el snippet" "1" "$(printf '%s' "$O" | grep -c 'cita p-477bb60303, que ya cambiaste de estado')"
+
+echo "== 2.136.0 (d226): el mismo cierre DENTRO de un turno de /checkpoint-3t sigue bloqueando =="
+TX2_SKILL=1 tx2 "$T/t.jsonl" "$FX2/comando-resolve.txt" "$FX2/respuesta-tras-el-push.txt"
+O=$(corre "$T/t.jsonl" false -)
+chk "en el checkpoint: bloquea" "1" "$(bloquea "$O")"
+chk "en el checkpoint: sin el aviso de una linea" "0" "$(printf '%s' "$O" | grep -c 'que ya cambiaste de estado (cerrado, caducado o bloqueado); actualiza su')"
+echo "== 2.136.0 (d226): fuera del checkpoint, el texto del bloqueo no dice «antes de terminar» =="
+chk "la plantilla del bloqueo elige el final segun el checkpoint" "2" "$(grep -c 'if por_checkpoint else \"y luego sigue con tu tarea' "$HOOK")"
 
 echo "== control: el mismo turno, pero la ficha ya corregida y el snippet nuevo pegado =="
 python3 - "$F" <<'PYX'
@@ -386,18 +404,18 @@ echo "== adversarial: pendiente.block de un id citado, con --id entre comillas =
 viejo
 printf "python3 bin/journal-emit.py --type pendiente.block --id 'p-6071ea6987' --bloqueado-por 'x'\n" > "$T/cmd-blk.txt"
 tx2 "$T/t.jsonl" "$T/cmd-blk.txt" "$T/listo.txt"
-chk "dispara y exige el snippet en la respuesta" "1" "$(corre "$T/t.jsonl" false - | grep -c 'no esta en tu respuesta')"
+chk "dispara: avisa nombrando el id" "1" "$(corre "$T/t.jsonl" false - | grep -c 'cita p-6071ea6987, que ya cambiaste de estado')"
 
 echo "== ronda de 2.33.1: --id=p-… (argparse lo acepta) tambien dispara =="
 viejo
 printf 'python3 bin/journal-emit.py --type pendiente.resolve --id=p-477bb60303 --estado resolved\n' > "$T/cmd-eq.txt"
 tx2 "$T/t.jsonl" "$T/cmd-eq.txt" "$FX2/respuesta-tras-el-push.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== ronda de 2.33.1: el id en una variable tambien dispara =="
 printf 'ID=p-477bb60303\npython3 bin/journal-emit.py --type pendiente.resolve --id "$ID" --estado resolved\n' > "$T/cmd-var.txt"
 tx2 "$T/t.jsonl" "$T/cmd-var.txt" "$FX2/respuesta-tras-el-push.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== ronda de 2.33.1: una ficha VIEJA solo impresa (triage) no cuenta como de esta sesion =="
 # La ficha de la sesion vieja cita p-6071ea6987 en `Sigue abierto`; esta sesion solo la imprime y
@@ -428,7 +446,7 @@ PYX
 # cwd comun dos corridas a la vez (mutation-check, MUT_JOBS=4) leian el aviso de la otra (p-e376b39ea2).
 CW="$T/cwd-actual"; mkdir -p "$CW"
 O=$(python3 -c 'import json,sys; print(json.dumps({"transcript_path":sys.argv[1],"stop_hook_active":False,"session_id":"sesion-actual","cwd":sys.argv[2]}))' "$T/t.jsonl" "$CW" | bash "$HOOK" 2>/dev/null | RAIZ_EXP="$CW" expande)
-chk "bloquea" "1" "$(bloquea "$O")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$O")"
 
 # ================================================================================================
 # 2.36.0 — p-2dc733a7c3: `expire-pendientes.py --apply` caduca un id que el snippet cita. El script
@@ -453,9 +471,9 @@ python3 "$BIN/expire-pendientes.py" --memory-dir "$M" --apply > "$T/exp-out.txt"
 chk "el script caduco el id citado (evento en el journal)" "1" "$(grep -l 'p-6071ea6987' "$M"/.journal/pending/* 2>/dev/null | wc -l | tr -d ' ')"
 tx2 "$T/t.jsonl" "$T/cmd-exp.txt" "$T/listo.txt" "$T/exp-out.txt"
 O=$(corre "$T/t.jsonl" false -)
-chk "bloquea" "1" "$(bloquea "$O")"
-chk "pide el snippet nuevo" "1" "$(printf '%s' "$O" | grep -c 'no esta en tu respuesta')"
-chk "con la salida en bloques text tambien" "1" "$(tx2 "$T/t.jsonl" "$T/cmd-exp.txt" "$T/listo.txt" "bloques:$T/exp-out.txt"; bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$O")"
+chk "el aviso nombra el id caducado" "1" "$(printf '%s' "$O" | grep -c 'cita p-6071ea6987, que ya cambiaste de estado')"
+chk "con la salida en bloques text tambien" "1 0" "$(tx2 "$T/t.jsonl" "$T/cmd-exp.txt" "$T/listo.txt" "bloques:$T/exp-out.txt"; avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== control: expire-pendientes.py --apply caduca un id que la ficha NO cita =="
 viejo; vence p-014255373e
@@ -481,7 +499,7 @@ viejo; vence p-014255373e
 printf 'python3 "$JBIN/expire-pendientes.py" --apply > /dev/null\n' > "$T/cmd-null.txt"
 : > "$T/vacio.txt"
 tx2 "$T/t.jsonl" "$T/cmd-null.txt" "$T/listo.txt" "$T/vacio.txt"
-chk "bloquea sin ids legibles (un aviso de mas, nunca uno de menos)" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin ids legibles, sin bloquear (un aviso de mas, nunca uno de menos)" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== adversario de 2.36.0: un bucle corre --apply sobre DOS memorias; el id citado sale en la segunda =="
 # Una sola invocacion en el texto, dos lineas `EXPIRE ids:` en la salida. Leer solo la primera
@@ -493,21 +511,21 @@ for d in "$M2" "$M"; do python3 "$BIN/expire-pendientes.py" --memory-dir "$d" --
 chk "la salida trae dos lineas EXPIRE ids" "2" "$(grep -c '^EXPIRE ids:' "$T/exp-out.txt")"
 printf 'for d in "$A" "$B"; do python3 "$JBIN/expire-pendientes.py" --memory-dir "$d" --apply; done\n' > "$T/cmd-loop.txt"
 tx2 "$T/t.jsonl" "$T/cmd-loop.txt" "$T/listo.txt" "$T/exp-out.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== adversario de 2.36.0: --apply cortado y --revertir en el MISMO comando: el --revertir no tapa al --apply =="
 viejo; vence p-6071ea6987
 printf 'python3 "$JBIN/expire-pendientes.py" --apply > /dev/null; python3 "$JBIN/expire-pendientes.py" --revertir p-0000000001 --apply\n' > "$T/cmd-mix.txt"
 printf 'REOPEN emitido para p-0000000001. Corre journal-compact.py para aplicarlo.\n' > "$T/mix-out.txt"
 tx2 "$T/t.jsonl" "$T/cmd-mix.txt" "$T/listo.txt" "$T/mix-out.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== adversario de 2.36.0 (ronda 2): --apply en una linea de continuacion con barra invertida =="
 viejo; vence p-6071ea6987
 printf 'python3 "$JBIN/expire-pendientes.py" \\\n  --memory-dir memory \\\n  --apply > /dev/null\n' > "$T/cmd-cont.txt"
 chk "el comando del caso lleva la barra y el salto" "2" "$(grep -c '\\$' "$T/cmd-cont.txt")"
 tx2 "$T/t.jsonl" "$T/cmd-cont.txt" "$T/listo.txt" "$T/vacio.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== control: dos --apply en un comando, las dos lineas legibles y ninguna con un id citado =="
 viejo; vence p-014255373e
