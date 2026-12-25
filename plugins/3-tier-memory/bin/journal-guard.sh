@@ -141,7 +141,9 @@ except ValueError:
 if rel.startswith(".."):
     sys.exit(0)
 
-guarded = re.match(r"^_[^/\\]*\.md$", rel) or re.match(r"^pendientes[/\\]\d{4}-\d{2}\.md$", rel)
+guarded = (re.match(r"^_[^/\\]*\.md$", rel) or re.match(r"^pendientes[/\\]\d{4}-\d{2}\.md$", rel)
+           # sub-indices de una memoria partida (plan-learnings-subindices)
+           or re.match(r"^_learnings[/\\](?:quick-reference|topics)\.md$", rel))
 if not guarded:
     sys.exit(0)
 

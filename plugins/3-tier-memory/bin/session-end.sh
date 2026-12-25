@@ -19,6 +19,11 @@ fi
 # Exit silently if no memory system found
 [ -z "$MEMORY_DIR" ] && exit 0
 
+# F2d (2.133.0): la sesion termina: se borra el estado de deduplicacion de recall de esta sesion (ver recall-dedup.sh).
+# Sin estado (la dedup viene apagada por defecto) no hace nada.
+source "$(dirname "$0")/recall-dedup.sh"
+recall_dedup_reiniciar "$HOME/.claude/projects/$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')"
+
 # Check if there's a session file for today
 TODAY=$(date +%Y-%m-%d)
 TODAY_SESSION=$(find "$MEMORY_DIR/sessions" -name "${TODAY}-*.md" 2>/dev/null | head -1)

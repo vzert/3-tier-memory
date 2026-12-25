@@ -23,6 +23,8 @@ salidas. Asi que se lee UNA vez, aqui, y se escribe en el frontmatter:
                              un heredado no tocado no es del hilo (se deja por compatibilidad).
   hilo_retoma: <slug>        la ficha que el snippet mandaba leer (2.63.42): marcar-retomar.py
                              quita el `_retomar` que la apunta, porque esta sesion ya lo consumio.
+  retoma: <session_id>       (2.123.0) el `session_id` de esa ficha, si lo tiene: encadena las sesiones
+                             de un hilo sin buscar en transcripciones
 
 Desde 2.70.0 escribe ademas, en CADA corrida (un re-checkpoint los refresca), dos campos que
 no dependen de `Retomamos:`:
@@ -58,6 +60,7 @@ Uso:
 # sella-huellas: no (escribe solo el frontmatter de la ficha de esta sesion, no un indice)
 import importlib.util
 import os
+import re
 import sys
 
 for _flujo in (sys.stdout, sys.stderr):
@@ -81,6 +84,7 @@ def _pa():
     return mod
 
 
+SID = re.compile(r"[0-9A-Za-z-]{8,64}")       # la misma forma que pendientes_afines.transcripcion_de
 CAMPOS_VIVOS = ("hilo_trabajados", "hilo_planes")
 
 
@@ -177,12 +181,14 @@ def main(argv):
             escribir(ficha, contenido, vivos + objetivo)
         return salir(0, 0, "la-sesion-no-arranco-con-Retomamos")
 
-    previos = {}
+    previos, anterior = {}, ""
     if rec["retoma"]:
         prev = os.path.join(os.path.dirname(os.path.abspath(ficha)), rec["retoma"] + ".md")
         if os.path.isfile(prev):
             with open(prev, encoding="utf-8", errors="replace") as fh:
-                previos = af.sello(fh.read())[2]
+                texto_prev = fh.read()
+            previos = af.sello(texto_prev)[2]
+            anterior = str(af.frontmatter(texto_prev).get("session_id") or "").strip()
     paso = set(rec["recibidos"])
     salt = {i: previos.get(i, 0) + 1 for i in rec["heredados"] if i not in paso}
 
@@ -193,6 +199,8 @@ def main(argv):
                "hilo_saltos: " + ", ".join(f"{i}={n}" for i, n in sorted(salt.items()))]
     if rec["retoma"]:
         lineas.append("hilo_retoma: " + rec["retoma"])
+    if SID.fullmatch(anterior):
+        lineas.append("retoma: " + anterior)
     escribir(ficha, contenido, lineas + vivos)
     return salir(0, 1, "sellada")
 

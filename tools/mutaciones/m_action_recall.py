@@ -108,7 +108,7 @@ M = {
         ('        f.write(json.dumps({"frenos": sum(1 for r in acc if r["freno"]), "reglas": acc},',
          '        f.write(json.dumps({"frenos": 0, "reglas": acc},')],
     "indice-con-retiradas": [
-        ("            if not m or learning_marks.regla_retirada(m.group(2)):", "            if not m:")],
+        ("        if not m or learning_marks.regla_retirada(m.group(2)):", "        if not m:")],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""

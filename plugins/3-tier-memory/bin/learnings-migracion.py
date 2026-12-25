@@ -101,7 +101,7 @@ def quick_reference(mem):
     del compactador: la misma definicion que aplicara al evento), o "" si puede."""
     jc = compactador()
     try:
-        lineas = jc.read_lines(os.path.join(mem, "_learnings.md"))
+        lineas = jc.read_lines(jc.ruta_qr(mem))     # partida: _learnings/quick-reference.md
     except OSError:
         return []
     sec = jc.section_bounds(lineas, "## Quick Reference")
@@ -109,6 +109,7 @@ def quick_reference(mem):
         return []
     s0, s1 = sec
     out, k = [], 0
+    pb = jc.primer_bloque_abierto(lineas)     # una vez por fichero, no una vez por linea
     for i in range(s0, s1):
         n, t = jc.rule_text(lineas[i])
         if not t:
@@ -118,7 +119,7 @@ def quick_reference(mem):
         v = learning_marks.regla_qr_de(t)
         out.append({"qr": n if n is not None else f"v{k}", "texto": learning_marks.sin_regla_qr(t),
                     "marca": v, "rota": bool(learning_marks.sufijo_regla_qr(t)) and v is None,
-                    "bloqueo": jc.regla_reescribible(lineas, i, s1) or ""})
+                    "bloqueo": jc.regla_reescribible(lineas, i, s1, primer_bloque=pb) or ""})
     return out
 
 
@@ -207,7 +208,10 @@ def estado(mem, rapido=False):
     no_reesc = [{"regla": v, "motivo": m} for v in sin_disp_vivas
                 for m in [_no_reescribible(jc, mem, v)] if m]
     pct = round(100.0 * len(con_disp) / len(enlazadas), 1) if enlazadas else None
-    s = consolidate().senales(mem, con_pares=not rapido)
+    # F2e (2.133.0): el aviso (`rapido`) no usa nada de senales() -- linea_aviso solo mira enlaces y
+    # disparadores --, y session-start.sh ya la calcula aparte en consolidate-aviso.py --aviso con los
+    # mismos argumentos. MEDIDO: 412 ms en la memoria sintetica XL (68 en L) que se tiraban.
+    s = {"h11": None, "pares": None} if rapido else consolidate().senales(mem, con_pares=True)
     e = {
         "quick_reference": len(qr),
         "enlazadas": por_tipo,
@@ -228,7 +232,7 @@ def estado(mem, rapido=False):
     if not rapido:
         e["c5_retiros"] = retiros(mem)
     e["criterios"] = {
-        "c1": not e["c1_h11"],
+        "c1": None if rapido else not e["c1_h11"],
         "c2": None if rapido else not e["c2_pares"],
         "c3": pct is not None and pct >= C3_MINIMO and not sin_marca and not rotas,
         "c3_lineas_que_el_journal_no_puede_marcar": len(bloqueadas),

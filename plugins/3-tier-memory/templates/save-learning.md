@@ -71,7 +71,7 @@ If no learnings found, exit with "No new learnings to save."
 
 ## Step 3: Learnings — DUAL WRITE via journal
 
-Read `memory/_learnings.md` to pick the topic (existing slug, or a new one). For each learning,
+Read `memory/_learnings.md` (if the memory is split by section — `memory/_learnings/` exists — the Topic Files table lives in `memory/_learnings/topics.md` and the Quick Reference in `memory/_learnings/quick-reference.md`) to pick the topic (existing slug, or a new one). For each learning,
 emit one event:
 
 ```bash
@@ -140,12 +140,13 @@ What the compactor writes — **Tier 3**: the rule appended to `memory/learnings
 next number (or as a bullet if the file only uses bullets); a new topic file gets frontmatter
 (`type`, `topic`, `created`, `updated`, `status`, `importance`, `last_verified`), `# <Topic Title>`,
 `## Rules`, `## Related`. **Tier 2**: a row in the Topic Files table of `memory/_learnings.md` if the
-topic is new, and the `--quickref` text numbered in `## Quick Reference`. The same rule emitted twice
+topic is new, and the `--quickref` text numbered in `## Quick Reference` (each in its sub-index if the
+memory is split: the compactor finds them). The same rule emitted twice
 is written once.
 
 **Fallback (no JBIN)**: append the rule to the `## Rules` section of `memory/learnings/<topic>.md`
 with the next number (create the file with the frontmatter above if missing), add the topic row and
-the Quick Reference entry to `memory/_learnings.md` by hand.
+the Quick Reference entry to `memory/_learnings.md` by hand (if the memory is split by section — `memory/_learnings/` exists — the Topic Files table lives in `memory/_learnings/topics.md` and the Quick Reference in `memory/_learnings/quick-reference.md`).
 
 ## Step 3b: Seal frontmatter (deterministic guarantee)
 
@@ -200,8 +201,10 @@ If git is available and there are changes:
 # --only con rutas (2.52.0): el indice de git es compartido; un `git commit` sin rutas se lleva
 # tambien lo que otra sesion del mismo checkout dejo con `git add`.
 # MEMORY_DIR = el de Step 0 (en un worktree de git, la memoria del principal).
-git -C "$MEMORY_DIR" add -- learnings/ _learnings.md
-git -C "$MEMORY_DIR" commit --only -m "learning: <brief-description>" -- learnings/ _learnings.md
+# _learnings/ solo existe si la memoria esta partida por seccion (partir-learnings.py).
+L2="_learnings.md"; [ -d "$MEMORY_DIR/_learnings" ] && L2="_learnings.md _learnings/"
+git -C "$MEMORY_DIR" add -- learnings/ $L2
+git -C "$MEMORY_DIR" commit --only -m "learning: <brief-description>" -- learnings/ $L2
 ```
 
 If git fails or is not available, continue anyway.
@@ -221,7 +224,7 @@ Learning saved: <topic>
 
 User discovers that PostHog has a bug with UTM parameters:
 
-1. Read `memory/_learnings.md` to see existing topics
+1. Read `memory/_learnings.md` (or `memory/_learnings/topics.md` if it exists) to see existing topics
 2. Determine this is a new learning for topic "posthog-utm-bug"
 3. Emit the event and compact:
    ```bash

@@ -53,7 +53,7 @@ Locate `JBIN` as in /checkpoint-3t Step 0.
 - Most recent session: date, slug, status
 - Date of oldest session
 
-**Learnings** (`memory/_learnings.md`):
+**Learnings** (`memory/_learnings.md`; if `memory/_learnings/` exists, the table is in `_learnings/topics.md` and the Quick Reference in `_learnings/quick-reference.md`):
 - Number of topic files listed
 - Number of rules in Quick Reference
 

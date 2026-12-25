@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prueba de 2.118.0: /checkpoint-3t no empuja a dejar para despues trabajo que cabe en la sesion.
+# Prueba de 2.137.0: /checkpoint-3t no empuja a dejar para despues trabajo que cabe en la sesion.
 # Origen: en otra instalacion el agente recomendaba guardar casi siempre y hacer ahora casi nunca
 # (2026-12-13, decision d219).
 #

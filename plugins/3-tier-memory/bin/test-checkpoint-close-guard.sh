@@ -173,7 +173,7 @@ chk "y de paso F1: Proximo paso bloqueado por un tercero" "1" "$(printf '%s' "$O
 
 echo "== F4 real (turno 2129): snippet solo en el tool_result, calendario pegado =="
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 tx "$T/t.jsonl" print "$F" "$FX/respuesta-turno-2129.txt" "$T/salida-script.txt"
 O=$(corre "$T/t.jsonl" false -)
 chk "bloquea" "1" "$(bloquea "$O")"
@@ -191,7 +191,7 @@ chk "no reclama pegado" "0" "$(printf '%s' "$O" | grep -c 'no esta en tu respues
 
 echo "== control: cierre correcto (snippet 2120 + calendario, ambos pegados) =="
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf 'Resumen.\n\n%s\n\n%s\n' "$(cat "$T/salida-script.txt")" "$(cat "$FX/calendario-2129.txt")" > "$T/bien.txt"
 tx "$T/t.jsonl" skill "$F" "$T/bien.txt" "$T/salida-script.txt"
 chk "silencio" "" "$(corre "$T/t.jsonl" false -)"
@@ -259,7 +259,7 @@ echo "== tres recordatorios: dos pegados + '+1 con fecha futura' pasa; '+2' no =
 sed -e 's/2026-09-27/2026-10-05/' -e 's/¿Se siguen/¿Tercero: se siguen/' "$FX/calendario-2129.txt" > "$T/cal3.txt"
 sed -e 's/2026-09-27/2026-10-01/' -e 's/¿Se siguen/¿Segundo: se siguen/' "$FX/calendario-2129.txt" > "$T/cal2.txt"
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt" "$T/cal2.txt" "$T/cal3.txt"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf '%s\n\n%s\n\n%s\n\n+1 con fecha futura en _pendientes.md\n' "$(cat "$T/salida-script.txt")" "$(cat "$FX/calendario-2129.txt")" "$(cat "$T/cal2.txt")" > "$T/tres.txt"
 tx "$T/t.jsonl" skill "$F" "$T/tres.txt" -
 chk "+1 correcto: silencio" "" "$(corre "$T/t.jsonl" false -)"
@@ -284,7 +284,7 @@ echo "== ronda 1: dos fichas cerradas en el turno — la segunda no tapa a la pr
 M2="$T/memory2"; armar "$M2" "$FX/snippet-2120.txt"
 F2="$M2/sessions/2026-09-22-demo.md"
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"
-python3 "$BIN/print-como-retomar.py" "$F2" > "$T/solo2.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F2" > "$T/solo2.txt"
 python3 - "$T/t.jsonl" "$F" "$F2" "$T/solo2.txt" <<'PYT'
 import json, sys
 out, f1, f2, txt = sys.argv[1:5]
@@ -311,6 +311,9 @@ open(out, "w", encoding="utf-8").write("\n".join(json.dumps(r) for r in R) + "\n
 PYT
 chk "bloquea por la segunda ficha del mismo comando" "1" "$(corre "$T/t.jsonl" false - | grep -c 'recordatorios de calendario no estan')"
 
+# 2.136.0 (d226): fuera de un turno de /checkpoint-3t, cerrar/caducar/bloquear un pendiente que cita
+# el snippet ya no bloquea: deja un aviso de una linea (systemMessage). `avisa` da "<avisos> <bloqueos>".
+avisa() { printf '%s %s' "$(printf '%s' "$1" | grep -c 'que ya cambiaste de estado (cerrado, caducado o bloqueado); actualiza su')" "$(bloquea "$1")"; }
 echo "== 2.33.1 (p-c72a33ae7a), caso REAL: se cierra un pendiente que el snippet cita y el snippet no se rehace =="
 # Fixture: bin/fixtures/cierre-9ce2e917/ — el snippet que el usuario tenia (con p-477bb60303 en
 # `Sigue abierto`), el comando real que lo resolvio y la respuesta real de ese turno.
@@ -345,7 +348,14 @@ R = [{"type": "user", "message": {"role": "user", "content": "guarda el checkpoi
         "input": {"command": f'python3 x/print-como-retomar.py "{ficha}"'}}]}},
      {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "p", "content": "x"}]}},
      {"type": "assistant", "message": {"content": [{"type": "text", "text": open(snip, encoding="utf-8").read()}]}},
-     {"type": "user", "message": {"role": "user", "content": "<bash-input> git push origin main</bash-input>"}},
+     {"type": "user", "message": {"role": "user", "content": "<bash-input> git push origin main</bash-input>"}}]
+import os
+if os.environ.get("TX2_SKILL"):
+    R += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "s", "name": "Skill",
+             "input": {"skill": "checkpoint-3t"}}]}},
+          {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "s",
+             "content": "Launching skill: checkpoint-3t"}]}}]
+R += [
      {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "r", "name": "Bash",
         "input": {"command": open(cmd, encoding="utf-8").read()}}]}},
      {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "r", "content": res}]}},
@@ -356,8 +366,16 @@ PYT
 viejo
 tx2 "$T/t.jsonl" "$FX2/comando-resolve.txt" "$FX2/respuesta-tras-el-push.txt"
 O=$(corre "$T/t.jsonl" false -)
-chk "bloquea el turno real" "1" "$(bloquea "$O")"
-chk "nombra el id cerrado que sigue en el snippet" "1" "$(printf '%s' "$O" | grep -c 'snippet.ids_vivos.*p-477bb60303')"
+chk "turno real fuera del checkpoint: avisa sin bloquear" "1 0" "$(avisa "$O")"
+chk "el aviso nombra el id cerrado que sigue en el snippet" "1" "$(printf '%s' "$O" | grep -c 'cita p-477bb60303, que ya cambiaste de estado')"
+
+echo "== 2.136.0 (d226): el mismo cierre DENTRO de un turno de /checkpoint-3t sigue bloqueando =="
+TX2_SKILL=1 tx2 "$T/t.jsonl" "$FX2/comando-resolve.txt" "$FX2/respuesta-tras-el-push.txt"
+O=$(corre "$T/t.jsonl" false -)
+chk "en el checkpoint: bloquea" "1" "$(bloquea "$O")"
+chk "en el checkpoint: sin el aviso de una linea" "0" "$(printf '%s' "$O" | grep -c 'que ya cambiaste de estado (cerrado, caducado o bloqueado); actualiza su')"
+echo "== 2.136.0 (d226): fuera del checkpoint, el texto del bloqueo no dice «antes de terminar» =="
+chk "la plantilla del bloqueo elige el final segun el checkpoint" "2" "$(grep -c 'if por_checkpoint else \"y luego sigue con tu tarea' "$HOOK")"
 
 echo "== control: el mismo turno, pero la ficha ya corregida y el snippet nuevo pegado =="
 python3 - "$F" <<'PYX'
@@ -366,7 +384,7 @@ p = sys.argv[1]; t = open(p, encoding="utf-8").read()
 t = re.sub(r"(?m)^Sigue abierto: .*$", "Sigue abierto: verificar el hook _id: p-6071ea6987_ · medir _id: p-4d784c958f_.", t)
 open(p, "w", encoding="utf-8").write(t)
 PYX
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/nuevo.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/nuevo.txt"
 printf 'El push funciono.\n\n%s\n' "$(cat "$T/nuevo.txt")" > "$T/resp-bien.txt"
 tx2 "$T/t.jsonl" "$FX2/comando-resolve.txt" "$T/resp-bien.txt"
 chk "silencio" "" "$(corre "$T/t.jsonl" false -)"
@@ -386,18 +404,18 @@ echo "== adversarial: pendiente.block de un id citado, con --id entre comillas =
 viejo
 printf "python3 bin/journal-emit.py --type pendiente.block --id 'p-6071ea6987' --bloqueado-por 'x'\n" > "$T/cmd-blk.txt"
 tx2 "$T/t.jsonl" "$T/cmd-blk.txt" "$T/listo.txt"
-chk "dispara y exige el snippet en la respuesta" "1" "$(corre "$T/t.jsonl" false - | grep -c 'no esta en tu respuesta')"
+chk "dispara: avisa nombrando el id" "1" "$(corre "$T/t.jsonl" false - | grep -c 'cita p-6071ea6987, que ya cambiaste de estado')"
 
 echo "== ronda de 2.33.1: --id=p-… (argparse lo acepta) tambien dispara =="
 viejo
 printf 'python3 bin/journal-emit.py --type pendiente.resolve --id=p-477bb60303 --estado resolved\n' > "$T/cmd-eq.txt"
 tx2 "$T/t.jsonl" "$T/cmd-eq.txt" "$FX2/respuesta-tras-el-push.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== ronda de 2.33.1: el id en una variable tambien dispara =="
 printf 'ID=p-477bb60303\npython3 bin/journal-emit.py --type pendiente.resolve --id "$ID" --estado resolved\n' > "$T/cmd-var.txt"
 tx2 "$T/t.jsonl" "$T/cmd-var.txt" "$FX2/respuesta-tras-el-push.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== ronda de 2.33.1: una ficha VIEJA solo impresa (triage) no cuenta como de esta sesion =="
 # La ficha de la sesion vieja cita p-6071ea6987 en `Sigue abierto`; esta sesion solo la imprime y
@@ -428,7 +446,7 @@ PYX
 # cwd comun dos corridas a la vez (mutation-check, MUT_JOBS=4) leian el aviso de la otra (p-e376b39ea2).
 CW="$T/cwd-actual"; mkdir -p "$CW"
 O=$(python3 -c 'import json,sys; print(json.dumps({"transcript_path":sys.argv[1],"stop_hook_active":False,"session_id":"sesion-actual","cwd":sys.argv[2]}))' "$T/t.jsonl" "$CW" | bash "$HOOK" 2>/dev/null | RAIZ_EXP="$CW" expande)
-chk "bloquea" "1" "$(bloquea "$O")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$O")"
 
 # ================================================================================================
 # 2.36.0 — p-2dc733a7c3: `expire-pendientes.py --apply` caduca un id que el snippet cita. El script
@@ -453,9 +471,9 @@ python3 "$BIN/expire-pendientes.py" --memory-dir "$M" --apply > "$T/exp-out.txt"
 chk "el script caduco el id citado (evento en el journal)" "1" "$(grep -l 'p-6071ea6987' "$M"/.journal/pending/* 2>/dev/null | wc -l | tr -d ' ')"
 tx2 "$T/t.jsonl" "$T/cmd-exp.txt" "$T/listo.txt" "$T/exp-out.txt"
 O=$(corre "$T/t.jsonl" false -)
-chk "bloquea" "1" "$(bloquea "$O")"
-chk "pide el snippet nuevo" "1" "$(printf '%s' "$O" | grep -c 'no esta en tu respuesta')"
-chk "con la salida en bloques text tambien" "1" "$(tx2 "$T/t.jsonl" "$T/cmd-exp.txt" "$T/listo.txt" "bloques:$T/exp-out.txt"; bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$O")"
+chk "el aviso nombra el id caducado" "1" "$(printf '%s' "$O" | grep -c 'cita p-6071ea6987, que ya cambiaste de estado')"
+chk "con la salida en bloques text tambien" "1 0" "$(tx2 "$T/t.jsonl" "$T/cmd-exp.txt" "$T/listo.txt" "bloques:$T/exp-out.txt"; avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== control: expire-pendientes.py --apply caduca un id que la ficha NO cita =="
 viejo; vence p-014255373e
@@ -481,7 +499,7 @@ viejo; vence p-014255373e
 printf 'python3 "$JBIN/expire-pendientes.py" --apply > /dev/null\n' > "$T/cmd-null.txt"
 : > "$T/vacio.txt"
 tx2 "$T/t.jsonl" "$T/cmd-null.txt" "$T/listo.txt" "$T/vacio.txt"
-chk "bloquea sin ids legibles (un aviso de mas, nunca uno de menos)" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin ids legibles, sin bloquear (un aviso de mas, nunca uno de menos)" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== adversario de 2.36.0: un bucle corre --apply sobre DOS memorias; el id citado sale en la segunda =="
 # Una sola invocacion en el texto, dos lineas `EXPIRE ids:` en la salida. Leer solo la primera
@@ -493,21 +511,21 @@ for d in "$M2" "$M"; do python3 "$BIN/expire-pendientes.py" --memory-dir "$d" --
 chk "la salida trae dos lineas EXPIRE ids" "2" "$(grep -c '^EXPIRE ids:' "$T/exp-out.txt")"
 printf 'for d in "$A" "$B"; do python3 "$JBIN/expire-pendientes.py" --memory-dir "$d" --apply; done\n' > "$T/cmd-loop.txt"
 tx2 "$T/t.jsonl" "$T/cmd-loop.txt" "$T/listo.txt" "$T/exp-out.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== adversario de 2.36.0: --apply cortado y --revertir en el MISMO comando: el --revertir no tapa al --apply =="
 viejo; vence p-6071ea6987
 printf 'python3 "$JBIN/expire-pendientes.py" --apply > /dev/null; python3 "$JBIN/expire-pendientes.py" --revertir p-0000000001 --apply\n' > "$T/cmd-mix.txt"
 printf 'REOPEN emitido para p-0000000001. Corre journal-compact.py para aplicarlo.\n' > "$T/mix-out.txt"
 tx2 "$T/t.jsonl" "$T/cmd-mix.txt" "$T/listo.txt" "$T/mix-out.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== adversario de 2.36.0 (ronda 2): --apply en una linea de continuacion con barra invertida =="
 viejo; vence p-6071ea6987
 printf 'python3 "$JBIN/expire-pendientes.py" \\\n  --memory-dir memory \\\n  --apply > /dev/null\n' > "$T/cmd-cont.txt"
 chk "el comando del caso lleva la barra y el salto" "2" "$(grep -c '\\$' "$T/cmd-cont.txt")"
 tx2 "$T/t.jsonl" "$T/cmd-cont.txt" "$T/listo.txt" "$T/vacio.txt"
-chk "bloquea" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== control: dos --apply en un comando, las dos lineas legibles y ninguna con un id citado =="
 viejo; vence p-014255373e
@@ -522,7 +540,7 @@ chk "silencio" "" "$(corre "$T/t.jsonl" false -)"
 # $3 = fichero de last_assistant_message ("-" = nada).
 veredicto() {
   armar "$M" -
-  python3 "$BIN/print-como-retomar.py" "$F" > "$T/v-salida.txt" 2>/dev/null || true
+  python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/v-salida.txt" 2>/dev/null || true
   printf 'Resumen.\n\n%s\n' "$(cat "$T/v-salida.txt")" > "$T/v-bien.txt"
   tx "$T/t.jsonl" skill "$F" "$T/v-bien.txt" "$T/v-salida.txt"
   python3 - "$T/t.jsonl" "$1" "$2" <<'PYV'
@@ -592,7 +610,7 @@ python3 - "$F" <<'PYB'
 import sys; p=sys.argv[1]; t=open(p, encoding="utf-8").read()
 open(p, "w", encoding="utf-8").write(t.replace("## Plans\n", "## Bugs fixed\n- lo que rompio el adversario _pendiente: p-a4439fa8fd_\n\n## Plans\n", 1))
 PYB
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/v-salida.txt" 2>/dev/null || true
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/v-salida.txt" 2>/dev/null || true
 printf 'Resumen.\n\n%s\n' "$(cat "$T/v-salida.txt")" > "$T/v-bien.txt"
 tx "$T/t.jsonl" skill "$F" "$T/v-bien.txt" "$T/v-salida.txt"
 python3 - "$T/t.jsonl" "$BRK" <<'PYV'
@@ -618,7 +636,7 @@ import sys; p=sys.argv[1]; t=open(p, encoding="utf-8").read()
 t=t.replace("## Alta prioridad\n\n","## Alta prioridad\n\n- [ ] alta candidata del prompt opcional — _creado: 2026-09-23_ — _revisar: " + sys.argv[2] + "_ — _id: p-0a0a0a0a0a_\n",1)
 open(p, "w", encoding="utf-8").write(t)
 PYO
-  python3 "$BIN/print-como-retomar.py" "$F" > "$T/o-snip.txt"
+  python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/o-snip.txt"
   python3 "$BIN/print-pendiente-opcional.py" "$F" > "$T/o-opc.txt"
 }
 echo "== 2.35.0: cierre sin el prompt opcional: bloquea =="
@@ -648,7 +666,7 @@ echo "== Step 7a (2.40.0): la salida del audit tiene que estar en la respuesta d
 falta7a() { printf '%s' "$1" | grep -c 'La salida de Step 7a' || true; }
 armar "$M" "$FX/snippet-1813.txt"
 sed -i.bak 's/^date: 2026-09-22$/date: 2026-09-28/' "$F" && rm -f "$F.bak"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/snip.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/snip.txt"
 python3 "$BIN/checkpoint-audit.py" "$M" --session-file "$F" --no-git > "$T/audit.txt" || true
 SALT=$(grep -E '^  SALTADO' "$T/audit.txt" | grep -v ' snippet\.' | awk '{print $2}' | head -1)
 chk "el fixture tiene al menos un SALTADO fuera del snippet (si no, el caso 3 no prueba nada)" "1" "$([ -n "$SALT" ] && echo 1 || echo 0)"
@@ -735,7 +753,7 @@ REV_OK='REVISION DEL CIERRE:
 
 echo "== 2.42.0: checkpoint del 30 sin nada mas que reclamar: bloquea UNA vez con la revision cerrada =="
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"; fecha30 "$F"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf 'Resumen.\n\n%s\n\n%s\n' "$(cat "$T/salida-script.txt")" "$(cat "$FX/calendario-2129.txt")" > "$T/r30.txt"
 tx "$T/t.jsonl" skill "$F" "$T/r30.txt" "$T/salida-script.txt"
 O=$(corre "$T/t.jsonl" false -)
@@ -876,7 +894,7 @@ tx "$T/t.jsonl" print "$F" "$T/r30.txt" "$T/salida-script.txt"
 chk "sin revision" "0" "$(razon "$(corre "$T/t.jsonl" false -)" | grep -c 'REVISION DEL CIERRE')"
 echo "== 2.42.0: ficha anterior al corte (22): sin revision =="
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf 'Resumen.\n\n%s\n\n%s\n' "$(cat "$T/salida-script.txt")" "$(cat "$FX/calendario-2129.txt")" > "$T/r22.txt"
 tx "$T/t.jsonl" skill "$F" "$T/r22.txt" "$T/salida-script.txt"
 chk "silencio" "" "$(corre "$T/t.jsonl" false -)"
@@ -887,7 +905,7 @@ python3 - "$F" <<'PYB'
 import sys; p=sys.argv[1]; t=open(p, encoding="utf-8").read()
 open(p, "w", encoding="utf-8").write(t.replace("## Plans\n", "## Bugs fixed\n- tres casos sin arnes _verificado: mutation-check verde_\n\n## Plans\n", 1))
 PYB
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf 'Resumen.\n\n%s\n' "$(cat "$T/salida-script.txt")" > "$T/rb.txt"
 tx "$T/t.jsonl" skill "$F" "$T/rb.txt" "$T/salida-script.txt"
 python3 - "$T/t.jsonl" "$BRK" <<'PYV'
@@ -914,7 +932,7 @@ HA=$(git -C "$G" rev-parse --short=7 HEAD)
 echo b > "$G/b"; git -C "$G" add b; git -C "$G" commit -qm "checkpoint: 2026-09-30-demo — resumen"
 HC=$(git -C "$G" rev-parse --short=7 HEAD)
 armar "$M" "$FX/snippet-2120.txt"; fecha30 "$F"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf 'Resumen.\n\n%s\n' "$(cat "$T/salida-script.txt")" > "$T/rc.txt"
 tx "$T/t.jsonl" skill "$F" "$T/rc.txt" "$T/salida-script.txt"
 # Commits del turno anterior al checkpoint: uno real ($HA), uno reescrito que ya no esta en HEAD
@@ -962,7 +980,7 @@ chk "no lo exige" "0" "$(razon "$(corre_en "$T/t.jsonl" false - "$G")" | grep -c
 
 echo "== ronda 1 de 2.42.0: la etiqueta con espacio de nombres (/<x>:checkpoint-3t) tambien es un checkpoint =="
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"; fecha30 "$F"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf 'Resumen.\n\n%s\n\n%s\n' "$(cat "$T/salida-script.txt")" "$(cat "$FX/calendario-2129.txt")" > "$T/r30.txt"
 tx "$T/t.jsonl" print "$F" "$T/r30.txt" "$T/salida-script.txt"
 python3 - "$T/t.jsonl" <<'PYN'
@@ -976,7 +994,7 @@ PYN
 chk "pide la revision" "1" "$(razon "$(corre "$T/t.jsonl" false -)" | grep -c '^REVISION DEL CIERRE:$')"
 echo "== ronda 1 de 2.42.0: pegar las 9 lineas del propio aviso (solo etiquetas) no contesta la revision =="
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"; fecha30 "$F"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 tx "$T/t.jsonl" skill "$F" "$T/r30.txt" "$T/salida-script.txt"
 razon "$(corre "$T/t.jsonl" false -)" | sed -n '/^REVISION DEL CIERRE:$/,/^9\./p' > "$T/eco.txt"
 chk "el eco trae las 9 lineas" "9" "$(grep -cE '^[1-9]\. ' "$T/eco.txt")"
@@ -985,7 +1003,7 @@ sed 's/:$/: ninguno/' "$T/eco.txt" > "$T/eco-ninguno.txt"
 chk "etiqueta + ninguno si cuenta" "0" "$(razon "$(corre "$T/t.jsonl" true "$T/eco-ninguno.txt")" | grep -c 'No contestaste la revision')"
 echo "== ronda 1 de 2.42.0: un break DENTRO de un fence en un tool_result es un ejemplo, no el veredicto =="
 armar "$M" "$FX/snippet-2120.txt"; fecha30 "$F"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf 'Resumen.\n\n%s\n' "$(cat "$T/salida-script.txt")" > "$T/rb.txt"
 tx "$T/t.jsonl" skill "$F" "$T/rb.txt" "$T/salida-script.txt"
 python3 - "$T/t.jsonl" "$BRK" <<'PYF'
@@ -1001,7 +1019,7 @@ chk "no lo cuenta" "0" "$(razon "$(corre "$T/t.jsonl" false -)" | grep -c 'bugs.
 
 echo "== ronda 2 de 2.42.0: comando tecleado (etiqueta) + llamada Skill en el mismo turno: el commit de antes SI se exige =="
 armar "$M" "$FX/snippet-2120.txt"; fecha30 "$F"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf 'Resumen.\n\n%s\n' "$(cat "$T/salida-script.txt")" > "$T/rc.txt"
 tx "$T/t.jsonl" skill "$F" "$T/rc.txt" "$T/salida-script.txt"
 python3 - "$T/t.jsonl" "$HA" <<'PYD'
@@ -1032,7 +1050,7 @@ PYV
 }
 echo "== 2.43.0: primer cierre de /checkpoint-3t SIN el snippet pegado: no lo reclama, pide el cierre al final =="
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"; fecha30 "$F"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 python3 "$BIN/print-pendiente-opcional.py" "$F" > "$T/salida-8e.txt"
 printf 'Resumen del checkpoint.\n' > "$T/sin-cierre.txt"
 tx "$T/t.jsonl" skill "$F" "$T/sin-cierre.txt" "$T/salida-script.txt"
@@ -1044,7 +1062,7 @@ chk "no reclama el recordatorio como falta" "0" "$(razon "$O" | grep -c 'esta en
 chk "pide el cierre al final de la respuesta" "1" "$(razon "$O" | grep -c 'termina tu respuesta con el cierre')"
 # Solo el nombre de la ficha, no la ruta entera: en Windows el hook la escribe normalizada
 # (C:\...\2026-09-22-demo.md) y la prueba la tiene como /tmp/... (CI de f795efc, rojo solo en windows).
-chk "con el comando y la ruta literal de la ficha" "1" "$(razon "$O" | grep -E 'print-como-retomar\.py" "[^"]*2026-09-22-demo\.md"' | wc -l | tr -d ' ')"
+chk "con el comando y la ruta literal de la ficha" "1" "$(razon "$O" | grep -E 'print-como-retomar\.py" (--cierre )?"[^"]*2026-09-22-demo\.md"' | wc -l | tr -d ' ')"
 chk "y los recordatorios de la ficha" "1" "$(razon "$O" | grep -c 'print-recordatorios\.py')"
 echo "== 2.43.0: vuelta con la revision y DESPUES el cierre completo: silencio sobre el cierre =="
 { printf '%s\n\n' "$REV_OK"; cat "$T/salida-script.txt"; printf '\n'; cat "$T/salida-8e.txt"; printf '\n'; cat "$FX/calendario-2129.txt"; } > "$T/rev-y-cierre.txt"
@@ -1096,7 +1114,7 @@ p = sys.argv[1]; t = open(p, encoding="utf-8").read()
 t = t.replace("## Media prioridad", "- [ ] otro Alta suelto — _origen: [[sessions/2026-09-01-x]]_ — _creado: 2026-09-29_ — _revisar: " + sys.argv[2] + "_ — _id: p-0a1b2c3d4e_\n\n## Media prioridad", 1)
 open(p, "w", encoding="utf-8").write(t)
 PYA
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/s8b.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/s8b.txt"
 python3 "$BIN/print-pendiente-opcional.py" "$F" > "$T/s8e.txt"
 chk "el fixture trae un 8e con contenido" "1" "$(grep -c 'p-0a1b2c3d4e' "$T/s8e.txt")"
 tx "$T/t8.jsonl" skill "$F" "$T/sin-cierre.txt" "$T/s8b.txt"
@@ -1134,7 +1152,7 @@ PYH
 echo "== 2.44.0: los tres scripts sobre una ficha del corte con un pendiente que vence hoy =="
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"; fecha01 "$F"
 vence_hoy "$M/_pendientes.md" p-0b0b0b0b0b
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/n8b.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/n8b.txt"
 python3 "$BIN/print-pendiente-opcional.py" "$F" > "$T/n8e.txt"
 python3 "$BIN/print-recordatorios.py" "$F" > "$T/n8c.txt"
 chk "8b abre con 🔁" "1" "$(head -1 "$T/n8b.txt" | grep -c '^🔁 ')"
@@ -1200,7 +1218,7 @@ armar "$M" -; fecha01 "$F"
 python3 "$BIN/print-pendiente-opcional.py" "$F" > "$T/c5.txt"
 # 2.63.22 (decision del usuario, d265-d266): sin vencidos, el Alta abierto ya no sale en ➕.
 chk "sin vencidos: ni ➕ ni el Alta" "0 0" "$(grep -c '^➕ ' "$T/c5.txt") $(grep -c 'p-daf3051915' "$T/c5.txt")"
-chk "caso 5 en una linea con 🔁" "1" "$(python3 "$BIN/print-como-retomar.py" "$F" | grep -c '^🔁 Como retomar: Ninguno')"
+chk "caso 5 en una linea con 🔁" "1" "$(python3 "$BIN/print-como-retomar.py" --cierre "$F" | grep -c '^🔁 Como retomar: Ninguno')"
 vence_hoy "$M/_pendientes.md" p-0c0c0c0c0c
 python3 "$BIN/print-pendiente-opcional.py" "$F" > "$T/c5h.txt"
 chk "🔔 con el que vence hoy" "1" "$(grep -c '^🔔 ' "$T/c5h.txt")"
@@ -1210,7 +1228,7 @@ echo "== 2.44.0 adversario externo: un recordatorio que CITA 'REVISION DEL CIERR
 sed 's/^Comprueba: busca/Comprueba: que tras REVISION DEL CIERRE: vienen los bloques; busca/' "$FX/calendario-2129.txt" > "$T/cal-cita.txt"
 chk "el fixture cita la frase" "1" "$(grep -c 'tras REVISION DEL CIERRE: vienen' "$T/cal-cita.txt")"
 armar "$M" "$FX/snippet-2120.txt" "$T/cal-cita.txt"; fecha01 "$F"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/k8b.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/k8b.txt"
 python3 "$BIN/print-pendiente-opcional.py" "$F" > "$T/k8e.txt"
 python3 "$BIN/print-recordatorios.py" "$F" > "$T/k8c.txt"
 tx "$T/tk.jsonl" skill "$F" "$T/sin-cierre.txt" "$T/k8b.txt"
@@ -2004,7 +2022,7 @@ chk "reimprimir el snippet tras el cierre es un disparo nuevo: revisa" "1" "$(bl
 
 echo "== F2/H6: trabajo despues del checkpoint (forma de df696497) =="
 armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"
-python3 "$BIN/print-como-retomar.py" "$F" > "$T/salida-script.txt"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
 printf 'Resumen.\n\n%s\n\n%s\n' "$(cat "$T/salida-script.txt")" "$(cat "$FX/calendario-2129.txt")" > "$T/bien.txt"
 tx "$T/h.jsonl" skill "$F" "$T/bien.txt" "$T/salida-script.txt"
 ext "$T/h.jsonl" write:"$F"
@@ -2062,18 +2080,32 @@ chk "el verbo en el nombre del servidor no cuenta (mcp__deploy-bot__status)" "0"
 chk "un MCP de escritura fallido: no es trabajo" "0" "$(cp "$T/h0.jsonl" "$T/h.jsonl"; ext "$T/h.jsonl" fin prompt:sigue mcperr:mcp__chatbase__chatbase_update_source txt:ok; h6 "$(corre "$T/h.jsonl" false -)")"
 # Opcion B (decision del supervisor, 2.99.0): un MCP sin verbo conocido se lee por su entrada.
 CF=mcp__plugin_cloudflare_cloudflare-api__execute
-chk "un execute generico con method POST: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method: \\\"POST\\\", path: '/zones/z/dns_records', body: {}})\"}")"
-chk "un execute generico con method DELETE: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({ method: 'DELETE', path: '/zones/z/dns_records/r' })\"}")"
-chk "un execute generico con method GET: no es trabajo" "0" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method:\\\"GET\\\", path:\\\"/zones\\\"})\"}")"
-chk "un execute generico con POST a GraphQL (lectura): no es trabajo" "0" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}})\"}")"
-chk "GraphQL y despues un PUT en la misma llamada: avisa" "1" "$(caso_h6 mcpin:"$CF|{\"code\": \"async () => { await cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}}); const pad = '$(printf 'x%.0s' $(seq 1 300))'; await cloudflare.request({method: 'PUT', path: '/zones/z/settings/ssl', body: {}}) }\"}")"
-chk "n8n execute_workflow: avisa siempre" "1" "$(caso_h6 mcpin:"mcp__n8n-zap__execute_workflow|{\"workflowId\": \"w1\", \"executionMode\": \"manual\"}")"
-chk "un MCP de lectura con method POST en la entrada: sigue sin contar" "0" "$(caso_h6 mcpin:"mcp__x__get_report|{\"method\": \"POST\"}")"
+# El JSON va en variables y no dentro de "$(…)": el bash 3.2 de macOS entregaba roto un texto con
+# comillas escapadas anidado en la sustitucion (platforms en main tras 2.99.0, 2.107.0).
+J_POST="{\"code\": \"async () => cloudflare.request({method: \\\"POST\\\", path: '/zones/z/dns_records', body: {}})\"}"
+J_DELETE="{\"code\": \"async () => cloudflare.request({ method: 'DELETE', path: '/zones/z/dns_records/r' })\"}"
+J_GET="{\"code\": \"async () => cloudflare.request({method:\\\"GET\\\", path:\\\"/zones\\\"})\"}"
+J_GQL="{\"code\": \"async () => cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}})\"}"
+PAD=$(printf 'x%.0s' $(seq 1 300))
+J_GQL_PUT="{\"code\": \"async () => { await cloudflare.request({method: 'POST', path: '/graphql', body: {query: 'q'}}); const pad = '$PAD'; await cloudflare.request({method: 'PUT', path: '/zones/z/settings/ssl', body: {}}) }\"}"
+J_N8N='{"workflowId": "w1", "executionMode": "manual"}'
+J_M_POST1='{"method": "POST"}'
+J_M_POST='{"method": "POST", "path": "/items"}'
+J_M_NEST='{"request": {"method": "DELETE", "path": "/items/1"}}'
+J_M_GET='{"method": "GET", "path": "/items"}'
+J_M_GQL='{"method": "POST", "path": "/graphql"}'
+chk "un execute generico con method POST: avisa" "1" "$(caso_h6 mcpin:"$CF|$J_POST")"
+chk "un execute generico con method DELETE: avisa" "1" "$(caso_h6 mcpin:"$CF|$J_DELETE")"
+chk "un execute generico con method GET: no es trabajo" "0" "$(caso_h6 mcpin:"$CF|$J_GET")"
+chk "un execute generico con POST a GraphQL (lectura): no es trabajo" "0" "$(caso_h6 mcpin:"$CF|$J_GQL")"
+chk "GraphQL y despues un PUT en la misma llamada: avisa" "1" "$(caso_h6 mcpin:"$CF|$J_GQL_PUT")"
+chk "n8n execute_workflow: avisa siempre" "1" "$(caso_h6 mcpin:"mcp__n8n-zap__execute_workflow|$J_N8N")"
+chk "un MCP de lectura con method POST en la entrada: sigue sin contar" "0" "$(caso_h6 mcpin:"mcp__x__get_report|$J_M_POST1")"
 # Revisor externo r2: el metodo como clave de un diccionario, no dentro de un texto.
-chk "un MCP sin verbo con {\"method\": \"POST\"}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"POST\", \"path\": \"/items\"}")"
-chk "un MCP sin verbo con el metodo anidado {request: {method: DELETE}}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|{\"request\": {\"method\": \"DELETE\", \"path\": \"/items/1\"}}")"
-chk "un MCP sin verbo con {\"method\": \"GET\"}: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"GET\", \"path\": \"/items\"}")"
-chk "un MCP sin verbo con {\"method\": \"POST\"} a GraphQL: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|{\"method\": \"POST\", \"path\": \"/graphql\"}")"
+chk "un MCP sin verbo con {\"method\": \"POST\"}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_POST")"
+chk "un MCP sin verbo con el metodo anidado {request: {method: DELETE}}: avisa" "1" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_NEST")"
+chk "un MCP sin verbo con {\"method\": \"GET\"}: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_GET")"
+chk "un MCP sin verbo con {\"method\": \"POST\"} a GraphQL: no es trabajo" "0" "$(caso_h6 mcpin:"mcp__x__execute|$J_M_GQL")"
 
 echo "== F2/H6: la marca solo vale en el bloqueo propio =="
 # La expansion del skill (isMeta) cita la marca DESPUES de la invocacion, como la plantilla de 2.71
@@ -2136,6 +2168,110 @@ chk "sesion sin checkpoint: calla" "" "$(corre "$T/h.jsonl" false -)"
 cp "$T/h0.jsonl" "$T/h.jsonl"
 ext "$T/h.jsonl" tn edit:/repo/a.py txt:ok
 chk "trabajo antes de que el checkpoint termine su turno: calla" "0" "$(h6 "$(corre "$T/h.jsonl" false -)")"
+
+echo "== 2.135.0 (sesion f4583cc3): el snippet de una ficha de traspaso o ajena no se exige =="
+MT="$T/mt/memory"; mkdir -p "$MT/sessions"
+printf '# Pendientes\n\n## Alta prioridad\n\n- [ ] tarea demo — _creado: 2026-12-09_ — _id: p-0d0d0d0d01_\n' > "$MT/_pendientes.md"
+ficha_t() {  # $1 ruta, $2 lineas extra de frontmatter
+  printf -- "---\ntype: session\ndate: 2026-12-09\n${2}importance: 6\n---\n# Ficha\n\n## Como retomar\n\n\`\`\`\nRetomamos: tarea demo de otro hilo: 4 partes hechas, faltan 9.\n\nTarea principal: tarea demo (p-0d0d0d0d01) — abierta, es el proximo paso.\n\nProximo paso: hacer la parte siguiente (p-0d0d0d0d01).\n\`\`\`\n\n## Related\n" > "$1"
+}
+tx_t() {  # $1 salida, $2 ficha, $3 modo (print|skill)
+  python3 - "$1" "$2" "$3" "$BIN" <<'PY'
+import json, subprocess, sys
+out, ficha, modo, binp = sys.argv[1:5]
+R = []
+a = lambda b: R.append({"type": "assistant", "message": {"role": "assistant", "content": b}})
+u = lambda c: R.append({"type": "user", "message": {"role": "user", "content": c}})
+u("migra los hilos del repo viejo a este")
+if modo == "skill":
+    a([{"type": "tool_use", "id": "s1", "name": "Skill", "input": {"skill": "checkpoint-3t"}}])
+    u([{"type": "tool_result", "tool_use_id": "s1", "content": "Launching skill: checkpoint-3t"}])
+a([{"type": "tool_use", "id": "w1", "name": "Write", "input": {"file_path": ficha, "content": open(ficha, encoding="utf-8").read()}}])
+u([{"type": "tool_result", "tool_use_id": "w1", "content": "ok"}])
+cmd = f'cd /tmp && python3 {binp}/print-como-retomar.py {ficha} | head -5; echo "exit=$?"'
+salida = subprocess.run([sys.executable, f"{binp}/print-como-retomar.py", ficha], capture_output=True, text=True).stdout
+a([{"type": "tool_use", "id": "b1", "name": "Bash", "input": {"command": cmd}}])
+u([{"type": "tool_result", "tool_use_id": "b1", "content": "\n".join(salida.splitlines()[:5]) + "\nexit=0"}])
+a([{"type": "text", "text": "Ya estan los prompts de retomar de lo que migre. Faltan dos repos mas."}])
+open(out, "w", encoding="utf-8").write("\n".join(json.dumps(r, ensure_ascii=False) for r in R) + "\n")
+PY
+}
+corre_sid_t() {  # $1 transcript, $2 session_id
+  python3 -c 'import json,sys; print(json.dumps({"transcript_path":sys.argv[1],"stop_hook_active":False,"last_assistant_message":"","cwd":sys.argv[2],"session_id":sys.argv[3]}))' "$1" "$SG" "$2" \
+    | bash "$HOOK" 2>/dev/null | RAIZ_EXP="$SG" expande
+}
+FT="$MT/sessions/2026-12-09-traspaso-tarea-demo.md"
+ficha_t "$FT" 'status: traspaso\nhilo_paso: p-0d0d0d0d01\n'
+tx_t "$T/tt.jsonl" "$FT" print
+chk "incidente f4583cc3: ficha de traspaso impresa con | head -5 no bloquea" "0" "$(bloquea "$(corre_sid_t "$T/tt.jsonl" sesion-esta)")"
+tx_t "$T/tt.jsonl" "$FT" skill
+chk "traspaso en un turno de /checkpoint-3t: no exige su snippet" "0" "$(corre_sid_t "$T/tt.jsonl" sesion-esta | grep -c 'traspaso-tarea-demo')"
+FP="$MT/sessions/2026-12-09-propia.md"
+ficha_t "$FP" ''
+tx_t "$T/tt.jsonl" "$FP" print
+O=$(corre_sid_t "$T/tt.jsonl" sesion-esta)
+chk "control: la misma ficha SIN traspaso (propia, sin sello) sigue bloqueando" "1" "$(bloquea "$O")"
+chk "control: fuera del checkpoint pide la salida sin --cierre" "0" "$(printf '%s' "$O" | grep -c -- '--cierre')"
+tx_t "$T/tt.jsonl" "$FP" skill
+O=$(corre_sid_t "$T/tt.jsonl" sesion-esta)
+chk "control: en un turno de /checkpoint-3t pide la salida con --cierre" "1" "$(printf '%s' "$O" | grep -c -- 'print-como-retomar.py\\" --cierre')"
+ficha_t "$FP" 'session_id: sesion-esta\n'
+tx_t "$T/tt.jsonl" "$FP" print
+chk "ficha sellada con ESTA sesion: sigue bloqueando" "1" "$(bloquea "$(corre_sid_t "$T/tt.jsonl" sesion-esta)")"
+ficha_t "$FP" 'session_id: otra-sesion\n'
+tx_t "$T/tt.jsonl" "$FP" print
+chk "ficha sellada con OTRA sesion: no bloquea" "0" "$(bloquea "$(corre_sid_t "$T/tt.jsonl" sesion-esta)")"
+
+echo "== 2.124.0: la ficha que el guard no veia (14 + 2 + 7 cierres reales sin snippet) =="
+# txck TRANSCRIPT COMANDO [TIMESTAMP]: /checkpoint-3t por Skill y UN Bash; sin Write que sirva de respaldo.
+txck() {
+  python3 - "$@" <<'PYK'
+import json, sys
+out, cmd = sys.argv[1:3]
+ck = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "s", "name": "Skill", "input": {"skill": "checkpoint-3t"}}]}}
+if len(sys.argv) > 3:
+    ck["timestamp"] = sys.argv[3]
+R = [{"type": "user", "message": {"role": "user", "content": "guarda el checkpoint"}}, ck,
+     {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "s", "content": "ok"}]}},
+     {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "b", "name": "Bash", "input": {"command": cmd}}]}},
+     {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "b", "content": "(salida)"}]}},
+     {"type": "assistant", "message": {"content": [{"type": "text", "text": "Checkpoint guardado."}]}}]
+open(out, "w", encoding="utf-8").write("\n".join(json.dumps(r) for r in R) + "\n")
+PYK
+}
+ver() { bloquea "$(corre_sid "$T/k.jsonl")"; }
+armar "$M" "$FX/snippet-2120.txt"; fecha30 "$F"; mkdir -p "$CWV/memory/sessions"
+K="$CWV/memory/sessions/2026-09-22-k.md"; cp "$F" "$K"   # sin sello: solo vale la ruta
+P8='python3 "$J/print-como-retomar.py"'
+txck "$T/k.jsonl" 'M=$PWD/memory; F=$M/sessions/2026-09-22-k.md; printf x >> $F; '"$P8"' $F'
+chk "ficha con PWD: bloquea y exige el snippet" "1 0" "$(O=$(corre_sid "$T/k.jsonl"); echo "$(bloquea "$O") $(printf '%s' "$O" | grep -c 'no encuentro la ficha' || true)")"
+txck "$T/k.jsonl" 'F=$(pwd)/memory/sessions/2026-09-22-k.md; '"$P8"' "$F"'
+chk "ficha con pwd en subshell: no pide la ruta literal" "0" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha' || true)"
+txck "$T/k.jsonl" 'cd memory; '"$P8"' "$PWD/sessions/2026-09-22-k.md"'
+chk "PWD tras un cd es la carpeta del cd" "0" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha' || true)"
+txck "$T/k.jsonl" "$P8"' "$CLAUDE_PROJECT_DIR/memory/sessions/2026-09-22-k.md"'
+chk "ficha con CLAUDE_PROJECT_DIR: no pide la ruta literal" "0" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha' || true)"
+BUCLE='for s in print-como-retomar print-recordatorios; do python3 $J/$s.py $X; done'
+txck "$T/k.jsonl" "$BUCLE"
+chk "8b corrio y no hay ficha que reconocer: pide la ruta literal" "1" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha de esta sesion' || true)"
+txck "$T/k.jsonl" "ls memory"
+chk "sin ficha y sin Step 8b, checkpoint a la mitad: calla" "" "$(corre_sid "$T/k.jsonl")"
+F_ANTES="$F"; F="$K"; sellar sesion-8b; F="$F_ANTES"
+txck "$T/k.jsonl" "$BUCLE"
+chk "script en un bucle: la ficha sale del sello" "1 0" "$(O=$(corre_sid "$T/k.jsonl"); echo "$(bloquea "$O") $(printf '%s' "$O" | grep -c 'no encuentro la ficha' || true)")"
+txck "$T/k.jsonl" "git status" 2020-01-01T00:00:00Z
+chk "segundo checkpoint sin reimprimir, ficha cambiada: bloquea" "1" "$(ver)"
+txck "$T/k.jsonl" "git status" 9999-01-01T00:00:00Z
+chk "ficha sin cambios desde el checkpoint: calla" "" "$(corre_sid "$T/k.jsonl")"
+python3 - "$K" <<'PYH'
+import re, sys; p = sys.argv[1]; t = open(p, encoding="utf-8").read()
+n = re.sub(r"(?s)(## Como retomar\n).*?(?=\n## )", r"\1\n<filled in Step 8>\n", t, count=1)
+assert n != t
+open(p, "w", encoding="utf-8").write(n)
+PYH
+txck "$T/k.jsonl" "git status" 2020-01-01T00:00:00Z
+chk "ficha con el placeholder de Step 8: calla" "" "$(corre_sid "$T/k.jsonl")"
+rm -r "$CWV/memory"
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

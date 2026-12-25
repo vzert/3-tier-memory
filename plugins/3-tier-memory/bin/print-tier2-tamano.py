@@ -26,6 +26,8 @@ for _flujo in (sys.stdout, sys.stderr):
 
 INDICES = ("_pendientes.md", "_learnings.md", "_research-index.md", "_plans-index.md",
            "_session-index.md")
+# Memoria partida (plan-learnings-subindices): sus sub-indices se miden tambien, detras de la entrada.
+LEARNINGS_SUB = ("_learnings/quick-reference.md", "_learnings/topics.md")
 
 
 def medir(path, largas):
@@ -53,7 +55,12 @@ def main():
         print("uso: print-tier2-tamano.py MEMORY_DIR [--grande BYTES] [--largas CHARS]",
               file=sys.stderr)
         return 2
-    for nombre in INDICES:
+    nombres = []
+    for n in INDICES:
+        nombres.append(n)
+        if n == "_learnings.md":
+            nombres += list(LEARNINGS_SUB)
+    for nombre in nombres:
         path = os.path.join(args[0], nombre)
         if not os.path.isfile(path):
             continue

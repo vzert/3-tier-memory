@@ -80,7 +80,7 @@ fi
 # PreToolUse: mirar el texto del comando. Criba en shell primero — si el comando no nombra ningun
 # indice, no hay nada que analizar y nos ahorramos el arranque de python (el caso comun con mucho).
 case "$_HOOK_INPUT" in
-  *_pendientes.md*|*_learnings.md*|*_session-index.md*|*_plans-index.md*|*_research-index.md*|*pendientes/20*.md*) ;;
+  *_pendientes.md*|*_learnings.md*|*_learnings/*.md*|*_session-index.md*|*_plans-index.md*|*_research-index.md*|*pendientes/20*.md*) ;;
   *) exit 0 ;;
 esac
 
@@ -96,7 +96,8 @@ cmd = (d.get("tool_input") or {}).get("command", "")
 if not cmd:
     sys.exit(0)
 
-IDX = r'(?:_pendientes|_learnings|_session-index|_plans-index|_research-index)\.md|pendientes/\d{4}-\d{2}\.md'
+IDX = (r'(?:_pendientes|_learnings|_session-index|_plans-index|_research-index)\.md|pendientes/\d{4}-\d{2}\.md'
+       r'|_learnings/(?:quick-reference|topics)\.md')   # sub-indices de una memoria partida
 # Cada patron es una forma REAL vista en el historial. `>` sin digito delante para no confundirlo
 # con un `2>` de redireccion de descriptor.
 PATS = [

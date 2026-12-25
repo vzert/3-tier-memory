@@ -129,6 +129,15 @@ for _flujo in (sys.stdout, sys.stderr):
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import learning_marks  # noqa: E402  (bin/learning_marks.py: el marcador de regla retirada)
+import learnings_layout  # noqa: E402  (donde vive cada seccion de _learnings.md: entera o partida)
+ruta_qr = learnings_layout.ruta_qr          # archivo del ## Quick Reference
+ruta_topics = learnings_layout.ruta_topics  # archivo de la tabla ## Topic Files
+
+
+def rel_mem(mem, path):
+    """Ruta relativa a memory/ con "/", para los motivos de cuarentena. En una memoria entera da
+    "_learnings.md", asi que esos textos no cambian."""
+    return os.path.relpath(path, mem).replace(os.sep, "/")
 
 STALE_SECONDS = 60
 POLL_SECONDS = 0.05
@@ -167,6 +176,20 @@ def fecha_iso(v):
     if not (isinstance(v, str) and FECHA_ISO_RE.fullmatch(v)):
         raise ValueError(f"no es AAAA-MM-DD: {v!r}")
     return date.fromisoformat(v)
+
+
+VENTANA_RE = re.compile(r"(\d{4}-\d{2}-\d{2})(?: (?:[01]\d|2[0-3]):[0-5]\d)?")
+
+
+def ventana(v):
+    """`_revisar` de un evento: AAAA-MM-DD con hora opcional ` HH:MM` (2.123.0), o ValueError. La
+    misma forma que journal-emit.ventana_real."""
+    m = VENTANA_RE.fullmatch(v) if isinstance(v, str) else None
+    if not m:
+        raise ValueError(f"no es AAAA-MM-DD[ HH:MM]: {v!r}")
+    return fecha_iso(m.group(1))
+
+
 CELL_SPLIT = re.compile(r"(?<!\\)\|")   # un `\|` dentro de una celda (alias de wikilink) no separa
 MAX_SESSIONS = 10
 MAX_PLANS_DONE = 5
@@ -851,11 +874,22 @@ _COL_ALIAS = {"#": 0, "n": 0, "num": 0, "pendiente": 1, "item": 1, "prioridad": 
               "creado": 3, "origen": 4, "resuelto": 5, "sesion resolucion": 6, "sesion": 6}
 
 
+_COLKEY_CACHE = {}
+_NO_ASCII = re.compile(r"[^\x00-\x7f]+")
+
+
 def _colkey(cell):
     """Nombre de columna comparable: minusculas, sin tildes, espacios colapsados."""
+    r = _COLKEY_CACHE.get(cell)
+    if r is not None:
+        return r
     t = unicodedata.normalize("NFD", (cell or "").strip().lower())
-    t = "".join(c for c in t if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", t).strip()
+    if not t.isascii():           # un caracter ASCII nunca es combinante: solo se miran los tramos no ASCII
+        t = _NO_ASCII.sub(lambda m: "".join(c for c in m.group() if not unicodedata.combining(c)), t)
+    r = re.sub(r"\s+", " ", t).strip()
+    if len(_COLKEY_CACHE) < 50000:
+        _COLKEY_CACHE[cell] = r
+    return r
 
 
 def header_map(lines):
@@ -952,7 +986,7 @@ def render_row(cells7, cmap):
                   "| " + " | ".join(cells7[c] for c in cmap) + " |")
 
 
-def monthly_rows(lines):
+def monthly_rows(lines, solo=None):
     r"""[(indice, cells7, colmap)] de cada fila alineable del mensual, CON o SIN numero.
 
     La version anterior filtraba por `^\|\s*\d+\s*\|`, asi que una fila sin la columna `#` no
@@ -963,11 +997,13 @@ def monthly_rows(lines):
     hmap = header_map(lines)
     out = []
     for i, line in enumerate(lines):
+        if solo is not None and solo not in line:
+            continue                      # el llamante solo quiere filas que citan `solo`
         s = line.strip()
         if not s.startswith("|") or is_separator(line):
             continue
-        keys = [_colkey(c) for c in split_cells(line)]
-        if keys and all(k in _COL_ALIAS for k in keys):
+        cs = split_cells(line)
+        if cs and all(_colkey(c) in _COL_ALIAS for c in cs):   # perezoso: la 1.a celda de un dato ya no es alias
             continue                      # una fila cuyas celdas son TODAS nombres de columna
                                           # es la cabecera, no un pendiente
         cells, cmap = align_row(line, hmap)
@@ -1388,8 +1424,10 @@ def apply_window(mem, p):
     if i is None:
         log(f"WARN window: no hay linea abierta con id {p['id']}")
         return False
-    nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", lines[i].rstrip("\n"))
+    nueva = REVISAR_CAMPO_RE.sub("", lines[i].rstrip("\n"))
     nueva = f"{nueva} — _revisar: {p['revisar']}_"
+    if p.get("quita_retomar") and str(p["revisar"]) > str(p.get("fecha") or "9999-12-31"):
+        nueva = RETOMAR_RE.sub("", nueva)   # aparcado: ver apply_block
     if nueva == lines[i]:
         return False                      # idempotente: ya tiene esa ventana
     lines[i] = nueva
@@ -1401,6 +1439,9 @@ BLOQUEADO_RE = re.compile(r"\s*—\s*_bloqueado:[^—]*?(?=\s*—|$)")
 # Se para antes del espacio de la raya siguiente, como BLOQUEADO_RE: con `[^—]*` se comia ese
 # espacio y dejaba `_id: p-X_— _actualizado` (p-2c810e5d71).
 RETOMAR_RE = re.compile(r"\s*—\s*_retomar:[^—]*?(?=\s*—|$)")
+# Hora opcional (2.123.0). Se captura con la fecha: como texto, "2026-12-18 10:30" > "2026-12-18".
+REVISAR_LINEA_RE = re.compile(r"_revisar: (\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)_")
+REVISAR_CAMPO_RE = re.compile(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?_")
 # La misma expresion que journal-emit.py: sessions/<slug> sin espacios, `—` ni `_` final.
 FICHA_RETOMAR_RE = re.compile(r"^sessions/[A-Za-z0-9][A-Za-z0-9._-]*(?<!_)$")
 
@@ -1452,7 +1493,7 @@ def apply_block(mem, p):
     if not p.get("bloqueado") and p.get("quita_revisar"):
         # 2.63.32: desbloquear quita la fecha de mirar si llego la espera; un `revisar` dado queda
         # como la ventana nueva. Un desbloqueo anterior (sin `quita_revisar`) no toca la ventana.
-        nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", nueva)
+        nueva = REVISAR_CAMPO_RE.sub("", nueva)
         if p.get("revisar"):
             nueva = f"{nueva} — _revisar: {p['revisar']}_"
     if p.get("bloqueado"):
@@ -1462,11 +1503,18 @@ def apply_block(mem, p):
         # la linea ya tenga y no haya vencido el dia del evento; una fecha dada si lo reemplaza.
         rev = p.get("revisar")
         if rev:
-            m = re.search(r"_revisar: (\d{4}-\d{2}-\d{2})_", nueva)
+            m = REVISAR_LINEA_RE.search(nueva)
             vigente = m and m.group(1) > str(p.get("fecha") or "")
             if not (p.get("revisar_defecto") and vigente):
-                nueva = re.sub(r"\s*—\s*_revisar: \d{4}-\d{2}-\d{2}_", "", nueva)
+                nueva = REVISAR_CAMPO_RE.sub("", nueva)
                 nueva = f"{nueva} — _revisar: {rev}_"
+        # Aparcado: la marca `_retomar` de antes ya no dice la verdad (p-b6bde73d40 y p-54f8fec0dc de
+        # otro proyecto: marcados en un cierre y bloqueados despues, quedaron como «toca hoy» sin nada
+        # que hacer). `futuro` se mide contra la fecha del evento, no la de hoy, para que un replay de
+        # otro dia de la misma linea. Un evento anterior, sin `quita_retomar`, no la toca.
+        m = REVISAR_LINEA_RE.search(nueva)
+        if p.get("quita_retomar") and m and m.group(1) > str(p.get("fecha") or "9999-12-31"):
+            nueva = RETOMAR_RE.sub("", nueva)
     if nueva == lines[i]:
         return False                      # idempotente
     lines[i] = nueva
@@ -1986,7 +2034,7 @@ def find_monthly_row(mem, pid):
             continue
         path = os.path.join(d, fn)
         lines = read_lines(path)
-        for i, cells, cmap in monthly_rows(lines):
+        for i, cells, cmap in monthly_rows(lines, solo=pid):
             ids = MID_RE.findall(cells[COL_TEXT])
             if ids and ids[-1] == pid:
                 return path, lines, i, cells, cmap
@@ -2000,7 +2048,7 @@ def fila_mensual_que_cita(mem, pid):
         return None
     for fn in sorted(os.listdir(d)):
         if re.match(r"^\d{4}-\d{2}\.md$", fn):
-            for _i, cells, _c in monthly_rows(read_lines(os.path.join(d, fn))):
+            for _i, cells, _c in monthly_rows(read_lines(os.path.join(d, fn)), solo=pid):
                 if pid in MID_RE.findall(cells[COL_TEXT]):
                     return fn
     return None
@@ -2691,7 +2739,7 @@ def comprobar_por_prefijo(lines, start, end, pp, propio, donde):
     return casan[0], n
 
 
-def quickref_a_quitar(ilines, qp, retirada_ya):
+def quickref_a_quitar(ilines, qp, retirada_ya, fname="_learnings.md"):
     """(s0, s1, indice) de la linea del Quick Reference a quitar, o None si no hay nada que quitar.
 
     Si la regla del topic ya estaba retirada (replay) y el prefijo no casa, la linea ya se quito:
@@ -2701,7 +2749,7 @@ def quickref_a_quitar(ilines, qp, retirada_ya):
     if not sec:
         if retirada_ya:
             return None
-        raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md y se pidio "
+        raise Quarantine(f"no-anchor: falta '## Quick Reference' en {fname} y se pidio "
                          "--quickref-prefix")
     s0, s1 = sec
     try:
@@ -2744,17 +2792,24 @@ def apply_learning_add(mem, p):
     if not os.path.isfile(ipath):
         raise Quarantine("no-index: _learnings.md no existe")
 
+    # Memoria partida (plan-learnings-subindices): la tabla vive en _learnings/topics.md y el Quick
+    # Reference en _learnings/quick-reference.md. Entera: los dos son ipath, como siempre.
+    tfpath, qpath = ruta_topics(mem), ruta_qr(mem)
+
     def asegurar_fila():
         """La fila del topic en '## Topic Files', si falta. True si la escribio."""
-        ilines = read_lines(ipath)
+        ilines = read_lines(tfpath)
         tkey = link_re("learnings/", topic)
-        if any(tkey.search(l) for l in ilines):
+        # Entera: basta un enlace al topic en cualquier parte de _learnings.md. Partida: en cualquiera
+        # de sus archivos, para que las dos formas decidan igual.
+        otros = [x for x in dict.fromkeys((ipath, qpath)) if x != tfpath and os.path.isfile(x)]
+        if any(tkey.search(l) for l in ilines) or any(tkey.search(l) for x in otros for l in read_lines(x)):
             return False
-        _, (hdr, sep, rows) = need_table(ilines, "## Topic Files", "_learnings.md")
+        _, (hdr, sep, rows) = need_table(ilines, "## Topic Files", rel_mem(mem, tfpath))
         at = (rows[-1] + 1) if rows else (sep + 1)
         ilines.insert(at, join_cells([title, f"[[learnings/{topic}]]", p.get("when") or ""]))
         bump_updated(ilines)
-        atomic_write(ipath, ilines)
+        atomic_write(tfpath, ilines)
         return True
 
     sup = p.get("supersedes")
@@ -2824,7 +2879,7 @@ def apply_learning_add(mem, p):
                 retiro = (hits[0], learning_marks.con_marca(tv, learning_marks.marca_canonica(
                     p.get("fecha") or today, "superada", nuevo_n, p.get("nota") or "")))
             if qp:
-                quitar_qr = quickref_a_quitar(read_lines(ipath), qp, retirada_ya)
+                quitar_qr = quickref_a_quitar(read_lines(qpath), qp, retirada_ya, rel_mem(mem, qpath))
         if retiro:
             rewrite_rule(lines, retiro[0], related, retiro[1], f"learnings/{topic}.md")
         if existe is None:
@@ -2865,11 +2920,17 @@ def apply_learning_add(mem, p):
 
     q = normalize_text(p.get("quickref") or "")
     if q or quitar_qr:
-        ilines = read_lines(ipath)
+        ilines = read_lines(qpath)
         qchanged = False
+        if quitar_qr:
+            # p-da4b39dde0, parte 1 (2.62.1): el indice se calculo ANTES de asegurar_fila, y en una memoria entera la
+            # fila nueva entra en el mismo archivo por encima del Quick Reference: con el indice viejo
+            # se borraba la linea de arriba de la que tocaba. Se vuelve a buscar sobre lo de hoy (ya
+            # se valido arriba, antes de escribir nada, asi que aqui no puede ir a cuarentena nueva).
+            quitar_qr = quickref_a_quitar(ilines, qp, retirada_ya, rel_mem(mem, qpath))
         sec = section_bounds(ilines, "## Quick Reference")
         if q and not sec:
-            raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md "
+            raise Quarantine(f"no-anchor: falta '## Quick Reference' en {rel_mem(mem, qpath)} "
                              "(la regla ya quedo en el topic file; agrega el Quick Ref a mano)")
         # El maximo se toma ANTES de quitar la linea vieja: si era la ultima, la version corta nueva
         # reutilizaria su numero, y un numero no se reutiliza (I1).
@@ -2888,7 +2949,7 @@ def apply_learning_add(mem, p):
                 qchanged = True
         if qchanged:
             bump_updated(ilines)
-            atomic_write(ipath, ilines)
+            atomic_write(qpath, ilines)
             changed = True
     return changed
 
@@ -3019,7 +3080,16 @@ def en_blanco(linea):
     return linea.strip(" \t") == ""
 
 
-def regla_reescribible(lines, i, end):
+def primer_bloque_abierto(lines):
+    """Indice de la primera linea que abre una valla o bloque HTML, o len(lines). Se calcula una
+    vez por fichero: `regla_reescribible` solo compara `< i` (por regla seria O(n^2))."""
+    for k, x in enumerate(lines):
+        if ABRE_BLOQUE.search(CODIGO_EN_LINEA.sub("c", x)):
+            return k
+    return len(lines)
+
+
+def regla_reescribible(lines, i, end, primer_bloque=None):
     """None si la linea `i` es, con certeza, un item de lista de UNA linea; si no, el motivo."""
     f = familia(lines[i])
     if not f:
@@ -3052,7 +3122,9 @@ def regla_reescribible(lines, i, end):
     # Quitarlo nunca esconde una valla: una valla empieza la linea, y un tramo que la contenga
     # empieza con comillas antes que ella o es la propia valla con comillas detras, que
     # CommonMark (4.5) no deja abrir.
-    if any(ABRE_BLOQUE.search(CODIGO_EN_LINEA.sub("c", x)) for x in lines[:i]):
+    if primer_bloque is None:
+        primer_bloque = primer_bloque_abierto(lines[:i])
+    if primer_bloque < i:
         return "codigo-antes"
     return None
 
@@ -3313,13 +3385,13 @@ def apply_learning_patch(mem, p):
     _learnings.md (las legacy de vinetas). Ver el comentario de PROHIBIDO_EN_TROZO."""
     viejo, nuevo = p["viejo"], p["nuevo"]
     if p.get("quickref_prefix"):
-        path = os.path.join(mem, "_learnings.md")
-        if not os.path.isfile(path):
+        if not os.path.isfile(os.path.join(mem, "_learnings.md")):
             raise Quarantine("no-index: _learnings.md no existe")
+        path = ruta_qr(mem)                    # partida: _learnings/quick-reference.md
         lines = read_lines(path)
         sec = section_bounds(lines, "## Quick Reference")
         if not sec:
-            raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md")
+            raise Quarantine(f"no-anchor: falta '## Quick Reference' en {rel_mem(mem, path)}")
         start, end = sec
         prefix, donde = p["quickref_prefix"], "'## Quick Reference'"
     elif p.get("seccion"):
@@ -3442,11 +3514,12 @@ def apply_learning_update(mem, p):
 
     q = normalize_text(p.get("quickref") or "")
     qregla = (p.get("quickref_regla") or "").strip()
+    qpath = ruta_qr(mem)                       # partida: _learnings/quick-reference.md
     if q or qregla:
-        ilines = read_lines(ipath)
+        ilines = read_lines(qpath)
         sec = section_bounds(ilines, "## Quick Reference")
         if not sec:
-            raise Quarantine("no-anchor: falta '## Quick Reference' en _learnings.md")
+            raise Quarantine(f"no-anchor: falta '## Quick Reference' en {rel_mem(mem, qpath)}")
         s0, s1 = sec
         if qregla:
             comprobar_regla_qr(mem, qregla)
@@ -3463,17 +3536,18 @@ def apply_learning_update(mem, p):
         if normalize_text(final) != normalize_text(viejo):
             rewrite_rule(ilines, i, s1, final, "'## Quick Reference'")
             bump_updated(ilines)
-            atomic_write(ipath, ilines)
+            atomic_write(qpath, ilines)
             changed = True
 
     title = normalize_text(p.get("title") or "")
     when = p.get("when") or ""
     if title or when:
-        ilines = read_lines(ipath)
+        tfpath = ruta_topics(mem)              # partida: _learnings/topics.md
+        ilines = read_lines(tfpath)
         hit = find_topic_row(ilines, topic)
         if hit is None:
             raise Quarantine(f"no-anchor: no hay fila de [[learnings/{topic}]] en '## Topic Files' "
-                             f"de _learnings.md")
+                             f"de {rel_mem(mem, tfpath)}")
         cells = pad(split_cells(ilines[hit]), 3)
         new = list(cells)
         if title:
@@ -3483,7 +3557,7 @@ def apply_learning_update(mem, p):
         if new != cells:
             ilines[hit] = join_cells(new)
             bump_updated(ilines)
-            atomic_write(ipath, ilines)
+            atomic_write(tfpath, ilines)
             changed = True
 
     lv = p.get("last_verified") or ""
@@ -3621,11 +3695,12 @@ def apply_learning_retire(mem, p):
     qp = normalize_text(p.get("quickref_prefix") or "")
     quitar = None
     ilines = None
+    qpath = ruta_qr(mem)                       # partida: _learnings/quick-reference.md
     if qp:
         if not os.path.isfile(ipath):
             raise Quarantine("no-index: _learnings.md no existe")
-        ilines = read_lines(ipath)
-        quitar = quickref_a_quitar(ilines, qp, ya)
+        ilines = read_lines(qpath)
+        quitar = quickref_a_quitar(ilines, qp, ya, rel_mem(mem, qpath))
     changed = False
     if nuevo is not None:
         if bloqueo:
@@ -3639,7 +3714,7 @@ def apply_learning_retire(mem, p):
     if quitar:
         del ilines[quitar[2]]
         bump_updated(ilines)
-        atomic_write(ipath, ilines)
+        atomic_write(qpath, ilines)
         changed = True
     return changed
 
@@ -4672,7 +4747,7 @@ def validate(ev):
             if not v:
                 continue
             try:
-                fecha_iso(str(v))
+                (ventana if campo == "revisar" else fecha_iso)(str(v))
             except (ValueError, TypeError):
                 raise Quarantine(f"malformed: pendiente.add con '{campo}' irreal: {v!r}")
         if "—" in str(p.get("bloqueado", "")) or "\n" in str(p.get("bloqueado", "")):
@@ -4731,7 +4806,7 @@ def validate(ev):
             raise Quarantine("malformed: pendiente.window sin 'id'")
         # DATE_RE solo valida la forma: `2026-99-99` la pasa y luego revienta a los consumidores.
         try:
-            fecha_iso(str(p.get("revisar", "")))
+            ventana(str(p.get("revisar", "")))
         except (ValueError, TypeError):
             raise Quarantine("malformed: pendiente.window sin 'revisar' con fecha real")
     elif t == "pendiente.retomar":
@@ -4753,7 +4828,7 @@ def validate(ev):
             raise Quarantine("malformed: pendiente.block con '—' o salto de linea en 'bloqueado'")
         if p.get("revisar"):
             try:
-                fecha_iso(str(p["revisar"]))
+                ventana(str(p["revisar"]))
             except (ValueError, TypeError):
                 raise Quarantine("malformed: pendiente.block con 'revisar' sin fecha real")
     elif t == "pendiente.relate":
@@ -5109,6 +5184,8 @@ MENSUAL_RE = re.compile(r"^\d{4}-\d{2}\.md$")
 def indices_protegidos(mem):
     """Los ficheros que pertenecen al compactador. Mismo conjunto que journal-guard.sh."""
     out = [n for n in INDICES_FIJOS if os.path.isfile(os.path.join(mem, n))]
+    # Sub-indices de una memoria partida (plan-learnings-subindices): los escribe el compactador igual.
+    out += [r for r in (learnings_layout.QR_REL, learnings_layout.TOPICS_REL) if os.path.isfile(os.path.join(mem, r))]
     d = os.path.join(mem, "pendientes")
     if os.path.isdir(d):
         out += [f"pendientes/{n}" for n in sorted(os.listdir(d)) if MENSUAL_RE.match(n)]

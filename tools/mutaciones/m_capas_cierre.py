@@ -5,7 +5,8 @@ import io, sys
 # desde el corte, y el audit pidiendo un pendiente a cada recomendacion de research sin marcar.
 #
 # Uso: m_capas_cierre.py <fichero> <mutacion>
-# Patrones de una sola linea, sin "\n": el checkout de Windows trae CRLF (regla 322).
+# Patrones de una sola linea, sin "\n": el checkout de Windows trae CRLF (regla 322). Excepcion:
+# cabecera-siempre-cierre lleva un "\n"; en CRLF calza 0 veces y sale SIN PROBAR, nunca en falso.
 # Cada sustitucion tiene que calzar EXACTAMENTE una vez; si no, imprime 0 -> SIN PROBAR.
 M = {
     # print-pendiente-opcional.py
@@ -18,7 +19,13 @@ M = {
         ("cabecera, elegidos = CABECERA_HOY, hoy_[:1]", "cabecera, elegidos = CABECERA_HOY, hoy_[:2]")],
     # print-como-retomar.py
     "sin-cabecera-retomar": [
-        ("        print(CABECERA)", "        pass")],
+        ("        print(cabecera)", "        pass")],
+    # 2.135.0 (sesion f4583cc3): «Siguiente sesion» solo con --cierre, traspaso siempre de OTRO hilo.
+    "cabecera-siempre-cierre": [("    if cierre:\n        return CABECERA, LINEA_CASO5", "    if True:\n        return CABECERA, LINEA_CASO5")],
+    "traspaso-ignorado": [("    if es_traspaso(text):", "    if False:")],
+    # checkpoint-close-guard.sh
+    "guard-exige-traspaso": [("fichas = [f for f in fichas if not ajena_o_traspaso(f)]", "fichas = list(fichas)")],
+    "guard-sin-modo-cierre": [('+ (["--cierre"] if por_checkpoint else []) + [ficha],', '+ [ficha],')],
     # print-recordatorios.py
     "calendario-con-fence": [
         ("if not FENCE_LINEA.match(l) and not LEGADO.match(l)]", "if not LEGADO.match(l)]")],
@@ -34,11 +41,16 @@ M = {
     # checkpoint-audit.py
     "reco-sin-dueno-pasa": [
         ('pendientes_reco.append((r, "sin pendiente que la lleve", l.strip()))', "pass")],
-    # checkpoint-audit.py, 2.118.0: la razon de guardar un pendiente nuevo.
+    # checkpoint-audit.py, 2.137.0: la razon de guardar un pendiente nuevo.
     "guardado-razon-apagado": [("            if sin_razon:", "            if False:")],
     "guardado-razon-ajenos": [("                if not set(ID_PENDIENTE.findall(s_l)) & set(nacidos):", "                if False:")],
     "guardado-razon-toda-la-linea": [("                cola = s_l[m_d.end():]", "                cola = s_l")],
     "guardado-razon-placeholder": [('                if not [r for r in razones if r and not re.fullmatch(r"<[^>]*>", r)]:', '                if not [r for r in razones if r]:')],
+    # checkpoint-close-guard.sh, 2.136.0 (d226): fuera de un /checkpoint-3t, cerrar un pendiente citado avisa.
+    "guard-estado-siempre-bloquea": [("    if viejas and (por_checkpoint or disparo):", "    if viejas:")],
+    "guard-estado-sin-aviso": [("    if aviso_estado and not hablo:", "    if False:")],
+    "guard-antes-de-terminar-siempre": [('        cuando = "antes de terminar" if por_checkpoint else "y luego sigue con tu tarea"',
+                                         '        cuando = "antes de terminar"')],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""

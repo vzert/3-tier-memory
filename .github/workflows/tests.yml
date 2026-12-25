@@ -12,7 +12,14 @@ name: tests
 # 2026-10-14: este workflow corre SOLO ubuntu; macOS y Windows estan en platforms.yml y corren al
 # publicar version (cambio de plugin.json o marketplace.json en main) o a mano. Medido ese dia: cada
 # corrida de 3 sistemas tardaba 2-3,5 h de reloj (Windows 137 min, macOS 85, ubuntu 45) y el 90 % era
-# tools/mutation-check.sh en serie. Aqui corre en 4 tandas paralelas (MUT_JOBS).
+# tools/mutation-check.sh en serie.
+#
+# 2026-12-22: con 735 mutaciones habia vuelto a 2 h en una sola maquina. Ahora:
+#   - mutation-check va en trabajos aparte (matriz `mutaciones`), y cada suite para al caer su aserto.
+#   - las suites corren de cuatro en cuatro (TEST_JOBS).
+#   - un trabajo que ya salio verde con los mismos ficheros no se repite (.github/actions/ya-verde):
+#     el merge a main de un PR probado, o las mutaciones del runner en un PR que no lo toca.
+#     Para correr todo igualmente: Actions -> tests -> Run workflow.
 on:
   push:
     branches: [main]
@@ -27,15 +34,23 @@ concurrency:
   group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+  actions: read   # ya-verde lista los artefactos
+
 jobs:
   suites:
     name: ubuntu-latest
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # tools/recall-bench/compare-motores.py lee el motor viejo de recall en 3119885 (F0).
           fetch-depth: 0
+      - uses: ./.github/actions/ya-verde
+        id: ya
+        with:
+          clase: suites
       - name: version de las herramientas
         shell: bash
         run: |
@@ -49,13 +64,68 @@ jobs:
       # oraculo sale como skip. El import final hace que falle aqui, a la vista, si la instalacion no
       # llego (PEP 668 puede rechazar --user sin el flag).
       - name: oraculo (markdown-it-py)
+        if: steps.ya.outputs.hecho != 'si'
         shell: bash
         run: |
           python3 -m pip install --user markdown-it-py \
             || python3 -m pip install --user --break-system-packages markdown-it-py
           python3 -c "import markdown_it; print('markdown-it-py', markdown_it.__version__)"
       - name: suites
+        if: steps.ya.outputs.hecho != 'si'
         shell: bash
         env:
-          MUT_JOBS: '4'
+          RUN_MUTATION: '0'   # va en el trabajo `mutaciones`
+          TEST_JOBS: '4'
         run: bash tools/run-tests.sh
+      - name: apunta el verde
+        if: steps.ya.outputs.hecho != 'si'
+        run: echo "${{ github.sha }}" > "$RUNNER_TEMP/verde"
+      - uses: actions/upload-artifact@v7
+        if: steps.ya.outputs.hecho != 'si'
+        with:
+          name: ${{ steps.ya.outputs.nombre }}
+          path: ${{ runner.temp }}/verde
+          overwrite: true
+          # Poco: alguna suite lee la fecha de hoy, y un verde viejo no la prueba.
+          retention-days: 3
+
+  # Rompe el codigo a proposito y exige que caiga el aserto que lo vigila.
+  mutaciones:
+    name: mutaciones ${{ matrix.clase }} ${{ matrix.parte }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Anadir maquinas = cambiar el denominador en todas las lineas: entre todas cubren 0..M-1.
+        include:
+          - { clase: plugin, parte: 0/4, tandas: 4 }
+          - { clase: plugin, parte: 1/4, tandas: 4 }
+          - { clase: plugin, parte: 2/4, tandas: 4 }
+          - { clase: plugin, parte: 3/4, tandas: 4 }
+          # Las suites del runner pasan casi todo el tiempo en `sleep`: caben mas tandas.
+          - { clase: tools, parte: 0/1, tandas: 12 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ya-verde
+        id: ya
+        with:
+          clase: ${{ matrix.clase }}
+          parte: ${{ matrix.parte }}
+      - name: mutation-check
+        if: steps.ya.outputs.hecho != 'si'
+        shell: bash
+        env:
+          MUT_CLASE: ${{ matrix.clase }}
+          MUT_PARTE: ${{ matrix.parte }}
+          MUT_JOBS: ${{ matrix.tandas }}
+        run: bash tools/mutation-check.sh
+      - name: apunta el verde
+        if: steps.ya.outputs.hecho != 'si'
+        run: echo "${{ github.sha }}" > "$RUNNER_TEMP/verde"
+      - uses: actions/upload-artifact@v7
+        if: steps.ya.outputs.hecho != 'si'
+        with:
+          name: ${{ steps.ya.outputs.nombre }}
+          path: ${{ runner.temp }}/verde
+          overwrite: true
+          retention-days: 30

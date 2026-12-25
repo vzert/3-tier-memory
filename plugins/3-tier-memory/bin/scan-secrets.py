@@ -32,6 +32,14 @@ Guarantees:
     rewritten and "byte-identical" was false.
   - Never prints a secret value — only its type, line number, and a masked fragment.
   - Skips archived content (archive/, *.bak, *.zip, *.archived.md, *-archived-*.md).
+  - Speed (F1a): a prefilter skips lines that cannot match (see `puede_tener`) and a cache skips
+    files that were already CLEAN. The cache is the one thing that is written without --apply, even
+    with --count / dry-run: a file under `~/.claude/projects/<project>/` (the per-project state dir,
+    NEVER memory/). It stores only file stats (path, size, mtime, ctime, inode) of clean files,
+    never text or secret values. Corrupt or foreign cache = ignored; no state dir or not writable =
+    runs without cache. THREET_SCAN_CACHE=0 turns off cache AND prefilter (the full scan of before).
+    No cache on Windows: there `st_ctime` is the creation time, so a same-size edit with the mtime
+    restored (touch -r, rsync -t) would not change the key. The prefilter still runs.
 
 Usage:
     scan-secrets.py <MEMORY_DIR> [--apply] [--count]
@@ -148,6 +156,145 @@ def scan_line(line):
     return new, found
 
 
+# --- Prefiltro -------------------------------------------------------------------------------
+# Condicion NECESARIA para que un patron case: un literal que el texto tiene que contener. La clave
+# es el TEXTO de la regex: si alguien edita un patron, pierde su entrada y el prefiltro se apaga
+# entero (se escanea todo), nunca se queda con un literal viejo. Lo mismo para un patron nuevo sin
+# entrada. Un patron `(?i)` declara sus literales en minusculas y se busca en `texto.lower()`.
+_LITERALES = {
+    r"\bAKIA[0-9A-Z]{16}\b": ("AKIA",),
+    r"\bgh[pousr]_[A-Za-z0-9]{36,}\b": ("ghp_", "gho_", "ghu_", "ghs_", "ghr_"),
+    r"\bgithub_pat_[A-Za-z0-9_]{22,}\b": ("github_pat_",),
+    r"\bsk-(?:ant-|proj-|live_)?[A-Za-z0-9_-]{20,}\b": ("sk-",),
+    r"\bAIza[0-9A-Za-z_-]{35,}\b": ("AIza",),
+    r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b": ("xoxb-", "xoxa-", "xoxp-", "xoxr-", "xoxs-"),
+    r"\b[sr]k_live_[0-9A-Za-z]{20,}\b": ("sk_live_", "rk_live_"),
+    r"\bSK[0-9a-fA-F]{32}\b": ("SK",),
+    r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----": ("PRIVATE KEY-----",),
+    r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b": ("eyJ",),
+    (r"(?i)\b(?:api[_-]?key|secret(?:[_-]?key)?|access[_-]?token|auth[_-]?token|"
+     r"client[_-]?secret|password|passwd|bearer)\b[\"']?\s*[:=]\s*[\"']?"
+     r"(?P<val>[A-Za-z0-9_\-+/=.]{16,})"): (
+        "apikey", "api_key", "api-key", "secret", "access_token", "access-token", "accesstoken",
+        "auth_token", "auth-token", "authtoken", "password", "passwd", "bearer"),
+}
+# Con IGNORECASE, `re` empareja con una letra ASCII algunos caracteres que no lo son (medido sobre
+# todo Unicode en test-scan-secrets-cache.sh: U+0130, U+0131, U+017F, U+212A) y `.lower()` no los
+# vuelve ASCII (la i con punto y la s larga, no). Con uno de ellos el prefiltro dice "si".
+_RAROS = re.compile("[\u0130\u0131\u017f\u212a]")
+
+
+def _preparar_literales():
+    exactos, minus, completo = [], [], True
+    for _label, rx, _grp in PATTERNS:
+        lits = _LITERALES.get(rx.pattern)
+        if not lits or rx.flags & re.VERBOSE:
+            completo = False
+        elif rx.flags & re.IGNORECASE:
+            minus.extend(l.lower() for l in lits)
+        else:
+            exactos.extend(lits)
+    return tuple(exactos), tuple(minus), completo
+
+
+_LIT_EXACTOS, _LIT_MINUS, _PREFILTRO_COMPLETO = _preparar_literales()
+
+
+def puede_tener(texto):
+    """False solo si NINGUN patron de PATTERNS puede casar en `texto` (un archivo o una linea)."""
+    if not _PREFILTRO_COMPLETO:
+        return True
+    for lit in _LIT_EXACTOS:
+        if lit in texto:
+            return True
+    if _LIT_MINUS:
+        bajo = texto.lower()
+        for lit in _LIT_MINUS:
+            if lit in bajo:
+                return True
+        return bool(_RAROS.search(texto))
+    return False
+
+
+# --- Cache de archivos limpios ---------------------------------------------------------------
+CACHE_NOMBRE = ".scan-secrets-cache.json"
+CACHE_RECIENTE_S = 2.0       # un archivo tocado hace menos que esto no se cachea (el reloj del disco es grueso)
+CACHE_MAX_BYTES = 64 * 1024 * 1024
+
+
+def cache_activa():
+    return os.environ.get("THREET_SCAN_CACHE", "").strip().lower() not in ("0", "off", "no", "false")
+
+
+def dir_estado(memory_dir):
+    """El directorio de estado del proyecto: el mismo calculo que `tomados.ruta_marcas` y los hooks
+    (`sed 's/[^A-Za-z0-9]/-/g'` sobre la carpeta del proyecto). Nunca memory/. No se crea aqui:
+    lo crea recall.sh en el primer prompt, y asi una memoria suelta no deja carpetas de mas."""
+    # HOME primero, como `tomados.ruta_marcas` (2.117.0) y los hooks: en Windows `expanduser` ignora
+    # HOME y toma USERPROFILE, y las dos rutas no coincidian (2.129.0, platforms rojo sobre 1ef7acb).
+    home = os.environ.get("HOME") or os.path.expanduser("~")
+    proyectos = os.path.abspath(os.path.join(home, ".claude", "projects"))
+    padre = os.path.dirname(os.path.abspath(memory_dir))
+    if os.path.dirname(padre) == proyectos:
+        return padre
+    return os.path.join(proyectos, re.sub(r"[^A-Za-z0-9]", "-", padre))
+
+
+def firma_codigo():
+    """Invalida TODA la cache si cambia este script (un patron, un placeholder, el prefiltro) o el
+    Python (las tablas Unicode de IGNORECASE). Sin poder leer el script no hay firma ni cache."""
+    import hashlib
+    import unicodedata
+    h = hashlib.sha256()
+    h.update(repr(("scan-secrets-cache", 1, sys.version_info[:2], unicodedata.unidata_version)).encode("utf-8"))
+    try:
+        with open(os.path.abspath(__file__), "rb") as f:
+            h.update(f.read())
+    except OSError:
+        return None
+    return h.hexdigest()
+
+
+def firma_archivo(st):
+    return [st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino]
+
+
+def es_reciente(st, ahora):
+    """Cierto tambien si la fecha esta en el futuro (reloj raro): esos no se cachean."""
+    return ahora - max(st.st_mtime, st.st_ctime) < CACHE_RECIENTE_S
+
+
+def cache_leer(ruta, firma, memoria):
+    """Los archivos que salieron limpios la ultima vez. Cualquier cosa rara -> {} (se recalcula)."""
+    try:
+        if os.path.getsize(ruta) > CACHE_MAX_BYTES:
+            return {}
+        import json
+        with open(ruta, encoding="utf-8") as f:
+            d = json.load(f)
+        if d["v"] != firma or d["m"] != memoria or not isinstance(d["limpios"], dict):
+            return {}
+        return d["limpios"]
+    except Exception:
+        return {}
+
+
+def cache_escribir(ruta, firma, memoria, limpios):
+    """tmp + os.replace: otro proceso lee el anterior o el nuevo entero. Fallar no cambia nada."""
+    tmp = f"{ruta}.{os.getpid()}.tmp"
+    try:
+        import json
+        with open(tmp, "w", encoding="utf-8", newline="") as f:
+            json.dump({"v": firma, "m": memoria, "limpios": limpios}, f, separators=(",", ":"))
+            f.write("\n")
+        os.replace(tmp, ruta)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
 def iter_files(memory_dir):
     for root, dirs, files in os.walk(memory_dir):
         dirs[:] = [d for d in dirs if d != "archive"]
@@ -214,14 +361,46 @@ def main():
         sys.exit(f"not a directory: {memory_dir}")
 
     total, files_hit, report, written = 0, 0, [], []
+    # THREET_SCAN_CACHE=0: ni cache ni prefiltro, el barrido completo de siempre.
+    rapido = cache_activa()
+    firma = cache_ruta = memoria = None
+    previo, limpios = {}, {}
+    if rapido:
+        firma = firma_codigo()
+        carpeta = dir_estado(memory_dir)
+        if firma and os.name != "nt" and os.path.isdir(carpeta):
+            cache_ruta = os.path.join(carpeta, CACHE_NOMBRE)
+            memoria = os.path.realpath(memory_dir)
+            previo = cache_leer(cache_ruta, firma, memoria)
     for p in iter_files(memory_dir):
+        rel_c = sig = None
+        if cache_ruta:
+            ahora = time.time()
+            try:
+                # ANTES de leer: lo que se escriba despues cambia la firma y lo ve la pasada siguiente
+                # (igual que sin cache con lo que se escribe despues de leer el archivo).
+                st = os.stat(p)
+                rel_c = os.path.relpath(p, memory_dir)
+                sig = None if es_reciente(st, ahora) else firma_archivo(st)
+            except OSError:
+                pass
+            if sig is not None and previo.get(rel_c) == sig:
+                limpios[rel_c] = sig      # salio limpio con esta misma firma
+                continue
         try:
             with open(p, encoding="utf-8") as f:
                 lines = f.readlines()
         except (UnicodeDecodeError, OSError):
             continue
+        # La inmensa mayoria de los .md no trae ningun candidato (ver puede_tener).
+        if rapido and not puede_tener("".join(lines)):
+            if sig is not None:
+                limpios[rel_c] = sig
+            continue
         file_findings, changed = [], False
         for i, line in enumerate(lines, 1):
+            if rapido and not puede_tener(line):
+                continue              # scan_line no puede encontrar nada: new == line y found == []
             new, found = scan_line(line)
             if found:
                 file_findings.extend((i, lbl, mk) for lbl, mk in found)
@@ -229,6 +408,8 @@ def main():
                     lines[i - 1] = new
                     changed = True
         if not file_findings:
+            if sig is not None:
+                limpios[rel_c] = sig
             continue
         files_hit += 1
         total += len(file_findings)
@@ -239,6 +420,8 @@ def main():
             escribir_preservando(p, "".join(lines))
             written.append(p)
 
+    if cache_ruta and limpios != previo:
+        cache_escribir(cache_ruta, firma, memoria, limpios)
     if apply and written:
         # Re-sellar la huella. iter_files() recorre TODO el arbol de memory/ filtrando solo por
         # extension .md, asi que con --apply puede reescribir `_pendientes.md` o un mensual —

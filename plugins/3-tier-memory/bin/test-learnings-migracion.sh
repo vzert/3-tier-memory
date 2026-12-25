@@ -299,6 +299,32 @@ has "persona: la linea" "$(printf '%s' "$S" | campo h)" "MIGRAR-LEARNINGS: 2 lin
 S=$(correr PAPERCLIP_RUN_ID=run-1)
 hasnt "Paperclip: no hay linea" "$S" "MIGRAR-LEARNINGS"
 
+echo "== F2e: el aviso no calcula senales() (ya la calcula consolidate-aviso.py) =="
+fixture
+cuenta_senales() {   # $@ = argumentos de learnings-migracion.py -> veces que llamo a senales()
+  python3 - "$BIN" "$M" "$@" <<'PY'
+import importlib.util, io, os, sys, contextlib
+b, m = sys.argv[1], sys.argv[2]
+spec = importlib.util.spec_from_file_location("lm", os.path.join(b, "learnings-migracion.py"))
+lm = importlib.util.module_from_spec(spec); spec.loader.exec_module(lm)
+ca = lm.consolidate(); n = [0]; orig = ca.senales
+def contar(*a, **k):
+    n[0] += 1
+    return orig(*a, **k)
+ca.senales = contar
+sys.argv = ["learnings-migracion.py", "--memory-dir", m] + sys.argv[3:]
+with contextlib.redirect_stdout(io.StringIO()):
+    try:
+        lm.main()
+    except SystemExit:
+        pass
+print(n[0])
+PY
+}
+chk "--aviso: no llama a senales" 0 "$(cuenta_senales --aviso)"
+chk "--estado: si la llama, una vez" 1 "$(cuenta_senales --estado)"
+chk "--estado: sigue trayendo c1_h11" 1 "$(mig --estado | python3 -c 'import json,sys;d=json.load(sys.stdin);print(1 if "c1_h11" in d and d["c1_h11"] is not None else 0)')"
+
 echo
 echo "RESULT: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

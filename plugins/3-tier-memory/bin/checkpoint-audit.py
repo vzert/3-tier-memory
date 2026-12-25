@@ -104,7 +104,8 @@ WIKILINK_LEARNING = re.compile(r"\[\[learnings/([^\]|]+?)(?:\|[^\]]*)?\]\]")
 DECISION_LEARNING = re.compile(
     r"decision:\s*(nueva|(?:ya existe|corrige|reemplaza|retira)\s+#(\d+))\b", re.IGNORECASE)
 WIKILINK_RESEARCH = re.compile(r"\[\[research/([^\]|]+?)(?:\|[^\]]*)?\]\]")
-REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})_")
+# La hora es opcional (2.123.0) y aqui no cuenta: este script trabaja por dia.
+REVISAR = re.compile(r"_revisar:\s*(\d{4}-\d{2}-\d{2})(?: \d{2}:\d{2})?_")
 # `_bloqueado: QUE_` (2.33.0): el pendiente espera a algo FUERA de la sesion. Lo escribe el
 # compactador desde `--bloqueado-por` (pendiente.add) o `pendiente.block`. Es el campo
 # estructurado que hace mecanico el defecto 1 de p-daf3051915 sin clasificar prosa (regla 216).
@@ -174,7 +175,7 @@ DESDE_HILO_SIN_RECONCILIAR = "2026-10-24"
 # ningun pendiente abierto `_relacionado` a ese plan sale como SALTADO (snippet.ninguno_plan_activo).
 # Corte al dia siguiente de la medicion (d284): las fichas de antes no tenian la regla del Step 5.
 DESDE_NINGUNO_PLAN = "2026-10-21"
-# Desde 2.118.0 la linea `guardado` de `## Candidatos a pendiente` lleva `_razon:` (Step 3b).
+# Desde 2.137.0 la linea `guardado` de `## Candidatos a pendiente` lleva `_razon:` (Step 3b).
 DESDE_GUARDADO_RAZON = "2026-12-13"
 # Desde 2.63.32 un pendiente `_bloqueado` sin `_revisar` en `## Pendientes` de la ficha es SALTADO
 # (pendientes.bloqueado_sin_fecha). Fichas anteriores: ese chequeo no las mide. La otra regla de
@@ -1072,8 +1073,12 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
     if not topicos:
         h.append(Hallazgo(HECHO, "learnings.dualwrite", "la ficha no declara learnings"))
     else:
-        idx = leer(os.path.join(memory_dir, "_learnings.md")) \
-            if os.path.exists(os.path.join(memory_dir, "_learnings.md")) else ""
+        # La fila del topic puede vivir en _learnings/topics.md si la memoria esta partida
+        # (plan-learnings-subindices): se busca en la entrada y en los sub-indices que existan.
+        idx = "\n".join(leer(p) for p in (os.path.join(memory_dir, "_learnings.md"),
+                                           os.path.join(memory_dir, "_learnings", "topics.md"),
+                                           os.path.join(memory_dir, "_learnings", "quick-reference.md"))
+                         if os.path.exists(p))
         rotos = []
         for t in topicos:
             if not os.path.exists(os.path.join(memory_dir, "learnings", t + ".md")):
@@ -1235,7 +1240,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         else:
             h.append(Hallazgo(HECHO, "pendientes.candidatos",
                               "cada pendiente nuevo de la sesion tiene la decision del usuario"))
-        # 7-bis-bis. La razon de guardar (2.118.0). Step 3b recomienda `Hacerlo ahora` por defecto y
+        # 7-bis-bis. La razon de guardar (2.137.0). Step 3b recomienda `Hacerlo ahora` por defecto y
         # solo deja guardar con una razon comprobada (un bloqueo valido, la condicion 1 que falla, o
         # que el usuario eligio guardar). Origen: en otra instalacion el agente recomendaba guardar casi
         # siempre y hacer ahora casi nunca (2026-12-13, decision d219). Se mide que la razon este
@@ -1252,7 +1257,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                 if not set(ID_PENDIENTE.findall(s_l)) & set(nacidos):
                     continue
                 # Solo cuenta lo que va DESPUES de `decision: guardado`: el texto del candidato es
-                # libre y puede citar `_razon:` (adversario externo de 2.118.0).
+                # libre y puede citar `_razon:` (adversario externo de 2.137.0).
                 cola = s_l[m_d.end():]
                 razones = [r.strip() for r in RAZON_GUARDADO.findall(cola)]
                 if not [r for r in razones if r and not re.fullmatch(r"<[^>]*>", r)]:
