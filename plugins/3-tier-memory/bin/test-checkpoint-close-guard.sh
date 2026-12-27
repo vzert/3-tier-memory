@@ -2273,5 +2273,24 @@ txck "$T/k.jsonl" "git status" 2020-01-01T00:00:00Z
 chk "ficha con el placeholder de Step 8: calla" "" "$(corre_sid "$T/k.jsonl")"
 rm -r "$CWV/memory"
 
+echo "== 2.136.1: un script lento no deja al usuario sin aviso (el hook avisa antes de sus 60 s) =="
+# Caso real (2026-12-26): con 640 MB de transcripts activos, print-pendiente-opcional.py y el audit
+# pasaban de 60 s, Claude Code cortaba el hook y el cierre quedaba sin snippet y sin aviso.
+rm -rf "$T/bin-lento"; mkdir "$T/bin-lento"
+cp "$BIN"/*.py "$BIN"/resolve-project-dir.sh "$T/bin-lento/"; cp "$HOOK" "$T/bin-lento/checkpoint-close-guard.sh"
+for s in "$BIN"/*.sh; do case "$s" in */test-*|*/checkpoint-close-guard.sh) ;; *) cp "$s" "$T/bin-lento/" ;; esac; done
+printf 'import time\ntime.sleep(8)\n' > "$T/bin-lento/print-pendiente-opcional.py"
+armar "$M" "$FX/snippet-2120.txt" "$FX/calendario-2129.txt"; fecha30 "$F"
+python3 "$BIN/print-como-retomar.py" --cierre "$F" > "$T/salida-script.txt"
+printf 'Resumen.\n' > "$T/r-lento.txt"
+tx "$T/lento.jsonl" skill "$F" "$T/r-lento.txt" "$T/salida-script.txt"
+O=$(export _GUARD_PLAZO_S=2; HOOK="$T/bin-lento/checkpoint-close-guard.sh" corre "$T/lento.jsonl" false -)
+chk "script lento: bloquea igual" "1" "$(bloquea "$O")"
+chk "script lento: pide el snippet" "1" "$(razon "$O" | grep -c '^- la salida de .*print-como-retomar.py')"
+chk "script lento: pide tambien el comando que no termino" "1" "$(razon "$O" | grep -c '^- la salida de .*print-pendiente-opcional.py')"
+chk "script lento: dice cual quedo sin revisar" "1" "$(razon "$O" | grep -c 'no tuvo tiempo de terminar .*print-pendiente-opcional.py')"
+O=$(corre "$T/lento.jsonl" false -)
+chk "a tiempo: no habla de falta de tiempo" "0" "$(razon "$O" | grep -c 'no tuvo tiempo de terminar')"
+
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

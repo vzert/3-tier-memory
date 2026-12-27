@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.136.1] - 2026-12-26
+El cierre de `/checkpoint-3t` volvia a quedar sin snippet en un proyecto con muchas ventanas. El hook
+de cierre tiene 60 s; con 46 transcripts activos (640 MB) sus scripts tardaban mas, Claude Code lo
+cortaba y nadie avisaba: 8 cortes el 2026-12-26, ninguno antes.
+
+### Fixed
+- `paso_ajeno.otras_ventanas`: ya no convierte de JSON cada linea de cada transcript activo, solo las
+  que pueden contar. Medido en transcripts reales: de 23-27 s a 4-5 s por llamada, con el mismo resultado en
+  240 comparaciones de id.
+- `checkpoint-close-guard.sh`: los scripts que corre comparten un plazo de 40 s. Si uno no termina, el
+  hook pide el cierre igual y dice que quedo sin revisar.
+
+### Tests
+- `test-paso-ajeno.sh` cuenta las lineas convertidas; `test-checkpoint-close-guard.sh` corre el hook
+  con un script lento. Cinco mutaciones nuevas en `m_paso_ajeno.py`.
+
 ## [2.136.0] - 2026-12-24
 El hook de cierre ya no frena a mitad del trabajo por cerrar un pendiente que la ficha cita. Caso
 real de otro proyecto (2026-12-13): el agente retomaba desde su propia ficha, cerro con
