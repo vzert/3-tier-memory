@@ -42,7 +42,7 @@ recall_dedup_ruta() {
   [ -n "$sid" ] || return 0
   case "$sid" in
     *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]*)
-      safe=$(printf '%s' "$sid" | tr -c 'A-Za-z0-9_-' '-') ;;
+      safe=$(printf '%s' "$sid" | LC_ALL=C tr -c 'A-Za-z0-9_-' '-') ;;
     *) safe="$sid" ;;
   esac
   RECALL_DEDUP_ESTADO="$1/.3t-sess-$safe"

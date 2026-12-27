@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.137.1] - 2026-12-27
+Dos suites en rojo en `platforms` (macOS y Windows).
+
+### Fixed
+- `checkpoint-close-guard.sh` lee como UTF-8 la salida de los scripts que corre. En Windows Python la
+  leia como cp1252, que no puede con los emojis del cierre.
+- `rule-reinject-count.sh`, `rule-reinject-nudge.sh` y `recall-dedup.sh`: un id de sesion con acentos
+  da el mismo nombre de archivo en macOS que en Linux (`LC_ALL=C tr`).
+
+### Tests
+- `test-checkpoint-close-guard.sh`: un caso leia la salida sin UTF-8 y en Windows cortaba la suite;
+  los casos de detras no corrian alli.
+
 ## [2.137.0] - 2026-12-26
 Dos opciones para acortar los recordatorios de memoria de cada mensaje. Apagadas por defecto: sin
 las variables, la salida es la misma de antes.
