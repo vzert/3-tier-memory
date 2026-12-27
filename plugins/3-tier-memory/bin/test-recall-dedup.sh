@@ -8,7 +8,7 @@ set -u
 BIN="$(cd "$(dirname "$0")" && pwd)"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 export HOME="$T/home"; mkdir -p "$HOME/.claude/projects"
-unset THREET_RECALL_DEDUP
+unset THREET_RECALL_DEDUP THREET_RECALL_PIE THREET_RECALL_K
 pass=0; fail=0
 chk() { if [ "$2" = "$3" ]; then pass=$((pass+1)); echo "  ok  $1"; else fail=$((fail+1)); echo "  FALLA $1: esperaba '$2', salio '$3'"; fi; }
 
