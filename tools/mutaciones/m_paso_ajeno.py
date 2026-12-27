@@ -36,8 +36,14 @@ M = {
     "audit-sin-otra-ventana": [("            if choques:", "            if False:")],
     # checkpoint-close-guard.sh
     "guard-sin-ajeno": [("        if avisos_ajeno:", "        if False:")],
-    "guard-sin-transcript": [('                           + (["--transcript", tpath] if tpath else []),',
-                              "                           + [],")],
+    "guard-sin-transcript": [('                   + (["--transcript", tpath] if tpath else []), 60)',
+                              "                   + [], 60)")],
+    # 2.136.1: el recorrido rapido y el plazo del hook.
+    "ajeno-convierte-todo": [("                        or marca.search(cruda)):", "                        or True):")],
+    "ajeno-cierre-no-acaba": [("(cierre and b'\"user\"' in cruda)", "False")],
+    "guard-sin-plazo": [("    queda = max(1.0, min(tope, PLAZO_S - (time.monotonic() - _INICIO_RELOJ)))", "    queda = tope")],
+    "guard-calla-sin-tiempo": [("        if sin_tiempo:", "        if False:")],
+    "guard-olvida-lento": [("            return [SIN_SALIDA] if pide_igual else []", "            return []")],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""

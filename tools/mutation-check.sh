@@ -647,6 +647,11 @@ caso "ajeno: la otra ya cerro"     paso_ajeno.py m_paso_ajeno.py test-paso-ajeno
 caso "ajeno: cierre de la otra"    paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "su turno de cierre nombra el id" ajeno-cierre-otra-cuenta
 caso "ajeno: memoria de la otra"   paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "solo edita memory/" ajeno-memoria-otra-cuenta
 caso "ajeno: otro proyecto"        paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otro proyecto" ajeno-cualquier-proyecto
+caso "ajeno: convierte todo (2.136.1)" paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "2002 lineas, la halla y convierte solo 2" ajeno-convierte-todo
+caso "ajeno: el cierre termina (2.136.1)" paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "vuelve a trabajarlo tras cerrar: si cuenta" ajeno-cierre-no-acaba
+caso "guard con plazo (2.136.1)" checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "script lento: dice cual quedo sin revisar" guard-sin-plazo
+caso "guard dice lo que no reviso (2.136.1)" checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "script lento: dice cual quedo sin revisar" guard-calla-sin-tiempo
+caso "guard pide el comando lento (2.136.1)" checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "script lento: pide tambien el comando que no termino" guard-olvida-lento
 caso "ajeno: extras no cuentan (2.70.0)" paso_ajeno.py m_paso_ajeno.py test-hilo-propio.sh "extra heredado no tocado de paso: SALTADO" ajeno-extras-cuentan
 caso "audit bloquea (2.70.0)"      checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "otra ventana viva corrio comandos con el paso: SALTADO" audit-no-bloquea
 caso "audit no exige lo de otra ventana (2.70.0)" checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "y la salida que pide, ninguno — lo lleva otra sesion, la acepta snippet.hilo" hilo-exige-ocupado

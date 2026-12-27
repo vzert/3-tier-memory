@@ -388,6 +388,41 @@ def _epoch(r, defecto):
         return defecto
 
 
+def _registros_con_ids(ruta, ids, completo=False):
+    """Los registros de `ruta` que `otras_ventanas` necesita, sin convertir de JSON el resto (2.136.1).
+    Con 46 ventanas activas (640 MB) convertir cada linea tardaba 20-28 s por llamada, y el hook de
+    cierre, que llama varias veces, pasaba de sus 60 s: Claude Code lo cortaba y el snippet no se
+    pegaba (8 cortes el 2026-12-26). Solo cuentan las lineas con un id, las que nombran
+    `checkpoint-3t` y, dentro de un cierre, los mensajes `user` (el que abre turno lo termina). Ids y
+    marcas son ASCII: se buscan en bytes."""
+    if completo:
+        yield from _registros(ruta)
+        return
+    marca = re.compile(b"|".join(re.escape(i.encode("utf-8")) for i in ids))
+    try:
+        with open(ruta, "rb") as f:
+            cierre = False
+            for cruda in f:
+                if not (b"checkpoint-3t" in cruda or (cierre and b'"user"' in cruda)
+                        or marca.search(cruda)):
+                    continue
+                linea = cruda.decode("utf-8", errors="replace")
+                try:
+                    r = json.loads(linea)
+                except ValueError:
+                    continue
+                if not isinstance(r, dict):
+                    continue
+                # Nombrarlo no basta: la lista de skills de toda sesion trae `checkpoint-3t`.
+                if _es_checkpoint(r):
+                    cierre = True
+                elif cierre and _es_prompt_real(r):
+                    cierre = False
+                yield linea, r
+    except OSError:
+        return
+
+
 def otras_ventanas(transcript, ids, horas=2, ahora=None):
     """{id: [nombre de transcript]} de otras sesiones que, en las ultimas `horas`, corrieron una
     herramienta de accion (Bash, Edit, Write…) cuyo input nombra el id, y no corrieron
@@ -403,6 +438,7 @@ def otras_ventanas(transcript, ids, horas=2, ahora=None):
     carpeta = os.path.dirname(os.path.abspath(transcript))
     raiz, base = os.path.dirname(carpeta), os.path.basename(carpeta)
     propio = os.path.basename(transcript)
+    repite = ahora is not None  # al repetir un cierre viejo, el corte por hora mira cada registro
     ahora = ahora or time.time()
     candidatos = []
     for d in glob.glob(os.path.join(glob.escape(raiz), glob.escape(base) + "*")):
@@ -422,7 +458,7 @@ def otras_ventanas(transcript, ids, horas=2, ahora=None):
             continue
         vistos = set()
         en_cierre = False
-        for linea, r in _registros(f):
+        for linea, r in _registros_con_ids(f, ids, completo=repite):
             if (_epoch(r, None) or 0) > ahora:
                 break  # despues del cierre que se mide (solo pasa al repetir un cierre viejo)
             if _es_prompt_real(r):
