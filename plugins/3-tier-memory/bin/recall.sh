@@ -78,12 +78,15 @@ PROMPT=$(echo "$_HOOK_INPUT" | python3 -c "import json,sys;print(json.load(sys.s
 # dice como retirarla o corregirla por el journal. El agente que descubre en su trabajo que una
 # regla esta vencida tiene la orden delante, en vez de seguirla o editarla a mano.
 # F2d (2.133.0): deduplicacion por sesion, APAGADA salvo THREET_RECALL_DEDUP=1|2 (ver recall-dedup.sh).
+# 2.137.0, las dos APAGADAS por defecto: THREET_RECALL_PIE=corto (el pie en una linea, que manda a
+# /save-learning) y THREET_RECALL_K=1|2|3 (cuantas unidades salen; por defecto 4).
 RECALL_DEDUP_ESTADO=""
 case "${THREET_RECALL_DEDUP:-}" in
   1|2) source "$(dirname "$0")/recall-dedup.sh"; recall_dedup_ruta "$STATE_DIR" ;;
 esac
 RECALL_INDEX="$INDEX" RECALL_PROMPT="$PROMPT" RECALL_PIE="$(dirname "$0")/journal-emit.py" \
   RECALL_MEMORY_DIR="$MEMORY_DIR" RECALL_DEDUP="${THREET_RECALL_DEDUP:-}" RECALL_DEDUP_ESTADO="$RECALL_DEDUP_ESTADO" \
+  RECALL_PIE_MODO="${THREET_RECALL_PIE:-}" RECALL_K="${THREET_RECALL_K:-}" \
   python3 "$(dirname "$0")/recall_rank.py" 2>/dev/null
 
 exit 0

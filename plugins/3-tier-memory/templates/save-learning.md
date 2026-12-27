@@ -108,6 +108,21 @@ Conserva el numero de la regla (se cita por numero en todo el repo). El prefijo 
 enfasis ni mayusculas; si casan cero o dos reglas, el evento cae en cuarentena y nombra las
 candidatas en vez de reescribir a ciegas.
 
+**Si la regla ya no aplica y no hay texto que la arregle, retirala** (aqui te manda el recordatorio
+con `THREET_RECALL_PIE=corto`). El topic es el nombre del archivo que sale entre parentesis en el
+recordatorio, sin `.md`; el prefijo son las primeras palabras de la regla:
+
+```bash
+python3 "$JBIN/journal-emit.py" --type learning.retire --topic <topic-slug> \
+  --match-prefix "<primeras palabras de la regla>" --motivo obsoleta --nota "<por que, una linea>" \
+  [--quickref-prefix "<prefijo de su linea en el Quick Reference>"]
+```
+
+`--motivo duplicada --por M` si otra regla viva M ya dice lo mismo; `superada --por M` si M la
+contradice y vale. Si M es una viñeta sin numero, `--por-prefijo "<primeras palabras de M>"` en vez
+de `--por M`. La regla conserva su numero y deja de salir en los recordatorios. Compacta despues,
+igual que con un learning nuevo.
+
 **Si `learning.update` cae en cuarentena por `anterior`, `bloque-multilinea` o `codigo-antes`** (la
 regla sigue a un parrafo, arrastra lineas o hay una valla antes en el fichero), corrige un trozo de
 su primera linea con `learning.patch` (2.69.0); para retirarla, `learning.retire` ya marca solo su

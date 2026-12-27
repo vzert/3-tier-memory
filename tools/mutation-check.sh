@@ -1034,6 +1034,15 @@ caso "dedup: sin sesion"         recall-dedup.sh $DD $DDT "sesion C ve sus 4 aun
 caso "dedup: limpia todo"        recall-dedup.sh $DD $DDT "y deja los recientes de otras sesiones" limpia-todo
 caso "dedup: sin reinicio inicio" session-start.sh $DD $DDT "SessionStart borra el estado de su sesion" sin-reinicio-inicio
 caso "dedup: sin reinicio compact" pre-compact.sh $DD $DDT "PreCompact borra el estado" sin-reinicio-compact
+# Pie corto y numero de unidades del recall (2.137.0, apagados por defecto).
+RO=m_recall_opciones.py; ROT=test-recall-opciones.sh
+caso "recall: pie corto ignorado" recall_rank.py $RO $ROT "corto: ningun renglon con el ancla" pie-ignorado
+caso "recall: pie corto siempre"  recall_rank.py $RO $ROT "corto sin reglas: sin pie" pie-siempre
+caso "recall: k ignorado"         recall_rank.py $RO $ROT "K=2: salen las 2 primeras" k-ignorado
+caso "recall: k ignorado, dedup"  recall_rank.py $RO $ROT "K=2 con dedup: salen las 2 primeras" k-ignorado-dedup
+caso "recall: k sin validar"      recall_rank.py $RO $ROT "K=0: igual que apagada" k-sin-validar
+caso "recall: pie sin pasar"      recall.sh $RO $ROT "corto: ningun renglon con el ancla" pie-sin-pasar
+caso "recall: k sin pasar"        recall.sh $RO $ROT "K=2: salen las 2 primeras" k-sin-pasar
 # F2e, learnings-migracion.py --aviso sin senales().
 caso "migracion: aviso calcula"   learnings-migracion.py m_migracion_f2e.py test-learnings-migracion.sh "--aviso: no llama a senales" aviso-calcula
 caso "migracion: estado sin senales" learnings-migracion.py m_migracion_f2e.py test-learnings-migracion.sh "--estado: si la llama, una vez" estado-sin-senales
