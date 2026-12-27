@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.137.0] - 2026-12-25
+## [2.138.0] - 2026-12-27
 `/checkpoint-3t` ya no empuja a dejar para despues trabajo que cabe en la sesion, y los textos del
 plugin ya no ofrecen `/checkpoint-3t` como cierre de cada tarea. Origen: en otra instalacion el
 agente recomendaba guardar casi siempre y hacer ahora casi nunca, y muchas respuestas terminaban
@@ -26,7 +26,7 @@ ofreciendo «¿Corro /checkpoint-3t?» a mitad de la sesion (decisiones d219, d2
   compactar.
 - El puente (`setup-memory.md`, `migrate.md`) lleva la regla del bloqueo, y su linea de
   `## Checkpoint` dice cuando no ofrecer `/checkpoint-3t`. `update-puente.py` pone al dia esa linea
-  en los puentes ya instalados si esta exacta (copia `MEMORY.md.pre-2.137.0`); una editada a mano
+  en los puentes ya instalados si esta exacta (copia `MEMORY.md.pre-2.138.0`); una editada a mano
   no se toca. `update-puente.py` imprime debajo de `ACTUALIZADO` una linea `SUST <etiqueta> <copia>`
   por sustitucion aplicada, y `session-start.sh` avisa solo de lo que cambio y nombra la copia que
   de verdad dejo.
@@ -38,6 +38,38 @@ ofreciendo «¿Corro /checkpoint-3t?» a mitad de la sesion (decisiones d219, d2
 ### Tests
 - `test-guardado-razon.sh` (nuevo) y `test-update-puente.sh` seccion 5; mutaciones nuevas en
   `m_capas_cierre.py` y `m_tier2_limites.py` (y las del puente siguen la linea movida).
+
+## [2.137.0] - 2026-12-26
+Dos opciones para acortar los recordatorios de memoria de cada mensaje. Apagadas por defecto: sin
+las variables, la salida es la misma de antes.
+
+### Added
+- `THREET_RECALL_PIE=corto`: quita el renglon «↳ si ya no es cierta» de cada regla y cambia la orden
+  final por una linea que manda a `/save-learning`. No cambia que reglas salen. Costo: el agente ya
+  no tiene la orden de retirar delante.
+- `THREET_RECALL_K=1|2|3`: cuantas unidades salen, en vez de 4. Menos unidades pueden dejar fuera la
+  que hacia falta. Medido con 15 casos reales de una instalacion: la regla esperada sale en 7 con 4
+  y en 5 con 2 o con 3. Muestra chica: midelo con `tools/recall-bench` antes de bajarlo.
+- `/save-learning` explica como retirar una regla con `learning.retire`; antes solo lo nombraba.
+
+### Tests
+- `test-recall-opciones.sh` y siete mutaciones en `m_recall_opciones.py`.
+
+## [2.136.1] - 2026-12-26
+El cierre de `/checkpoint-3t` volvia a quedar sin snippet en un proyecto con muchas ventanas. El hook
+de cierre tiene 60 s; con 46 transcripts activos (640 MB) sus scripts tardaban mas, Claude Code lo
+cortaba y nadie avisaba: 8 cortes el 2026-12-26, ninguno antes.
+
+### Fixed
+- `paso_ajeno.otras_ventanas`: ya no convierte de JSON cada linea de cada transcript activo, solo las
+  que pueden contar. Medido en transcripts reales: de 23-27 s a 4-5 s por llamada, con el mismo resultado en
+  240 comparaciones de id.
+- `checkpoint-close-guard.sh`: los scripts que corre comparten un plazo de 40 s. Si uno no termina, el
+  hook pide el cierre igual y dice que quedo sin revisar.
+
+### Tests
+- `test-paso-ajeno.sh` cuenta las lineas convertidas; `test-checkpoint-close-guard.sh` corre el hook
+  con un script lento. Cinco mutaciones nuevas en `m_paso_ajeno.py`.
 
 ## [2.136.0] - 2026-12-24
 El hook de cierre ya no frena a mitad del trabajo por cerrar un pendiente que la ficha cita. Caso

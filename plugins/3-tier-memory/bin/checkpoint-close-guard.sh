@@ -57,8 +57,27 @@
 source "$(dirname "$0")/resolve-project-dir.sh"
 
 HOOK_INPUT="$_HOOK_INPUT" MEM_PROJ="$MEMORY_PROJECT_DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" python3 - <<'PY'
-import json, os, re, shlex, subprocess, sys
+import json, os, re, shlex, subprocess, sys, time
 from datetime import datetime
+
+# El hook tiene 60 s (hooks.json). Si se pasa, Claude Code lo corta y el usuario se queda sin
+# snippet y sin aviso: Step 8b espera este hook para pegarlo (2.136.1; 8 cierres cortados el
+# 2026-12-26). Los scripts que corre comparten este plazo; el que no termina se nombra en el aviso
+# (`sin_tiempo`) y el bloqueo sale igual.
+_INICIO_RELOJ = time.monotonic()
+PLAZO_S = float(os.environ.get("_GUARD_PLAZO_S") or 40)
+sin_tiempo = []
+
+
+def correr(args, tope, **kw):
+    """subprocess.run con lo que queda del plazo (minimo 1 s). Si no alcanza, lo anota y relanza."""
+    queda = max(1.0, min(tope, PLAZO_S - (time.monotonic() - _INICIO_RELOJ)))
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=queda, **kw)
+    except subprocess.TimeoutExpired:
+        sin_tiempo.append(os.path.basename(args[1]))
+        raise
+
 
 for _f in (sys.stdout, sys.stderr):
     if hasattr(_f, "reconfigure"):
@@ -1146,6 +1165,9 @@ def pregunta_final(texto):
     return ult if ult.endswith("?") and "¿" in ult else ""
 
 
+SIN_SALIDA = "\0sin-tiempo"  # el script no termino en el plazo: no se sabe si imprime algo
+
+
 def exigidas(salida, nueva):
     """Las lineas de la salida de un script que la respuesta tiene que traer."""
     out = []
@@ -1244,6 +1266,15 @@ def revisar(ficha):
     base = visto_tras_revision if (diferido and reentrante) else visto
     donde = "despues de tu revision del cierre" if diferido else "en tu respuesta"
 
+    # Un script sin tiempo (`SIN_SALIDA`): el primer cierre diferido pide su comando igual (el agente
+    # lo corre sin este plazo); en los demas no hay con que comparar y no se reclama nada.
+    pide_igual = diferido and not reentrante
+
+    def lineas_de(salida):
+        if salida == SIN_SALIDA:
+            return [SIN_SALIDA] if pide_igual else []
+        return exigidas(salida, nueva)
+
     def reclamar(etiqueta, lineas, texto_original, orden):
         """Lo que falta: en el primer cierre diferido se pide al final; si no, es un problema, y en
         el reentrante diferido ademas se guarda para ensenarselo al usuario."""
@@ -1266,13 +1297,14 @@ def revisar(ficha):
         try:
             # Mismo modo que el agente: en un turno de /checkpoint-3t, Step 8b corre con `--cierre`
             # (cabecera «🔁 Siguiente sesion»); fuera de el, sin modo (cabecera de consulta).
-            r = subprocess.run([sys.executable, os.path.join(BIN, "print-como-retomar.py")]
-                               + (["--cierre"] if por_checkpoint else []) + [ficha],
-                               capture_output=True, text=True, timeout=20)
+            r = correr([sys.executable, os.path.join(BIN, "print-como-retomar.py")]
+                       + (["--cierre"] if por_checkpoint else []) + [ficha], 20)
             salida = r.stdout if r.returncode == 0 else ""
+        except subprocess.TimeoutExpired:
+            salida = SIN_SALIDA
         except Exception:
             salida = ""
-        esperado = exigidas(salida, nueva)
+        esperado = lineas_de(salida)
         _modo = "--cierre " if por_checkpoint else ""
         cmd = f"`python3 \"{BIN}/print-como-retomar.py\" {_modo}\"{ficha}\"`"
         if esperado and (diferido and not reentrante):
@@ -1295,14 +1327,15 @@ def revisar(ficha):
     # pegar uno viejo. Solo para fichas desde el corte: una anterior no tenia Step 8e.
     if sec is not None and "<filled in Step 8>" not in sec and m_fecha and m_fecha.group(1) >= "2026-09-23":
         try:
-            r = subprocess.run([sys.executable, os.path.join(BIN, "print-pendiente-opcional.py"), ficha]
-                               + ([] if not tpath else ["--transcript", tpath]),
-                               capture_output=True, text=True, timeout=20)
+            r = correr([sys.executable, os.path.join(BIN, "print-pendiente-opcional.py"), ficha]
+                       + ([] if not tpath else ["--transcript", tpath]), 20)
             salida = r.stdout if r.returncode == 0 else ""
+        except subprocess.TimeoutExpired:
+            salida = SIN_SALIDA
         except Exception:
             salida = ""
         avisos_pendiente.extend(pref + l.strip() for l in salida.splitlines() if l.startswith("⚠"))
-        esperado = exigidas(salida, nueva)
+        esperado = lineas_de(salida)
         cmd8e = f"`python3 \"{BIN}/print-pendiente-opcional.py\" \"{ficha}\"`"
         if esperado and (diferido and not reentrante):
             reclamar(f"la salida de {cmd8e}", esperado, salida, 2)
@@ -1323,12 +1356,13 @@ def revisar(ficha):
     # tiene que citar un pendiente, y checkpoint-audit.py lo mide en `research.recomendaciones`.)
     if seccion(texto, "Recordatorios de calendario"):
         try:
-            r = subprocess.run([sys.executable, os.path.join(BIN, "print-recordatorios.py"), ficha],
-                               capture_output=True, text=True, timeout=20)
+            r = correr([sys.executable, os.path.join(BIN, "print-recordatorios.py"), ficha], 20)
             salida = r.stdout if r.returncode == 0 else ""
+        except subprocess.TimeoutExpired:
+            salida = SIN_SALIDA
         except Exception:
             salida = ""
-        esperado = exigidas(salida, nueva)
+        esperado = lineas_de(salida)
         cmd8c = f"`python3 \"{BIN}/print-recordatorios.py\" \"{ficha}\"`"
         if esperado and (diferido and not reentrante):
             reclamar(f"la salida de {cmd8c}", esperado, salida, 3)
@@ -1385,10 +1419,9 @@ def revisar(ficha):
         extra += ["--encabezados-usuario",
                   json.dumps([e for i in llegaron for e in encab.get(i, [])], ensure_ascii=False)]
     try:
-        r = subprocess.run([sys.executable, os.path.join(BIN, "checkpoint-audit.py"), memory_dir,
-                            "--session-file", ficha, "--solo-snippet", "--json", "--no-git"] + extra
-                           + (["--transcript", tpath] if tpath else []),
-                           capture_output=True, text=True, timeout=60)
+        r = correr([sys.executable, os.path.join(BIN, "checkpoint-audit.py"), memory_dir,
+                    "--session-file", ficha, "--solo-snippet", "--json", "--no-git"] + extra
+                   + (["--transcript", tpath] if tpath else []), 60)
         for x in json.loads(r.stdout or "[]"):
             if x.get("estado") == "SALTADO":
                 detalle = "; ".join(x.get("lineas") or []) or x.get("detalle", "")
@@ -1435,9 +1468,8 @@ def revisar(ficha):
             # nada garantiza que el hook y el Bash del agente la vean igual. Si el hook la viera y
             # el agente no, pediria en cada cierre un SALTADO que el audit del agente no imprime.
             # Ese hallazgo se ve en la corrida de Step 7a; el hook no lo exige.
-            r = subprocess.run([sys.executable, os.path.join(BIN, "checkpoint-audit.py"), memory_dir,
-                                "--session-file", ficha, "--json", "--no-git"],
-                               capture_output=True, text=True, timeout=60,
+            r = correr([sys.executable, os.path.join(BIN, "checkpoint-audit.py"), memory_dir,
+                        "--session-file", ficha, "--json", "--no-git"], 60,
                                env={k: v for k, v in os.environ.items()
                                     if k != "CLAUDE_CODE_SESSION_ID"})
             saltados = [x["clave"] for x in json.loads(r.stdout or "[]")
@@ -1690,6 +1722,12 @@ else:
             + REVISION_CABECERA + "\n"
             + "\n".join(f"{n}. {t}:" for n, t in enumerate(REVISION_ITEMS, 1))
             + "\nNo cuenta como falta (lo ordena el skill): " + POR_DISENO + ".")
+        if sin_tiempo:
+            partes.append(
+                "Este hook no tuvo tiempo de terminar " + ", ".join(f"`{x}`" for x in dict.fromkeys(sin_tiempo))
+                + " (maquina cargada o transcripts muy grandes): lo que ese script revisa quedo sin "
+                "revisar. Correlo tu sobre la ficha y arregla lo que salga; dilo en la linea "
+                + str(len(REVISION_ITEMS)) + " de la revision.")
         if avisos_marco:
             partes.append(
                 "Avisos del marco del `Proximo paso` (checkpoint-audit.py snippet.marco; no bloquean, "

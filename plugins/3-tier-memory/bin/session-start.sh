@@ -674,7 +674,7 @@ fi
 if [ -f "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" ] && [ -n "$CLAUDE_PROJECT_DIR" ]; then
   _BRIDGE="$HOME/.claude/projects/$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')/memory/MEMORY.md"
   # Memoria partida (2.134.0): --partida hace que el grep del puente mire tambien memory/_learnings/.
-  # update-puente.py dice que sustitucion aplico (`SUST <etiqueta> <copia>`, 2.137.0); el aviso nombra
+  # update-puente.py dice que sustitucion aplico (`SUST <etiqueta> <copia>`, 2.138.0); el aviso nombra
   # solo lo que cambio y la copia que de verdad dejo.
   _PARTIDA=""; [ -f "${MEMORY_DIR:-}/_learnings/quick-reference.md" ] && _PARTIDA="--partida"
   _PUENTE_OUT=""; [ -f "$_BRIDGE" ] && _PUENTE_OUT=$(python3 "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" "$_BRIDGE" $_PARTIDA 2>/dev/null)
@@ -685,7 +685,7 @@ if [ -f "${CLAUDE_PLUGIN_ROOT}/bin/update-puente.py" ] && [ -n "$CLAUDE_PROJECT_
       human "MEMORIA: puente actualizado — ya no manda leer _pendientes.md ni _learnings.md enteros."
     fi
     if printf '%s\n' "$_PUENTE_OUT" | grep -q '^SUST checkpoint '; then
-      out "PUENTE ACTUALIZADO: $_BRIDGE: su linea de ## Checkpoint dice ahora cuando NO ofrecer /checkpoint-3t. Copia: MEMORY.md.pre-2.137.0."
+      out "PUENTE ACTUALIZADO: $_BRIDGE: su linea de ## Checkpoint dice ahora cuando NO ofrecer /checkpoint-3t. Copia: MEMORY.md.pre-2.138.0."
       human "MEMORIA: puente actualizado — dice cuando no ofrecer /checkpoint-3t."
     fi
     if printf '%s\n' "$_PUENTE_OUT" | grep -q '^SUST partida '; then

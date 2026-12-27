@@ -656,7 +656,7 @@ tu cuando quieras". Ofrece `Hacerlo ahora` cuando se cumplen las tres:
    ahora` igual. Un trabajo grande tambien se hace aqui: el contexto se resume solo, y "la sesion va
    cargada" no es un bloqueo.
 
-**Bloqueos validos (2.137.0).** Solo estos cuatro justifican dejar algo para despues; la lista es esta
+**Bloqueos validos (2.138.0).** Solo estos cuatro justifican dejar algo para despues; la lista es esta
 y no se amplia en otro sitio:
 - espera a otra persona o equipo;
 - espera a que pase tiempo (una prueba de N dias, una ventana acordada);
@@ -722,7 +722,7 @@ pregunta por decision) tampoco es esa espera: recomienda `Guardar`, sin `--bloqu
 Step 8 la ponga en `Proximo paso` (2.62.11; descartarla deja el snippet en `Ninguno`, que es el
 mismo defecto por otra puerta). Antes de eso, si la decision se puede tomar ya (el usuario esta
 contestando este modal y las opciones estan escritas), ofrecela en la pregunta: decidirla ahora es lo
-que cabe en esta sesion (2.137.0). Solo si el usuario prefiere decidirla despues queda `Guardar`, con
+que cabe en esta sesion (2.138.0). Solo si el usuario prefiere decidirla despues queda `Guardar`, con
 `_razon: el usuario la decide despues_`. Si el usuario contesta con "Other", sigue su texto (puede
 reescribir el pendiente). **Si cierra el modal sin responder, o lo rechaza, el candidato se
 descarta.**

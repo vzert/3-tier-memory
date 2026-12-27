@@ -19,13 +19,13 @@ Idempotente: con el texto nuevo ya puesto no escribe. Escribe con ficheros tempo
 deja una copia `MEMORY.md.pre-2.64.2` la primera vez. Fail-open: ante cualquier error sale 0 sin
 tocar nada (el hook de arranque no puede romperse por esto).
 
-2.137.0 anade una segunda sustitucion, independiente de la primera: la linea exacta de la plantilla
+2.138.0 anade una segunda sustitucion, independiente de la primera: la linea exacta de la plantilla
 vieja bajo `## Checkpoint`
   Use /checkpoint-3t to save progress. It will update session log, extract pendientes, update indexes, and git commit.
 pasa a decir cuando NO ofrecer /checkpoint-3t (origen: en otra instalacion muchas respuestas
 terminaban ofreciendo "¿Corro /checkpoint-3t?" a mitad de la sesion; decision d224).
 Misma regla: solo la linea exacta, una vez; una editada a mano no se toca. Su copia es
-`MEMORY.md.pre-2.137.0`.
+`MEMORY.md.pre-2.138.0`.
 
 Imprime `ACTUALIZADO` si reescribio, y debajo una linea `SUST <etiqueta> <copia>` por sustitucion
 aplicada (`tier2` o `checkpoint`), nada en cualquier otro caso. Con --dry-run solo imprime
@@ -69,14 +69,14 @@ NUEVO_CK = ("Use /checkpoint-3t to save progress when the user asks for it or is
             "at the end of every task, nor while work remains without a checked blocker (waiting on another "
             "person or team, waiting for time to pass, a production approval not given, a permission already "
             "denied). It updates the session log, extracts pendientes, updates indexes, and commits.\n")
-COPIA_CK = "MEMORY.md.pre-2.137.0"
+COPIA_CK = "MEMORY.md.pre-2.138.0"
 
 
 def sustituciones(texto, partida):
     """(viejo, nuevo, copia, etiqueta) que se aplican a este puente. Cada una solo si su texto exacto
     esta una vez. La etiqueta sale en stdout para que session-start.sh diga que cambio y que copia
     dejo: `tier2` (el par viejo de Tier 2), `partida` (el par ya nuevo, en una memoria partida) y
-    `checkpoint` (la linea vieja de ## Checkpoint, 2.137.0)."""
+    `checkpoint` (la linea vieja de ## Checkpoint, 2.138.0)."""
     out = []
     if texto.count(VIEJO) == 1:
         out.append((VIEJO, NUEVO_PARTIDA if partida else NUEVO, COPIA, "tier2"))

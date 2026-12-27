@@ -651,6 +651,11 @@ caso "ajeno: la otra ya cerro"     paso_ajeno.py m_paso_ajeno.py test-paso-ajeno
 caso "ajeno: cierre de la otra"    paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "su turno de cierre nombra el id" ajeno-cierre-otra-cuenta
 caso "ajeno: memoria de la otra"   paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "solo edita memory/" ajeno-memoria-otra-cuenta
 caso "ajeno: otro proyecto"        paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otro proyecto" ajeno-cualquier-proyecto
+caso "ajeno: convierte todo (2.136.1)" paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "2002 lineas, la halla y convierte solo 2" ajeno-convierte-todo
+caso "ajeno: el cierre termina (2.136.1)" paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "vuelve a trabajarlo tras cerrar: si cuenta" ajeno-cierre-no-acaba
+caso "guard con plazo (2.136.1)" checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "script lento: dice cual quedo sin revisar" guard-sin-plazo
+caso "guard dice lo que no reviso (2.136.1)" checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "script lento: dice cual quedo sin revisar" guard-calla-sin-tiempo
+caso "guard pide el comando lento (2.136.1)" checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "script lento: pide tambien el comando que no termino" guard-olvida-lento
 caso "ajeno: extras no cuentan (2.70.0)" paso_ajeno.py m_paso_ajeno.py test-hilo-propio.sh "extra heredado no tocado de paso: SALTADO" ajeno-extras-cuentan
 caso "audit bloquea (2.70.0)"      checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "otra ventana viva corrio comandos con el paso: SALTADO" audit-no-bloquea
 caso "audit no exige lo de otra ventana (2.70.0)" checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "y la salida que pide, ninguno — lo lleva otra sesion, la acepta snippet.hilo" hilo-exige-ocupado
@@ -1036,6 +1041,15 @@ caso "dedup: sin sesion"         recall-dedup.sh $DD $DDT "sesion C ve sus 4 aun
 caso "dedup: limpia todo"        recall-dedup.sh $DD $DDT "y deja los recientes de otras sesiones" limpia-todo
 caso "dedup: sin reinicio inicio" session-start.sh $DD $DDT "SessionStart borra el estado de su sesion" sin-reinicio-inicio
 caso "dedup: sin reinicio compact" pre-compact.sh $DD $DDT "PreCompact borra el estado" sin-reinicio-compact
+# Pie corto y numero de unidades del recall (2.137.0, apagados por defecto).
+RO=m_recall_opciones.py; ROT=test-recall-opciones.sh
+caso "recall: pie corto ignorado" recall_rank.py $RO $ROT "corto: ningun renglon con el ancla" pie-ignorado
+caso "recall: pie corto siempre"  recall_rank.py $RO $ROT "corto sin reglas: sin pie" pie-siempre
+caso "recall: k ignorado"         recall_rank.py $RO $ROT "K=2: salen las 2 primeras" k-ignorado
+caso "recall: k ignorado, dedup"  recall_rank.py $RO $ROT "K=2 con dedup: salen las 2 primeras" k-ignorado-dedup
+caso "recall: k sin validar"      recall_rank.py $RO $ROT "K=0: igual que apagada" k-sin-validar
+caso "recall: pie sin pasar"      recall.sh $RO $ROT "corto: ningun renglon con el ancla" pie-sin-pasar
+caso "recall: k sin pasar"        recall.sh $RO $ROT "K=2: salen las 2 primeras" k-sin-pasar
 # F2e, learnings-migracion.py --aviso sin senales().
 caso "migracion: aviso calcula"   learnings-migracion.py m_migracion_f2e.py test-learnings-migracion.sh "--aviso: no llama a senales" aviso-calcula
 caso "migracion: estado sin senales" learnings-migracion.py m_migracion_f2e.py test-learnings-migracion.sh "--estado: si la llama, una vez" estado-sin-senales

@@ -356,6 +356,21 @@ reminder, and Claude Code's own auto-compaction, can feel premature. Two indepen
   Put these in your shell profile (or `.claude/settings.json` `env`) so they persist. The nudge
   is independent of auto-compaction, so it still works after you disable it.
 
+### Memory reminders take too much context
+
+On each prompt the plugin shows up to 4 related memory entries, each rule with instructions to retire
+it. These options shorten that. All are off by default:
+
+```bash
+export THREET_RECALL_PIE=corto            # one short footer line pointing to /save-learning
+export THREET_RECALL_DEDUP=1              # don't repeat an entry for 20 prompts (2: for the whole session)
+export THREET_RECALL_K=3                  # show 1, 2 or 3 entries instead of 4
+export THREET_RULE_REINJECT_INTERVAL=100  # periodic rules reminder every 100 tool calls (default 25)
+```
+
+`THREET_RECALL_K` can hide the entry you needed: on a small sample of 15 real cases, the expected rule
+showed up in 7 with 4 entries and in 5 with 2 or 3. Try the other options first.
+
 ## License
 
 MIT
