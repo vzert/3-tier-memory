@@ -15,7 +15,7 @@ M = {
     # Siempre por bash: con en_US.UTF-8 una ruta con acentos da otra carpeta que el sed de antes.
     "enc-siempre-bash": [('''  if [ "$_chars" = "$_bytes" ]; then''', '''  if true; then''')],
     # Id sin tr: un id con barra o espacio da otro nombre de archivo.
-    "safe-crudo": [('''    SAFE_ID=$(printf '%s' "$SESSION_ID" | tr -c 'A-Za-z0-9_-' '-') ;;''', '''    SAFE_ID="$SESSION_ID" ;;''')],
+    "safe-crudo": [('''    SAFE_ID=$(printf '%s' "$SESSION_ID" | LC_ALL=C tr -c 'A-Za-z0-9_-' '-') ;;''', '''    SAFE_ID="$SESSION_ID" ;;''')],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""
