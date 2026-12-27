@@ -28,7 +28,7 @@ Misma regla: solo la linea exacta, una vez; una editada a mano no se toca. Su co
 `MEMORY.md.pre-2.138.0`.
 
 Imprime `ACTUALIZADO` si reescribio, y debajo una linea `SUST <etiqueta> <copia>` por sustitucion
-aplicada (`tier2` o `checkpoint`), nada en cualquier otro caso. Con --dry-run solo imprime
+aplicada (`tier2`, `partida` o `checkpoint`), nada en cualquier otro caso. Con --dry-run solo imprime
 `ACTUALIZARIA`.
 
 Uso:  update-puente.py RUTA/MEMORY.md [--dry-run] [--partida]

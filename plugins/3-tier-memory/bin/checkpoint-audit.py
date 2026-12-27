@@ -144,6 +144,8 @@ COMMIT_RELLENO = re.compile(r"^\s*$|filled in|<[^>]*hash[^>]*>", re.I)
 # (sesion 5790b9f2) tenia la misma forma que uno verificado y `Proximo paso: ninguno` pasaba.
 VERIFICADO = re.compile(r"_verificado:\s*(.*?)_(?=\s|$|[.,;:)\]—])", re.S)
 RAZON_GUARDADO = re.compile(r"_razon:\s*(.*?)_(?=\s|$|[.,;:)\]—])", re.S)
+# Vacia, o la plantilla copiada sin rellenar: `<…>` o `no se pudo hacer ahora: <motivo>`.
+RAZON_VACIA = re.compile(r"(?:no se pudo hacer ahora:?)?\s*(?:<[^>]*>)?", re.I)
 PENDIENTE_BUG = re.compile(r"_pendiente:\s*(p-[0-9a-f]{10})(?![0-9a-f])")
 DESDE_BUGS_CIERRE = "2026-09-23"
 # `bugs.veredicto_break` (2.42.0): desde aqui un `break` del adversario tiene que salir en
@@ -1260,7 +1262,7 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                 # libre y puede citar `_razon:` (adversario externo de 2.138.0).
                 cola = s_l[m_d.end():]
                 razones = [r.strip() for r in RAZON_GUARDADO.findall(cola)]
-                if not [r for r in razones if r and not re.fullmatch(r"<[^>]*>", r)]:
+                if not [r for r in razones if not RAZON_VACIA.fullmatch(r)]:
                     sin_razon.append(s_l[:90])
             if sin_razon:
                 h.append(Hallazgo(DISENO, "pendientes.guardado_sin_razon",

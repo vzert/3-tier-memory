@@ -283,6 +283,7 @@ caso "razon de guardar: aviso" checkpoint-audit.py m_capas_cierre.py test-guarda
 caso "razon de guardar: solo nacidos" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "solo el ajeno sin razon" guardado-razon-ajenos
 caso "razon de guardar: tras la decision" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "en el texto del candidato, antes de la decision" guardado-razon-toda-la-linea
 caso "razon de guardar: placeholder" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "_razon: <…>_ -> aviso" guardado-razon-placeholder
+caso "razon de guardar: motivo sin rellenar" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "plantilla literal del motivo -> aviso" guardado-razon-motivo-placeholder
 caso "cabecera 🔁 del snippet" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "empieza con la cabecera" sin-cabecera-retomar
 caso "🔁 solo con --cierre" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "sin --cierre: cabecera de consulta" cabecera-siempre-cierre
 caso "traspaso de OTRO hilo" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "traspaso CON --cierre: sigue siendo de OTRO hilo" traspaso-ignorado
