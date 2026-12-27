@@ -92,7 +92,7 @@ STATE_DIR="$HOME/.claude/projects/$ENCODED"
 # pasando por el mismo tr de antes (tr cuenta bytes y bash caracteres: no son intercambiables).
 case "$SESSION_ID" in
   *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]*)
-    SAFE_ID=$(printf '%s' "$SESSION_ID" | tr -c 'A-Za-z0-9_-' '-') ;;
+    SAFE_ID=$(printf '%s' "$SESSION_ID" | LC_ALL=C tr -c 'A-Za-z0-9_-' '-') ;;
   *) SAFE_ID="$SESSION_ID" ;;
 esac
 STATEFILE="$STATE_DIR/.rule-reinject-$SAFE_ID"

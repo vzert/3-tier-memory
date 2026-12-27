@@ -73,7 +73,9 @@ def correr(args, tope, **kw):
     """subprocess.run con lo que queda del plazo (minimo 1 s). Si no alcanza, lo anota y relanza."""
     queda = max(1.0, min(tope, PLAZO_S - (time.monotonic() - _INICIO_RELOJ)))
     try:
-        return subprocess.run(args, capture_output=True, text=True, timeout=queda, **kw)
+        # Los scripts escriben UTF-8; sin encoding, Windows lee cp1252 y truena con los emojis.
+        return subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=queda, **kw)
     except subprocess.TimeoutExpired:
         sin_tiempo.append(os.path.basename(args[1]))
         raise
