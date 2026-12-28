@@ -32,6 +32,11 @@ M = {
     "checkpoint-marca": [("        elif cierre:", "        elif False:")],
     # un mensaje de otra sesion o de un subagente que no va al principio del prompt marca (revisor externo)
     "envuelto-marca": [("INYECTADO_PROMPT.search(prompt)", "INYECTADO_PROMPT.match(prompt)")],
+    # una `Tarea principal:` aparcada o en espera marca igual que el paso
+    "aparcada-marca": [("            if hoy and _parada(af.campo(prompt, \"tarea principal:\") or \"\", fecha):",
+                        "            if False:")],
+    # una aparcada cuya fecha ya llego se da por parada
+    "vencida-parada": [("        fechas and max(fechas) <= (hoy or time.strftime(\"%Y-%m-%d\")))", "        False)")],
     # los extras de un snippet marcan
     "extras-marcan": [("            return {i for i in af.recibido(prompt)[\"recibidos\"] if ID_PEND.fullmatch(i)}",
                        "            return set(ID_PEND.findall(prompt))")],

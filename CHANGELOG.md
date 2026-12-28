@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.139.0] - 2026-12-27
+Ajustes al aviso «tomado por», tras medirlo en uso real del 2026-12-13 al 2026-12-27 (F4 de su plan):
+122 avisos, 72 ciertos, 45 falsos y 5 dudosos; 24 veces una sesion cambio lo que iba a hacer.
+
+### Fixed
+- `checkpoint-audit.py`, `snippet.hilo`: lo que otra ventana viva tiene marcado en `.tomados.json` ya no
+  se exige de paso. El Step 8a2 pedia `Lo lleva otra sesión — …` y la auditoria lo rechazaba: salio en
+  los 12 cierres medidos con aviso de 8a2, y 4 volvieron a poner de paso lo que llevaba otra ventana.
+- `tomados.py`: el aviso nombra la ventana como se llama ahora, no como se llamaba al marcar. Con el
+  nombre viejo, quien preguntaba no la encontraba y la daba por cerrada.
+- `tomados.py`: la hora de una marca de otro dia lleva su fecha (`09:07 del 13/12`).
+
+### Changed
+- Un snippet cuya `Tarea principal:` esta aparcada o esperando (sin fecha, o con una futura) o la lleva
+  otra sesion marca solo los ids del `Proximo paso`. Repetido sobre los 122 avisos: quita 14, de ellos
+  5 falsos, 1 dudoso y 8 ciertos; en 4 de esos 8 el choque lo sigue avisando el id del paso.
+- `paso_ajeno.otras_ventanas`: un Edit/Write de la otra ventana cuenta solo si el id va en la ruta y no
+  es un temporal, como `trabajo_propio` desde 2.77.0. Un Bash cuenta igual que antes.
+
+### Tests
+- `test-tomado-por.sh`: una comprobacion por cada causa de «lo que no marca», y snippets con
+  `Tarea principal:` en seis estados. Casos nuevos en `test-step8-tomados.sh`,
+  `test-hilo-propio.sh` y `test-paso-ajeno.sh`; 7 mutaciones nuevas.
+
 ## [2.138.0] - 2026-12-27
 `/checkpoint-3t` ya no empuja a dejar para despues trabajo que cabe en la sesion, y los textos del
 plugin ya no ofrecen `/checkpoint-3t` como cierre de cada tarea. Origen: en otra instalacion el
@@ -900,7 +924,7 @@ otra sesion).
   linea va aparte y sangrada, asi que la plantilla sigue agrupando los motivos igual.
   `/migrar-tier2-3t` explica como usarla.
 - `test-learning-patch.sh` seccion 9, `test-migrar-tier2.sh` seccion 10 (de punta a punta y sin
-  nada fuera de banda) y 6 mutaciones nuevas en `m_learning_patch.py` y `m_migrar_tier2.py`.
+  nada fuera de banda) y 7 mutaciones nuevas en `m_learning_patch.py` y `m_migrar_tier2.py`.
 
 ## [2.77.0] - 2026-12-05
 `hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
@@ -1906,7 +1930,7 @@ mismo plan, y B se apago para todo el grupo.
 ### Added
 - Pruebas: 12 asertos nuevos en `test-aviso-hilo-sin-reconciliar.sh` (26 en total), con el par real: un
   hermano actualizado y otro id nombrado sin tocar, en plan, ficha ajena, handoff y Bash. Ids inventados.
-- 6 mutaciones nuevas en `tools/mutaciones/m_avisos_pendiente.py`.
+- 7 mutaciones nuevas en `tools/mutaciones/m_avisos_pendiente.py`.
 
 ## [2.64.2] - 2026-10-26
 Origen: p-6ba77d2ea4. 2.63.47 cambio el puente solo para proyectos nuevos; los ya instalados seguian

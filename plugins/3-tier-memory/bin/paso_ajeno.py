@@ -425,7 +425,7 @@ def _registros_con_ids(ruta, ids, completo=False):
 
 def otras_ventanas(transcript, ids, horas=2, ahora=None):
     """{id: [nombre de transcript]} de otras sesiones que, en las ultimas `horas`, corrieron una
-    herramienta de accion (Bash, Edit, Write…) cuyo input nombra el id, y no corrieron
+    herramienta de accion que nombra el id (Bash en el comando; Edit/Write en la ruta), y no corrieron
     /checkpoint-3t despues: una sesion que ya cerro no lleva el trabajo, el que retome si.
     Con 24 h y sin mirar el cierre (primera version), el adversario lo midio en 12 de 21 fichas
     reales del 2026-10-22, casi todo sesiones anteriores del mismo hilo; la auditoria tenia 3 choques
@@ -476,7 +476,13 @@ def otras_ventanas(transcript, ids, horas=2, ahora=None):
             for b in _bloques(r):
                 if b.get("type") == "tool_use" and b.get("name") in HERRAMIENTAS_ACCION \
                         and not _es_memoria((b.get("input") or {}).get("file_path")):
-                    s = json.dumps(b.get("input") or {}, ensure_ascii=False)
+                    inp = b.get("input") or {}
+                    s = json.dumps(inp, ensure_ascii=False)
+                    if "file_path" in inp or "notebook_path" in inp:
+                        # La regla de `trabajo_propio` desde 2.77.0 (p-f82fc04951): un Edit/Write solo
+                        # cuenta si el id va en la RUTA y no es un temporal; citarlo es mencionarlo.
+                        s = str(inp.get("file_path") or inp.get("notebook_path") or "")
+                        s = "" if _es_temporal(s) else s
                     vistos |= {i for i in ids if i in s}
         for i in sorted(vistos):
             out[i].append(os.path.basename(f))

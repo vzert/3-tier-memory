@@ -710,22 +710,29 @@ caso "tomado: sin te lo tomaron"    tomados.py m_tomados.py test-tomado-por.sh "
 caso "tomado: avisa siempre"        tomados.py m_tomados.py test-tomado-por.sh "sale una sola vez" avisa-siempre
 caso "tomado: vida sin pid"         tomados.py m_tomados.py test-tomado-por.sh "12: A recibe el aviso aunque B lleve 3 h" vida-sin-pid
 caso "tomado: muerta sigue viva"    tomados.py m_tomados.py test-tomado-por.sh "muerta: el pid muerto no avisa" muerta-viva
-caso "tomado: temporal marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" temporal-marca
+caso "tomado: temporal marca"       tomados.py m_tomados.py test-tomado-por.sh "no marca: Write en /tmp" temporal-marca
 caso "tomado: update fallido marca" tomados.py m_tomados.py test-tomado-por.sh "7: el update de B que fallo no marca" update-fallido-marca
 caso "tomado: cierre fallido quita" tomados.py m_tomados.py test-tomado-por.sh "session.add que fallo no quita" cierre-fallido-quita
 caso "tomado: el cierre remarca"    tomados.py m_tomados.py test-tomado-por.sh "resolve y session.add en un comando no repite" cierre-remarca
 caso "tomado: checkpoint marca"     tomados.py m_tomados.py test-tomado-por.sh "un update del cierre sobre el id de otra ventana no avisa" checkpoint-marca
-caso "tomado: envuelto marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" envuelto-marca
+caso "tomado: envuelto marca"       tomados.py m_tomados.py test-tomado-por.sh "no marca: mensaje de un subagente a media frase" envuelto-marca
 # p-f6e7be7f35: el Step 8a2 avisa si otra ventana viva tiene marcado el id del Proximo paso.
 caso "step8: no consulta"           marcar-retomar.py m_step8_tomados.py test-step8-tomados.sh "1: un aviso" no-consulta
 caso "step8: propia avisa"          tomados.py m_step8_tomados.py test-step8-tomados.sh "2: sin aviso" propia-avisa
 caso "step8: muerta avisa"          tomados.py m_step8_tomados.py test-step8-tomados.sh "3: sin aviso" muerta-avisa
 caso "step8: cerrada avisa"         tomados.py m_step8_tomados.py test-step8-tomados.sh "4: sin aviso" cerrada-avisa
+caso "step8: nombre viejo"          tomados.py m_step8_tomados.py test-step8-tomados.sh "1b: nombra la ventana" nombre-viejo
+caso "step8: hora sin dia"          tomados.py m_step8_tomados.py test-step8-tomados.sh "1b: la hora lleva su dia" hora-sin-dia
+caso "step8: hilo exige lo tomado"  checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "marcado por otra ventana viva en .tomados.json" hilo-exige-tomado
+caso "step8: otra cita cuenta"      paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otra ventana, cita: no cuenta" otras-cita-cuenta
+caso "step8: otra temporal cuenta"  paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otra ventana, temporal: no cuenta" otras-temporal-cuenta
 caso "step8: sin sid consulta"      tomados.py m_step8_tomados.py test-step8-tomados.sh "7: sin aviso" sin-sid-consulta
 caso "step8: ruta B mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo B" ruta-b-mal
 caso "step8: ruta A mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo A" ruta-a-mal
-caso "tomado: memoria relativa"     tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" memoria-relativa-marca
+caso "tomado: memoria relativa"     tomados.py m_tomados.py test-tomado-por.sh "no marca: Write en memory/ relativa" memoria-relativa-marca
 caso "tomado: extras marcan"       tomados.py m_tomados.py test-tomado-por.sh "el extra del snippet no se marca" extras-marcan
+caso "tomado: aparcada marca"        tomados.py m_tomados.py test-tomado-por.sh "Tarea principal aparcada: marca solo el paso" aparcada-marca
+caso "tomado: vencida parada"        tomados.py m_tomados.py test-tomado-por.sh "Tarea principal esperando, con la fecha ya cumplida" vencida-parada
 
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
 caso "aviso sin comprobar hits"    print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "sin otras ventanas" aviso-siempre
