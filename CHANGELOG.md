@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.142.0] - 2026-12-28
+El README decia que Claude Code solo deja prender o apagar la compactacion automatica. Ya no es
+asi: el tamano se elige con `/autocompact`, el ajuste `autoCompactWindow` o la variable
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW` (al menos 100000 tokens, o `auto`). Visto en los textos de
+Claude Code 2.1.355.
+
+### Changed
+- `README.md`, "Checkpoint reminder fires too early": nombra las tres formas de elegir el tamano;
+  apagarla sigue como opcion.
+- `bin/context-nudge.sh`: el comentario de cabecera dice lo mismo. No cambia el comportamiento.
+
 ## [2.141.0] - 2026-12-27
 Solo pruebas: el comportamiento del plugin no cambia.
 
