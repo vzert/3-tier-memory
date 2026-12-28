@@ -19,7 +19,9 @@ en 2 s no se hace nada) y con escritura atomica (temporal + os.replace).
 Que marca (lo mismo que cuenta `paso_ajeno.trabajo_propio`: nada desde el turno de `/checkpoint-3t`,
 tecleado o lanzado con Skill, hasta el siguiente prompt):
 - UserPromptSubmit: los ids del prompt. En un snippet `Retomamos:`, solo los de la tarea recibida
-  (`pendientes_afines.recibido(...)["recibidos"]`): los extras y `quedan N` son sugerencias. Un
+  (`pendientes_afines.recibido(...)["recibidos"]`): los extras y `quedan N` son sugerencias. Si su
+  `Tarea principal:` esta aparcada o esperando (sin fecha, o con una futura) o la lleva otra, solo
+  los del `Proximo paso`. Un
   mensaje inyectado (otra sesion, task-notification) no marca.
 - PostToolUse Bash: el id de un `pendiente.update`/`resolve` que salio bien (`paso_ajeno._trabajo_de`)
   y el que un `pendiente.add` imprime solo en su linea. Leer, grep, relate, block, window, retomar,
@@ -73,12 +75,28 @@ INYECTADO_PROMPT = re.compile(r"^\s*(?:<<autonomous-loop|<system-reminder>)"
                               r"|<task-notification>")
 
 
-def _ids_prompt(prompt):
+# La `Tarea principal:` que el propio snippet da por parada: hoy se trabaja el `Proximo paso`. F4 del plan
+# (2026-12-27): marcarla igual hacia que cada ventana diera por hecho que la otra la llevaba.
+# Con una fecha que ya llego (`esperando …, revisar <ayer>`) no esta parada: toca hoy, y se marca.
+EN_ESPERA = re.compile(r"\b(?:aparcad[oa]|esperando|l[ao] lleva)\b", re.I)
+FECHA = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+
+def _parada(tarea, hoy=None):
+    fechas = FECHA.findall(tarea)
+    return bool(EN_ESPERA.search(tarea)) and not (
+        fechas and max(fechas) <= (hoy or time.strftime("%Y-%m-%d")))
+
+
+def _ids_prompt(prompt, fecha=None):
     if not prompt or pa.INYECTADO.match(prompt) or INYECTADO_PROMPT.search(prompt):
         return set()
     if "Retomamos:" in prompt:
         try:
             import pendientes_afines as af
+            hoy = {i for i in af.recibido(prompt)["hoy"] if ID_PEND.fullmatch(i)}
+            if hoy and _parada(af.campo(prompt, "tarea principal:") or "", fecha):
+                return hoy
             return {i for i in af.recibido(prompt)["recibidos"] if ID_PEND.fullmatch(i)}
         except Exception:
             return set()
@@ -258,7 +276,19 @@ def _guardar(ruta, datos):
 # --- Avisos -------------------------------------------------------------------------------------
 
 def _hora(t):
-    return time.strftime("%H:%M", time.localtime(float(t)))
+    """`HH:MM`, y con ` del DD/MM` si no es de hoy: medido el 2026-12-27 (F4), 19 de 122 avisos
+    nombraban una marca de otro dia y la hora sola parecia de hoy."""
+    d = time.localtime(float(t))
+    hoy = time.localtime()
+    return time.strftime("%H:%M" if d[:3] == hoy[:3] else "%H:%M del %d/%m", d)
+
+
+def _con_nombre_actual(otra, sesiones):
+    """La marca con el nombre que la ventana tiene AHORA. El de la marca es el de cuando la puso, y
+    Claude Code renombra la sesion despues (`proyecto-dc` pasa a un titulo): quien preguntaba por el
+    nombre viejo no la encontraba y la daba por muerta estando viva (F4, 2026-12-27)."""
+    actual = sesiones.get(str(otra.get("sesion")), (0, ""))[1]
+    return dict(otra, nombre=actual) if actual else otra
 
 
 def aviso_llega(i, otra):
@@ -297,12 +327,12 @@ def aviso_paso(i, otra):
                _hora(otra.get("ultimo") or 0)))
 
 
-def consulta(ids, sid, ruta, dir_sesiones, ahora=None):
-    """Step 8a2 (p-f6e7be7f35): avisos para los `ids` del `Proximo paso` que OTRA sesion viva tiene
-    marcados. Solo lee: no toma el candado ni escribe (el archivo se reemplaza entero con
-    os.replace, asi que se lee completo o el anterior). Sin `sid` no consulta: sin saber cual es la
-    propia, la marca de la sesion que cierra saldria como si fuera de otra. Falla abierto: un error
-    devuelve []. Solo avisa; la eleccion del paso no cambia."""
+def ocupantes(ids, sid, ruta, dir_sesiones, ahora=None):
+    """[(id, marca)] de los `ids` que OTRA sesion viva tiene marcados. Solo lee: no toma el candado
+    ni escribe (el archivo se reemplaza entero con os.replace, asi que se lee completo o el
+    anterior). Sin `sid` no consulta: sin saber cual es la propia, la marca de la sesion que cierra
+    saldria como si fuera de otra. Falla abierto: un error devuelve []. La usan el aviso del Step
+    8a2 y `snippet.hilo` de checkpoint-audit.py, para que los dos digan lo mismo."""
     if not sid or not ids:
         return []
     try:
@@ -310,16 +340,22 @@ def consulta(ids, sid, ruta, dir_sesiones, ahora=None):
         marcas = _cargar(ruta)
         cerradas = _cargar_cerradas(ruta)
         sesiones = leer_sesiones(dir_sesiones)
-        avisos = []
+        hay = []
         for i in ids:
             for otra in marcas.get(i, []):
                 s = str(otra.get("sesion"))
                 if s == sid or s in cerradas or not viva(otra, sesiones, ahora):
                     continue
-                avisos.append(aviso_paso(i, otra))
-        return avisos
+                hay.append((i, _con_nombre_actual(otra, sesiones)))
+        return hay
     except Exception:
         return []
+
+
+def consulta(ids, sid, ruta, dir_sesiones, ahora=None):
+    """Step 8a2 (p-f6e7be7f35): un aviso por cada marca de `ocupantes` sobre los `ids` del `Proximo
+    paso`. Solo avisa; la eleccion del paso no cambia."""
+    return [aviso_paso(i, otra) for i, otra in ocupantes(ids, sid, ruta, dir_sesiones, ahora)]
 
 
 def procesar(datos, ruta, dir_sesiones, ahora=None):
@@ -392,6 +428,7 @@ def procesar(datos, ruta, dir_sesiones, ahora=None):
                 if otra["sesion"] == sid or otra["sesion"] in mia.get("avisados", []):
                     continue
                 mia.setdefault("avisados", []).append(otra["sesion"])
+                otra = _con_nombre_actual(otra, sesiones)
                 if float(otra.get("desde") or 0) <= float(mia.get("desde") or 0):
                     avisos.append(aviso_llega(i, otra))
                 else:

@@ -95,7 +95,7 @@ if "trabajo-tras-cierre" in modos:  # cerro y luego, en un turno nuevo, volvio a
     bash("ssh host 'grep db " + ID + "'", "k3")
 if "memoria" in modos:  # en un turno normal solo edita un archivo de memory/ con el id
     r.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "k4",
-              "name": "Edit", "input": {"file_path": "/x/memory/_pendientes.md", "old_string": "a",
+              "name": "Edit", "input": {"file_path": "/x/memory/research/" + ID + "/notas.md", "old_string": "a",
                                         "new_string": ID}}]}})
 if "checkpoint-relate" in modos:
     u("<command-name>/checkpoint-3t</command-name>")
@@ -163,6 +163,15 @@ done
 armar; tx "$P/propia.jsonl"
 chk "el id no aparece en la sesion" "POR-DISEÑO|p-1c1c1c1c1c: no aparece en ningun comando de la sesion" \
   "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
+
+echo "== p-f82fc04951: en la otra ventana, un Edit/Write cuenta por su ruta, no por citar el id =="
+for modo in cita temporal; do
+  armar; tx "$P/propia.jsonl" checkpoint-relate; tx "$P/otra.jsonl" "$modo"
+  chk "otra ventana, $modo: no cuenta" "HECHO|" "$(estado snippet.paso_otra_ventana --transcript "$P/propia.jsonl")"
+done
+armar; tx "$P/propia.jsonl" checkpoint-relate; tx "$P/otra.jsonl" edita
+chk "otra ventana, edita la carpeta del pendiente: cuenta" "POR-DISEÑO|p-1c1c1c1c1c: otra.jsonl" \
+  "$(estado snippet.paso_otra_ventana --transcript "$P/propia.jsonl")"
 
 echo "== 2.136.1: otras_ventanas no convierte de JSON las lineas que no le sirven =="
 # Con 640 MB de ventanas activas convertirlo todo llevaba el hook de cierre a sus 60 s.

@@ -335,6 +335,28 @@ chk "y la linea de estado que pide desde F5, Lo lleva otra sesion, tambien la ac
 chk "y snippet.proximo_paso la toma por el caso 5" "HECHO" "$(estado snippet.proximo_paso --transcript "$P/propia.jsonl")"
 ficha "Proximo paso: ninguno — no queda trabajo de este hilo." "$SELLO"
 rm -f "$P/otra.jsonl"
+# F4 de plan-tomado-por: lo que el Step 8a2 avisa (`.tomados.json`) lo acepta tambien snippet.hilo,
+# aunque la otra ventana no haya corrido ningun comando con el id (solo lo recibio en un prompt).
+tomar() {   # tomar SESION HORAS_ATRAS: marca p-a000000001 para SESION en el HOME de prueba
+  HOME="$T/casa" python3 -I - "$BIN" "$M" "$1" "$2" <<'PY'
+import json, os, sys, time
+sys.path.insert(0, sys.argv[1])
+import tomados
+r = tomados.ruta_marcas(sys.argv[2]); os.makedirs(os.path.dirname(r), exist_ok=True)
+t = time.time() - float(sys.argv[4]) * 3600
+json.dump({"p-a000000001": [{"sesion": sys.argv[3], "nombre": "otra", "desde": t, "ultimo": t}]}, open(r, "w"))
+PY
+}
+hilo_tomado() { HOME="$T/casa" estado snippet.hilo --transcript "$P/propia.jsonl"; }
+ficha "Proximo paso: ninguno — lo lleva otra sesion." "$SELLO\nsession_id: s-propia"
+tomar s-otra 0
+chk "marcado por otra ventana viva en .tomados.json: snippet.hilo lo acepta" "HECHO" "$(hilo_tomado)"
+tomar s-propia 0
+chk "la marca de la propia sesion no libra: SALTADO" "SALTADO" "$(hilo_tomado)"
+tomar s-otra 5
+chk "la marca de una sesion muerta no libra: SALTADO" "SALTADO" "$(hilo_tomado)"
+rm -rf "$T/casa"
+ficha "Proximo paso: ninguno — no queda trabajo de este hilo." "$SELLO"
 chk "sin la otra ventana, ese ninguno sigue tapando el paso recibido: SALTADO" "SALTADO" "$(estado snippet.hilo --transcript "$P/propia.jsonl")"
 caso; ficha "Proximo paso: migrar el siguiente grupo (p-a000000001)." "$SELLO" 2026-11-10
 tx "$P/propia.jsonl" "$SNIP"

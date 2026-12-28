@@ -582,6 +582,20 @@ def _paso_ajeno_mod():
     return mod
 
 
+def _tomados_por_otra(ids, texto, memory_dir):
+    """Los `ids` que otra sesion viva tiene marcados en `.tomados.json` (tomados.ocupantes, la misma
+    lectura que el aviso del Step 8a2). La sesion propia sale del `session_id` de la ficha; sin el no
+    consulta. Falla abierto: un error devuelve un conjunto vacio."""
+    try:
+        import tomados
+        sid = str(_afines_mod().frontmatter(texto).get("session_id") or "").strip()
+        casa = os.environ.get("HOME") or os.path.expanduser("~")
+        return {i for i, _ in tomados.ocupantes(ids, sid, tomados.ruta_marcas(memory_dir),
+                                                os.path.join(casa, ".claude", "sessions"))}
+    except Exception:
+        return set()
+
+
 def _afines_mod():
     """pendientes_afines.py como modulo: la MISMA `fecha_futura` que filtra la linea de afines, para
     que el audit y el snippet no lean la fecha de dos formas (2.56.0)."""
@@ -1668,6 +1682,11 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         if transcript and orden and fecha_ficha >= DESDE_PASO_PROPIO:
             ocupados = {i for i, v in _paso_ajeno_mod().otras_ventanas(
                 transcript, [p["id"] for p in orden]).items() if v}
+            # Lo que el Step 8a2 avisa como tomado tampoco: 8a2 mira `.tomados.json` (tambien marca
+            # un prompt, y no caduca a las 2 h) y `otras_ventanas` no. Medido el 2026-12-27 (F4 de
+            # plan-tomado-por): en los 12 cierres con aviso de 8a2 salio este SALTADO, y 4 volvieron
+            # a poner de paso lo que ya llevaba otra ventana.
+            ocupados |= _tomados_por_otra([p["id"] for p in orden], texto, memory_dir)
             orden = [p for p in orden if p["id"] not in ocupados]
         rango = {p["id"]: (af.PRIORIDAD_HILO[p["prio"]], p["grupo"]) for p in orden}
         # El id del paso es el PRIMERO que cita la linea: un paso es una accion (marco del usuario,

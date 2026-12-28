@@ -27,6 +27,12 @@ M = {
     "ajeno-extras-cuentan": [("                    if paso_recibido is not None and k == primero and i not in paso_recibido:",
                               "                    if False:")],
     "audit-no-bloquea": [("            bloquea = fecha_ficha >= DESDE_PASO_PROPIO", "            bloquea = False")],
+    # p-f82fc04951: en otras_ventanas un Edit/Write cuenta solo por su ruta, y no si es un temporal.
+    "otras-cita-cuenta": [('                    if "file_path" in inp or "notebook_path" in inp:', "                    if False:")],
+    "otras-temporal-cuenta": [('                        s = "" if _es_temporal(s) else s', "                        pass")],
+    # F4 de plan-tomado-por: lo que avisa 8a2 no se exige de paso.
+    "hilo-exige-tomado": [('            ocupados |= _tomados_por_otra([p["id"] for p in orden], texto, memory_dir)',
+                           "            pass")],
     "hilo-exige-ocupado": [('            orden = [p for p in orden if p["id"] not in ocupados]', "            pass")],
     "audit-hilo-no-libra": [("for i in ids_paso if propio and not propio[i][0] and i not in del_hilo]",
                              "for i in ids_paso if propio and not propio[i][0]]")],

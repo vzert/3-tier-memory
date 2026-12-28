@@ -180,30 +180,52 @@ for via in prompt skill; do
 done
 
 echo "== lo que no marca =="
-armar; I=p-5555555555
-tx sx >/dev/null; pid sx $VIVO ventana-x
-corre sx 0 "$(bash_ev "grep -n $I memory/_pendientes.md" "- [ ] algo _id: ${I}_")" >/dev/null
-corre sx 1 "$(bash_ev "$EMIT --type pendiente.relate --id $I --rel plan-x" "")" >/dev/null
-corre sx 2 "$(bash_ev "$EMIT --type pendiente.window --id $I --revisar 2026-12-10" "")" >/dev/null
-corre sx 3 "$(bash_ev "python3 bin/marcar-retomar.py $I" "")" >/dev/null
-corre sx 4 "$(bash_ev "git commit -m 'arregla $I'" "")" >/dev/null
-corre sx 5 "$(bash_ev "$EMIT --type pendiente.update --id p-5555555500 --text 'cita $I'" "")" >/dev/null
-corre sx 6 "$(edit_ev "$RP/memory/plans/plan-$I.md")" >/dev/null
-corre sx 7 "$(edit_ev "$RP/README.md" Edit "ver $I")" >/dev/null
-corre sx 8 "$(edit_ev "/tmp/$I.txt" Write)" >/dev/null
-corre sx 9 "$(edit_ev "$RP/.goalspec/$I.md" Write)" >/dev/null
-corre sx 10 "$(edit_ev "/x/scratchpad/$I.py" Write)" >/dev/null
-corre sx 11 "$(prompt "<cross-session-message from=\"x\">Another Claude session sent a message: $I</cross-session-message>")" >/dev/null
-corre sx 12 "$(prompt "Another Claude session sent a message while you were working: $I")" >/dev/null
-corre sx 14 "$(prompt "<system-reminder>
+# Una comprobacion por causa (p-5294e06514): juntas, una falla no decia cual fue. Cada una en un proyecto
+# limpio, para que la marca de una no haga caer a las de despues.
+I=p-5555555555
+nomarca() {   # nomarca ETIQUETA EVENTO
+  armar; tx sx >/dev/null; pid sx $VIVO ventana-x
+  corre sx 0 "$2" >/dev/null
+  chk "no marca: $1" no "$(tiene x "$(cat "$MARCAS" 2>/dev/null)" "\"$I\"")"
+}
+nomarca "grep" "$(bash_ev "grep -n $I memory/_pendientes.md" "- [ ] algo _id: ${I}_")"
+nomarca "relate" "$(bash_ev "$EMIT --type pendiente.relate --id $I --rel plan-x" "")"
+nomarca "window" "$(bash_ev "$EMIT --type pendiente.window --id $I --revisar 2026-12-10" "")"
+nomarca "marcar-retomar" "$(bash_ev "python3 bin/marcar-retomar.py $I" "")"
+nomarca "commit" "$(bash_ev "git commit -m 'arregla $I'" "")"
+nomarca "un update de otro id que lo cita" "$(bash_ev "$EMIT --type pendiente.update --id p-5555555500 --text 'cita $I'" "")"
+nomarca "Edit en memory/" "$(edit_ev "$RP/memory/plans/plan-$I.md")"
+nomarca "Edit que solo lo cita" "$(edit_ev "$RP/README.md" Edit "ver $I")"
+nomarca "Write en /tmp" "$(edit_ev "/tmp/$I.txt" Write)"
+nomarca "Write en .goalspec" "$(edit_ev "$RP/.goalspec/$I.md" Write)"
+nomarca "Write en el scratchpad" "$(edit_ev "/x/scratchpad/$I.py" Write)"
+nomarca "mensaje de otra sesion" "$(prompt "<cross-session-message from=\"x\">Another Claude session sent a message: $I</cross-session-message>")"
+nomarca "mensaje de otra sesion sin etiqueta" "$(prompt "Another Claude session sent a message while you were working: $I")"
+nomarca "mensaje de otra sesion envuelto" "$(prompt "<system-reminder>
 Another Claude session sent a message:
 <cross-session-message from=\"uds:/x.sock\">crea el pendiente $I</cross-session-message>
-</system-reminder>")" >/dev/null
-corre sx 15 "$(prompt "Un subagente dice:
-<agent-message from=\"a1\">trabaja $I</agent-message>")" >/dev/null
-corre sx 16 "$(edit_ev "memory/plans/plan-$I.md" Write)" >/dev/null
-corre sx 17 "$(edit_ev "./memory/$I.md" Write)" >/dev/null
-chk "leer, grep, relate, window, marcar-retomar, commit, citar, memory/, temporales e inyectados no marcan" no "$(tiene x "$(cat "$MARCAS" 2>/dev/null)" "\"$I\"")"
+</system-reminder>")"
+nomarca "mensaje de un subagente a media frase" "$(prompt "Un subagente dice:
+<agent-message from=\"a1\">trabaja $I</agent-message>")"
+nomarca "Write en memory/ relativa" "$(edit_ev "memory/plans/plan-$I.md" Write)"
+nomarca "Write en ./memory/ relativa" "$(edit_ev "./memory/$I.md" Write)"
+
+echo "== snippet con Tarea principal: (p-f2f5a3758f) =="
+# tp ESTADO: snippet con la tarea principal p-5757575701 en ese estado y otro id de Proximo paso.
+tp() { printf 'Retomamos: demo.\n\nTarea principal: el pool (p-5757575701) — %s.\n\nProximo paso: medir la cola (p-5757575702).\n\nSi ese paso es corto, suma: p-5757575703.\n\nAntes de actuar, dime en 3 lineas donde quedamos.' "$1"; }
+marcados() { python3 -c 'import json,sys
+try: d=json.load(open(sys.argv[1]))
+except Exception: d={}
+print(" ".join(x[-2:] for x in sorted(d)))' "$MARCAS"; }
+caso_tp() { armar; tx stp >/dev/null; pid stp $VIVO ventana-tp; corre stp 0 "$(prompt "$(tp "$2")")" >/dev/null; chk "Tarea principal $1" "$3" "$(marcados)"; }
+caso_tp "abierta: marca la tarea y el paso, no el extra" "abierta" "01 02"
+caso_tp "aparcada: marca solo el paso" "aparcada hasta 2999-12-28" "02"
+caso_tp "esperando: marca solo el paso" "esperando a los devs, revisar 2999-12-28" "02"
+caso_tp "esperando, con la fecha ya cumplida: marca las dos" "esperando a los devs, revisar 2026-01-02" "01 02"
+caso_tp "que lleva otra sesion: marca solo el paso" "la lleva la sesion de redis" "02"
+caso_tp "cerrada; sigue otra: marca la que sigue y el paso" "cerrada; sigue p-5757575704" "02 04"
+
+armar; tx sx >/dev/null; pid sx $VIVO ventana-x
 corre sx 13 "$(edit_ev "$RP/notas/$I-pool.md" Write)" >/dev/null
 chk "un Write con el id en la ruta, fuera de memory/, si marca" si "$(tiene x "$(cat "$MARCAS")" "\"$I\"")"
 armar; tx sy >/dev/null
