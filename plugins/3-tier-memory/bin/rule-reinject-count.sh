@@ -70,10 +70,11 @@ fi
 STATE_DIR="$HOME/.claude/projects/$ENCODED"
 [ -d "$STATE_DIR" ] || mkdir -p "$STATE_DIR" 2>/dev/null
 # Un id que ya es seguro (todo UUID) se usa tal cual, sin fork; uno con otros caracteres sigue
-# pasando por el mismo tr de antes (tr cuenta bytes y bash caracteres: no son intercambiables).
+# pasando por el mismo tr de antes (tr cuenta bytes y bash caracteres: no son intercambiables). LC_ALL=C: el tr de macOS
+# cuenta caracteres en UTF-8, y el nombre del archivo dependia del locale (2.137.1).
 case "$SESSION_ID" in
   *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-]*)
-    SAFE_ID=$(printf '%s' "$SESSION_ID" | tr -c 'A-Za-z0-9_-' '-') ;;
+    SAFE_ID=$(printf '%s' "$SESSION_ID" | LC_ALL=C tr -c 'A-Za-z0-9_-' '-') ;;
   *) SAFE_ID="$SESSION_ID" ;;
 esac
 STATEFILE="$STATE_DIR/.rule-reinject-$SAFE_ID"

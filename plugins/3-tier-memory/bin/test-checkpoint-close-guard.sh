@@ -2189,7 +2189,7 @@ if modo == "skill":
 a([{"type": "tool_use", "id": "w1", "name": "Write", "input": {"file_path": ficha, "content": open(ficha, encoding="utf-8").read()}}])
 u([{"type": "tool_result", "tool_use_id": "w1", "content": "ok"}])
 cmd = f'cd /tmp && python3 {binp}/print-como-retomar.py {ficha} | head -5; echo "exit=$?"'
-salida = subprocess.run([sys.executable, f"{binp}/print-como-retomar.py", ficha], capture_output=True, text=True).stdout
+salida = subprocess.run([sys.executable, f"{binp}/print-como-retomar.py", ficha], capture_output=True, text=True, encoding="utf-8").stdout
 a([{"type": "tool_use", "id": "b1", "name": "Bash", "input": {"command": cmd}}])
 u([{"type": "tool_result", "tool_use_id": "b1", "content": "\n".join(salida.splitlines()[:5]) + "\nexit=0"}])
 a([{"type": "text", "text": "Ya estan los prompts de retomar de lo que migre. Faltan dos repos mas."}])
