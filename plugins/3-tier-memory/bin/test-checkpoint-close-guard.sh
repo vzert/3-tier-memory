@@ -2254,6 +2254,8 @@ chk "ficha con CLAUDE_PROJECT_DIR: no pide la ruta literal" "0" "$(corre_sid "$T
 BUCLE='for s in print-como-retomar print-recordatorios; do python3 $J/$s.py $X; done'
 txck "$T/k.jsonl" "$BUCLE"
 chk "8b corrio y no hay ficha que reconocer: pide la ruta literal" "1" "$(corre_sid "$T/k.jsonl" | grep -c 'no encuentro la ficha de esta sesion' || true)"
+# Sin --cierre el agente pegaria la cabecera de consulta, no la de cierre (p-ced521872b).
+chk "8b sin ficha: el comando del bloqueo lleva --cierre" "1" "$(razon "$(corre_sid "$T/k.jsonl")" | grep -c -- 'print-como-retomar\.py" --cierre <ruta absoluta de tu ficha>' || true)"
 txck "$T/k.jsonl" "ls memory"
 chk "sin ficha y sin Step 8b, checkpoint a la mitad: calla" "" "$(corre_sid "$T/k.jsonl")"
 F_ANTES="$F"; F="$K"; sellar sesion-8b; F="$F_ANTES"

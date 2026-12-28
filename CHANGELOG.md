@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.141.0] - 2026-12-27
+Solo pruebas: el comportamiento del plugin no cambia.
+
+### Tests
+- `test-checkpoint-close-guard.sh` exige `--cierre` en el comando que pide `checkpoint-close-guard.sh`
+  cuando Step 8b corrio y el hook no reconoce la ficha. Antes ninguna prueba notaba si se quitaba.
+  Mutacion nueva `guard-8b-sin-cierre` en `m_capas_cierre.py` (p-ced521872b).
+
 ## [2.140.0] - 2026-12-27
 El aviso «tomado por» deja de salir en los falsos que 2.139.0 no cubria (F4 de su plan).
 

@@ -292,6 +292,7 @@ caso "estado fuera del checkpoint avisa" checkpoint-close-guard.sh m_capas_cierr
 caso "aviso de estado sale" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "turno real fuera del checkpoint: avisa sin bloquear" guard-estado-sin-aviso
 caso "sin antes de terminar fuera" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "la plantilla del bloqueo elige el final" guard-antes-de-terminar-siempre
 caso "el hook recalcula con --cierre" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "silencio" guard-sin-modo-cierre
+caso "8b sin ficha pide --cierre" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "8b sin ficha: el comando del bloqueo lleva --cierre" guard-8b-sin-cierre
 caso "🗓️ sin fence" print-recordatorios.py m_capas_cierre.py test-print-recordatorios.sh "sin fences" calendario-con-fence
 caso "el hook exige el emoji" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "reclama el snippet sin emoji" emoji-no-exigido
 caso "cabecera de la revision" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "la cita no tapa la cabecera" cabecera-rfind
