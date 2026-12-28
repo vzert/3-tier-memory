@@ -143,6 +143,9 @@ COMMIT_RELLENO = re.compile(r"^\s*$|filled in|<[^>]*hash[^>]*>", re.I)
 # escribir, no una lectura del texto (regla 216). Sin el, un defecto arreglado "solo con prosa"
 # (sesion 5790b9f2) tenia la misma forma que uno verificado y `Proximo paso: ninguno` pasaba.
 VERIFICADO = re.compile(r"_verificado:\s*(.*?)_(?=\s|$|[.,;:)\]—])", re.S)
+RAZON_GUARDADO = re.compile(r"_razon:\s*(.*?)_(?=\s|$|[.,;:)\]—])", re.S)
+# Vacia, o la plantilla copiada sin rellenar: `<…>` o `no se pudo hacer ahora: <motivo>`.
+RAZON_VACIA = re.compile(r"(?:no se pudo hacer ahora:?)?\s*(?:<[^>]*>)?", re.I)
 PENDIENTE_BUG = re.compile(r"_pendiente:\s*(p-[0-9a-f]{10})(?![0-9a-f])")
 DESDE_BUGS_CIERRE = "2026-09-23"
 # `bugs.veredicto_break` (2.42.0): desde aqui un `break` del adversario tiene que salir en
@@ -174,6 +177,8 @@ DESDE_HILO_SIN_RECONCILIAR = "2026-10-24"
 # ningun pendiente abierto `_relacionado` a ese plan sale como SALTADO (snippet.ninguno_plan_activo).
 # Corte al dia siguiente de la medicion (d284): las fichas de antes no tenian la regla del Step 5.
 DESDE_NINGUNO_PLAN = "2026-10-21"
+# Desde 2.138.0 la linea `guardado` de `## Candidatos a pendiente` lleva `_razon:` (Step 3b).
+DESDE_GUARDADO_RAZON = "2026-12-13"
 # Desde 2.63.32 un pendiente `_bloqueado` sin `_revisar` en `## Pendientes` de la ficha es SALTADO
 # (pendientes.bloqueado_sin_fecha). Fichas anteriores: ese chequeo no las mide. La otra regla de
 # 2.63.32 (espera_viva: un bloqueado con `_revisar` pasado es accionable) no tiene corte: re-auditar
@@ -575,6 +580,20 @@ def _paso_ajeno_mod():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _tomados_por_otra(ids, texto, memory_dir):
+    """Los `ids` que otra sesion viva tiene marcados en `.tomados.json` (tomados.ocupantes, la misma
+    lectura que el aviso del Step 8a2). La sesion propia sale del `session_id` de la ficha; sin el no
+    consulta. Falla abierto: un error devuelve un conjunto vacio."""
+    try:
+        import tomados
+        sid = str(_afines_mod().frontmatter(texto).get("session_id") or "").strip()
+        casa = os.environ.get("HOME") or os.path.expanduser("~")
+        return {i for i, _ in tomados.ocupantes(ids, sid, tomados.ruta_marcas(memory_dir),
+                                                os.path.join(casa, ".claude", "sessions"))}
+    except Exception:
+        return set()
 
 
 def _afines_mod():
@@ -1237,6 +1256,41 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         else:
             h.append(Hallazgo(HECHO, "pendientes.candidatos",
                               "cada pendiente nuevo de la sesion tiene la decision del usuario"))
+        # 7-bis-bis. La razon de guardar (2.138.0). Step 3b recomienda `Hacerlo ahora` por defecto y
+        # solo deja guardar con una razon comprobada (un bloqueo valido, la condicion 1 que falla, o
+        # que el usuario eligio guardar). Origen: en otra instalacion el agente recomendaba guardar casi
+        # siempre y hacer ahora casi nunca (2026-12-13, decision d219). Se mide que la razon este
+        # ESCRITA en la linea de un pendiente nacido en esta sesion, no que sea cierta (es texto
+        # libre, regla 216): aviso, no bloquea. Desde que `Hacerlo ahora` no se pudo terminar tambien va
+        # en `_razon:` (`_razon: no se pudo hacer ahora: <motivo>_`), la misma marca para todo.
+        if sec_cand is not None and fecha_ficha and fecha_ficha >= DESDE_GUARDADO_RAZON:
+            sin_razon = []
+            for l in sec_cand.splitlines():
+                s_l = l.strip()
+                m_d = DECISION_CANDIDATO.search(s_l)
+                if not m_d or m_d.group(1).lower() != "guardado":
+                    continue
+                if not set(ID_PENDIENTE.findall(s_l)) & set(nacidos):
+                    continue
+                # Solo cuenta lo que va DESPUES de `decision: guardado`: el texto del candidato es
+                # libre y puede citar `_razon:` (adversario externo de 2.138.0).
+                cola = s_l[m_d.end():]
+                razones = [r.strip() for r in RAZON_GUARDADO.findall(cola)]
+                if not [r for r in razones if not RAZON_VACIA.fullmatch(r)]:
+                    sin_razon.append(s_l[:90])
+            if sin_razon:
+                h.append(Hallazgo(DISENO, "pendientes.guardado_sin_razon",
+                                  f"{len(sin_razon)} pendiente(s) nuevo(s) guardado(s) sin `_razon:` "
+                                  "(aviso, no bloquea)", sin_razon,
+                                  corrige="si no tiene un bloqueo valido comprobado (espera a otra "
+                                          "persona, espera de tiempo, aprobacion de produccion no "
+                                          "dada, permiso ya negado) y cabe en esta sesion, hazlo "
+                                          "ahora y cierralo; si lo tiene, anade a su linea `_razon: "
+                                          "<el bloqueo y como lo comprobaste>_` (o `el usuario eligio "
+                                          "guardar` si recomendaste hacerlo ahora)"))
+            else:
+                h.append(Hallazgo(HECHO, "pendientes.guardado_sin_razon",
+                                  "cada pendiente nuevo guardado trae su razon"))
         # La pregunta de verdad. Solo con el dato del hook de cierre, que cuenta en el transcript
         # los AskUserQuestion de los turnos de /checkpoint-3t de la sesion (desde 2.62.3 tambien los SendMessage
         # al supervisor con su respuesta, p-1d0f012aa9; desde 2.54.1 tambien los de un
@@ -1628,6 +1682,11 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         if transcript and orden and fecha_ficha >= DESDE_PASO_PROPIO:
             ocupados = {i for i, v in _paso_ajeno_mod().otras_ventanas(
                 transcript, [p["id"] for p in orden]).items() if v}
+            # Lo que el Step 8a2 avisa como tomado tampoco: 8a2 mira `.tomados.json` (tambien marca
+            # un prompt, y no caduca a las 2 h) y `otras_ventanas` no. Medido el 2026-12-27 (F4 de
+            # plan-tomado-por): en los 12 cierres con aviso de 8a2 salio este SALTADO, y 4 volvieron
+            # a poner de paso lo que ya llevaba otra ventana.
+            ocupados |= _tomados_por_otra([p["id"] for p in orden], texto, memory_dir)
             orden = [p for p in orden if p["id"] not in ocupados]
         rango = {p["id"]: (af.PRIORIDAD_HILO[p["prio"]], p["grupo"]) for p in orden}
         # El id del paso es el PRIMERO que cita la linea: un paso es una accion (marco del usuario,
@@ -1779,7 +1838,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
         if prob:
             h.append(Hallazgo(SALTADO, "snippet.ninguno_defecto",
                               "el snippet dice `ninguno` con un defecto de la sesion abierto", prob,
-                              corrige="propon el defecto como candidato (Step 3b punto 9); si el "
+                              corrige="si el defecto cabe en esta sesion y no tiene un bloqueo "
+                                      "valido, arreglalo ahora (Step 3b, `Hacerlo ahora`); si no, "
+                                      "propon el defecto como candidato (Step 3b punto 9); si el "
                                       "usuario lo guarda, citalo con `_pendiente: p-…_` en `## Bugs "
                                       "fixed` y ponlo como `Proximo paso:` si es inmediato; si lo "
                                       "descarta, `_descartado: <su decision>_`"))
@@ -2181,7 +2242,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                               f"el snippet dice `ninguno` y {len(planes_sin_hilo)} plan(es) `active` de "
                               "`## Plans` no tienen ningun pendiente abierto ligado",
                               [f"plans/{p}.md" for p in planes_sin_hilo],
-                              corrige="por cada fase abierta o disparador del plan: `journal-emit.py "
+                              corrige="si una fase abierta cabe en esta sesion y no tiene un "
+                                      "bloqueo valido, hazla ahora en vez de guardarla; por cada "
+                                      "fase que quede abierta o disparador del plan: `journal-emit.py "
                                       "--type pendiente.add --relacionado plan-<slug> ...` (el nombre "
                                       "del fichero sin `.md`, con `plan-` delante si no lo trae; con "
                                       "`--revisar AAAA-MM-DD` si espera una fecha). Esa fase es el "

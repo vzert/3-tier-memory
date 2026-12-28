@@ -200,8 +200,8 @@ def dedup_guardar(ruta, turno, vistos):
             pass
 
 
-def rank_dedup(units, prompt, modo, ruta):
-    """Las 4 mejores de siempre MENOS las que ya se mostraron en esta sesion (dentro de la ventana, con
+def rank_dedup(units, prompt, modo, ruta, k=4):
+    """Las k mejores de siempre MENOS las que ya se mostraron en esta sesion (dentro de la ventana, con
     modo 1). SIN reposicion: no entra la quinta en lugar de una callada. MEDIDO (2026-12-21, 864 prompts
     reales de 45 sesiones contra la memoria de este repo): sin reposicion, -60 % de bytes con ventana y
     -64 % sin ella; CON reposicion los bytes SUBIAN 1-3 %, porque casi siempre hay otra candidata sobre
@@ -211,11 +211,21 @@ def rank_dedup(units, prompt, modo, ruta):
     turno += 1
     if modo == "1":
         vistos = {k: v for k, v in vistos.items() if turno - v < DEDUP_VENTANA}
-    top = [c for c in rank(units, prompt) if dedup_clave(c[3]) not in vistos]
+    top = [c for c in rank(units, prompt, k=k) if dedup_clave(c[3]) not in vistos]
     for c in top:
         vistos[dedup_clave(c[3])] = turno
     dedup_guardar(ruta, turno, vistos)
     return top
+
+
+def cuantas(valor):
+    """RECALL_K (2.137.0): cuantas unidades salen, de 1 a 4. Cualquier otro valor es el 4 de siempre."""
+    return int(valor) if valor in ("1", "2", "3") else 4
+
+
+# Pie corto (2.137.0, RECALL_PIE_MODO=corto): una linea en vez de los renglones con el ancla y la orden
+# entera. El topic y el texto de la regla ya van en su linea; la orden esta en /save-learning.
+PIE_CORTO = "  (¿Regla vencida o falsa? Retírala o corrígela con /save-learning)"
 
 
 def main():
@@ -225,11 +235,12 @@ def main():
     if not tokenize(prompt):
         return
     units = load_units(index_path)
+    k = cuantas(os.environ.get("RECALL_K", ""))
     modo, ruta = os.environ.get("RECALL_DEDUP", ""), os.environ.get("RECALL_DEDUP_ESTADO", "")
     if modo in ("1", "2") and ruta:
-        top = rank_dedup(units or [], prompt, modo, ruta)
+        top = rank_dedup(units or [], prompt, modo, ruta, k)
     else:
-        top = rank(units or [], prompt)
+        top = rank(units or [], prompt, k=k)
     # Sin nada nuevo no sale nada: ni la cabecera ni el pie (son >= 30 % de las inyecciones).
     if not top:
         return
@@ -238,6 +249,7 @@ def main():
     # (la ruta de journal-emit.py). Sin la variable la salida es la del motor de F0, y
     # tools/recall-bench/compare-motores.py sigue comparando byte a byte contra el bloque viejo.
     emit = os.environ.get("RECALL_PIE", "")
+    corto = os.environ.get("RECALL_PIE_MODO", "") == "corto"
     con_pie = False
     for score, relevance, nmatch, u in top:
         tag = LABEL.get(u.get("tipo"), u.get("tipo"))
@@ -246,8 +258,11 @@ def main():
         ancla = ancla_retiro(u) if emit else None
         if ancla:
             con_pie = True
+        if ancla and not corto:
             print(f"      ↳ si ya no es cierta: --topic {ancla[0]} --match-prefix \"{ancla[1]}\"")
-    if con_pie:
+    if con_pie and corto:
+        print(PIE_CORTO)
+    elif con_pie:
         mem = os.environ.get("RECALL_MEMORY_DIR", "")
         print(f"  (↳ = la regla esta vencida: python3 \"{emit}\""
               + (f" --memory-dir \"{mem}\"" if mem else "")

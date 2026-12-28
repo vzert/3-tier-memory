@@ -85,6 +85,23 @@ chk "1: nombra la ventana y el id" 1 "$(printf '%s\n' "$out" | grep '⚠ tomado 
 chk "1: codigo de salida 0" 0 "$rc"
 chk "1: la marca _retomar sigue" 1 "$(grep -m1 "_id: ${A}_" "$M/_pendientes.md" | grep -c "_retomar: $HOY")"
 
+echo "1b. la ventana cambio de nombre despues de marcar, y la marca es de otro dia"
+fixture; sesion "$OTRA" "$VIVO" "titulo nuevo"
+marca "$A" "$OTRA" "proyecto-dc" "$(python3 -c 'import time; print(time.time() - 3 * 86400)')"
+ficha "$YO" "seguir con el aviso ($A)."
+if [ "$WIN" = 1 ]; then echo "  salto  1b: en Windows la vida no sale del pid"; else
+out=$(marcar 2>&1)
+chk "1b: nombra la ventana como se llama ahora" 1 "$(printf '%s\n' "$out" | grep '⚠ tomado por' | grep -c '«titulo nuevo»')"
+chk "1b: la hora lleva su dia" 1 "$(printf '%s\n' "$out" | grep '⚠ tomado por' | grep -cE 'desde las [0-9]{2}:[0-9]{2} del [0-9]{2}/[0-9]{2}')"
+fi
+chk "1b: una marca de hoy no lleva dia" 0 "$(fixture; sesion "$OTRA" "$VIVO" "v"; marca "$A" "$OTRA" "v"; ficha "$YO" "seguir ($A)."; marcar 2>&1 | grep '⚠ tomado por' | grep -c ' del ' || true)"
+
+echo "1c. la otra es la original de este fork, ya cerrada: no avisa"
+fixture; marca "$A" "$OTRA" "original"
+printf '{"type":"user","forkedFrom":{"sessionId":"%s"}}\n' "$OTRA" > "$(dirname "$MARCAS")/$YO.jsonl"
+ficha "$YO" "seguir con el aviso ($A)."
+chk "1c: sin aviso" 0 "$(avisos "$(marcar 2>&1)")"
+
 echo "2. la marca es de la propia sesion que cierra: no avisa"
 fixture; sesion "$YO" "$VIVO" "yo"; marca "$A" "$YO" "yo"
 ficha "$YO" "seguir con el aviso ($A)."

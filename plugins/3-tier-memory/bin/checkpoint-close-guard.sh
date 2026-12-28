@@ -27,7 +27,12 @@
 #     `Proximo paso:` o `## Recordatorios de calendario`, o
 #   - cerro, caduco o bloqueo un pendiente que cita el `## Como retomar` de una ficha de esta
 #     sesion: con `journal-emit.py` en el comando (2.33.1), o con `expire-pendientes.py --apply`,
-#     cuyos ids se leen de su linea final `EXPIRE ids:` (2.36.0).
+#     cuyos ids se leen de su linea final `EXPIRE ids:` (2.36.0). Desde 2.136.0 este disparo SOLO
+#     cuenta si el turno corrio /checkpoint-3t o ya disparaba por otra causa: al retomar desde su
+#     propia ficha, cerrar el `Proximo paso` al terminarlo es lo normal, y bloquear ahi sacaba al
+#     agente del trabajo a reparar la ficha (caso real 2026-12-13, decision d226). Fuera de eso deja
+#     un aviso de una linea (`systemMessage`, no bloquea) para actualizar la ficha en el proximo
+#     /checkpoint-3t. Limite: el `systemMessage` lo ve la persona, no el agente.
 # En cualquier otro turno se calla: un Stop que habla en cada turno se aprende a ignorar. Un
 # `Write` de ficha NO dispara por si solo (lo hace /backfill-3t con decenas de fichas).
 # Desde 2.73.0 (F2 del plan de hilos) mira cada checkpoint UNA vez: si despues del ultimo disparo
@@ -52,8 +57,29 @@
 source "$(dirname "$0")/resolve-project-dir.sh"
 
 HOOK_INPUT="$_HOOK_INPUT" MEM_PROJ="$MEMORY_PROJECT_DIR" BIN_DIR="$(cd "$(dirname "$0")" && pwd)" python3 - <<'PY'
-import json, os, re, shlex, subprocess, sys
+import json, os, re, shlex, subprocess, sys, time
 from datetime import datetime
+
+# El hook tiene 60 s (hooks.json). Si se pasa, Claude Code lo corta y el usuario se queda sin
+# snippet y sin aviso: Step 8b espera este hook para pegarlo (2.136.1; 8 cierres cortados el
+# 2026-12-26). Los scripts que corre comparten este plazo; el que no termina se nombra en el aviso
+# (`sin_tiempo`) y el bloqueo sale igual.
+_INICIO_RELOJ = time.monotonic()
+PLAZO_S = float(os.environ.get("_GUARD_PLAZO_S") or 40)
+sin_tiempo = []
+
+
+def correr(args, tope, **kw):
+    """subprocess.run con lo que queda del plazo (minimo 1 s). Si no alcanza, lo anota y relanza."""
+    queda = max(1.0, min(tope, PLAZO_S - (time.monotonic() - _INICIO_RELOJ)))
+    try:
+        # Los scripts escriben UTF-8; sin encoding, Windows lee cp1252 y truena con los emojis.
+        return subprocess.run(args, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=queda, **kw)
+    except subprocess.TimeoutExpired:
+        sin_tiempo.append(os.path.basename(args[1]))
+        raise
+
 
 for _f in (sys.stdout, sys.stderr):
     if hasattr(_f, "reconfigure"):
@@ -123,7 +149,7 @@ def es_prompt_real(r):
 
 
 SCRIPT_RETOMAR = "print-como-retomar.py"
-_RE_MENCION = re.compile(r"print-como-retomar\.py[\"']?\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
+_RE_MENCION = re.compile(r"print-como-retomar\.py[\"']?\s+(?:--cierre\s+)?(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
 _RE_PYTHON = re.compile(r"^python(?:3(?:\.\d+)?)?(?:\.exe)?$")
 _RE_ASIGNA = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # Palabras de shell que pueden ir delante del programa de un segmento (`for …; do python3 …`).
@@ -180,6 +206,9 @@ def invocaciones_retomar(cmd):
             j += 1
         # Sin argumento no es una invocacion: el script exige la ficha. Asi `print-como-retomar.py`
         # entre comillas invertidas en la prosa de un commit no abre un segmento falso.
+        # `--cierre` (2.135.0) es el modo del script, no la ficha: la ficha va despues.
+        while k is not None and k < len(toks) and toks[k] == "--cierre":
+            k += 1
         if k is not None and k < len(toks) and not sep(toks[k]):
             out.append(toks[k])
         while i < len(toks) and not sep(toks[i]):
@@ -693,9 +722,11 @@ def de_esta_sesion(ruta):
     return bool(m and m.group(1) == SID)
 
 
+aviso_estado = ""
 if ids_cambiados or ids_a_ciegas:
     candidatas = [resolver(r, cwd) for r in fichas_sesion]
     candidatas += [f for f in (resolver(r, cwd) for r in impresas) if f and de_esta_sesion(f)]
+    viejas, ids_viejos = [], set()
     for f in dict.fromkeys(candidatas):
         if not f or not os.path.isfile(f):
             continue
@@ -704,10 +735,49 @@ if ids_cambiados or ids_a_ciegas:
         except Exception:
             continue
         if any(i in sec for i in ids_cambiados) or (ids_a_ciegas and re.search(r"p-[0-9a-f]{10}", sec)):
-            disparo = True
-            ult_disparo = max(ult_disparo, idx_cambio)
-            fichas.append(f)
+            viejas.append(f)
+            ids_viejos |= {i for i in ids_cambiados if i in sec}
+    if viejas and (por_checkpoint or disparo):
+        # En un turno de /checkpoint-3t, o si el turno ya disparaba por otra causa: la ficha entra
+        # al cierre, como antes de 2.136.0.
+        disparo = True
+        ult_disparo = max(ult_disparo, idx_cambio)
+        fichas.extend(viejas)
+    elif viejas and not any(stop_final(r) for r in recs[idx_cambio + 1:]):
+        # Fuera de un turno de /checkpoint-3t (2.136.0, d226): un aviso de una linea, sin bloquear ni
+        # pedir la revision del cierre. Una vez por cambio: si despues ya hubo un Stop que dejo
+        # terminar el turno, calla.
+        nombres = ", ".join(os.path.basename(f) for f in dict.fromkeys(viejas))
+        ids = ", ".join(sorted(ids_viejos)) or "un pendiente"
+        # Se emite al final, solo si nada mas habla: el aviso de trabajo tras el checkpoint (H6)
+        # bloquea y tiene prioridad.
+        aviso_estado = (f"memoria: {nombres} cita {ids}, que ya cambiaste de estado (cerrado, "
+                        "caducado o bloqueado); actualiza su «Como retomar» en tu proximo /checkpoint-3t.")
 fichas = [f for f in fichas if f and os.path.isfile(f)]
+
+
+# 2.135.0 (sesion f4583cc3 de otro proyecto, 2026-12-09): el agente corrio print-como-retomar.py sobre la
+# ficha de TRASPASO de otro hilo (`status: traspaso`, la escribio el mismo para migrar el hilo) solo
+# para revisarla; este guardia le exigio pegar ese snippet al final del turno con la cabecera
+# «Siguiente sesion», el usuario lo leyo como «este agente termino» y cerro la sesion con su fase 5
+# abierta. El snippet de una ficha de traspaso, o de una ficha sellada con el `session_id` de OTRA
+# sesion, no es el cierre de esta sesion: no se exige pegarlo. Una ficha sin sello sigue contando
+# (no se sabe de quien es: un aviso de mas, nunca uno de menos).
+def ajena_o_traspaso(ruta):
+    try:
+        cabeza = open(ruta, encoding="utf-8").read(2000)
+    except Exception:
+        return False
+    fm = re.match(r"---\s*\n([\s\S]*?)\n---", cabeza)
+    if not fm:
+        return False
+    if re.search(r"(?m)^status:\s*['\"]?traspaso['\"]?\s*$", fm.group(1)):
+        return True
+    m = re.search(r"(?m)^session_id:\s*(\S+)\s*$", fm.group(1))
+    return bool(m and SID and m.group(1) != SID)
+
+
+fichas = [f for f in fichas if not ajena_o_traspaso(f)]
 # Step 8b real (p-e1799cd04c): `python3 "$JBIN/print-como-retomar.py" "$SESSION_FILE"`. resolver() no
 # expande la variable y, si la ficha se escribio en un turno anterior (Step 2 antes de una respuesta
 # del usuario), el turno de Step 8b quedaba sin ficha y el guard entero callaba (el pendiente cita 9
@@ -728,11 +798,11 @@ def sin_sello_con_retomar(ruta):
 if con_variable:
     _propias = [f for f in (resolver(r, cwd) for r in reversed(fichas_sesion)) if f and os.path.isfile(f)]
     f = next((f for f in _propias if de_esta_sesion(f)), None) \
-        or next((f for f in _propias if sin_sello_con_retomar(f)), None)
+        or next((f for f in _propias if sin_sello_con_retomar(f) and not ajena_o_traspaso(f)), None)
     if f:
         fichas.append(f)
 if not fichas:
-    fichas = [f for f in escritas[-1:] if f and os.path.isfile(f)]
+    fichas = [f for f in escritas[-1:] if f and os.path.isfile(f) and not ajena_o_traspaso(f)]
 # Un /checkpoint-3t sin ficha reconocida: la plantilla manda NO pegar el snippet hasta que este hook
 # pida la revision, asi que callar aqui es dejar al usuario sin el. Pasa si el script corre dentro de un
 # bucle (`for s in print-como-retomar …; do python3 $J/$s.py $F`) o si un segundo checkpoint actualiza
@@ -781,7 +851,7 @@ def ficha_por_sello():
 
 if por_checkpoint and not fichas:
     _f = ficha_por_sello()
-    if _f:
+    if _f and not ajena_o_traspaso(_f):
         fichas = [_f]
 # ---- F2 del plan de hilos (H6, 2.73.0) ----------------------------------------------------------
 # (1) Una vez por checkpoint (p-c42ead8e3d, p-66dd0052b6). Un mensaje inyectado (teammate,
@@ -995,18 +1065,23 @@ def aviso_trabajo_posterior():
               "/checkpoint-3t o editando `## Cambios realizados`, `## Bugs fixed` y `## Como retomar`. "
               "Este aviso sale una sola vez por checkpoint.")
     print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+    return True
 
 
 if not disparo or not fichas:
+    hablo = False
     if not reentrante and not disparo:
-        aviso_trabajo_posterior()
+        hablo = bool(aviso_trabajo_posterior())
     elif not reentrante and por_checkpoint and paso_8b:
         # Step 8b corrio y ni el comando ni el sello dicen que ficha es: se avisa una vez.
         print(json.dumps({"decision": "block", "reason":
                           "checkpoint-3t: no encuentro la ficha de esta sesion, asi que no puedo revisar el "
                           "cierre y el snippet no esta pegado. Corre `python3 \"" + BIN + "/print-como-retomar.py\" "
-                          "<ruta absoluta de tu ficha>`, sin variables ni bucles, y pega su salida tal cual "
+                          "--cierre <ruta absoluta de tu ficha>`, sin variables ni bucles, y pega su salida tal cual "
                           "como lo ultimo de tu respuesta."}, ensure_ascii=False))
+        hablo = True
+    if aviso_estado and not hablo:
+        print(json.dumps({"systemMessage": aviso_estado}, ensure_ascii=False))
     sys.exit(0)
 fichas = list(dict.fromkeys(fichas))
 
@@ -1069,7 +1144,7 @@ COLA_MAX = 300
 # exige tambien esas cabeceras; en una ficha anterior, la respuesta se escribio con el formato viejo
 # y solo se exige el contenido (las cabeceras se quitan y el `🔁 ` delante de la linea del caso 5).
 CORTE_CAPAS = "2026-10-01"
-EMOJIS = ("🔁", "🔔", "➕", "🗓️")
+EMOJIS = ("🔁", "🔔", "➕", "🗓️", "📋", "↪️")
 
 
 def pregunta_final(texto):
@@ -1090,6 +1165,9 @@ def pregunta_final(texto):
         return ""
     ult = re.sub(r"[\s*_`>]+$", "", parrafos[-1].splitlines()[-1])
     return ult if ult.endswith("?") and "¿" in ult else ""
+
+
+SIN_SALIDA = "\0sin-tiempo"  # el script no termino en el plazo: no se sabe si imprime algo
 
 
 def exigidas(salida, nueva):
@@ -1190,6 +1268,15 @@ def revisar(ficha):
     base = visto_tras_revision if (diferido and reentrante) else visto
     donde = "despues de tu revision del cierre" if diferido else "en tu respuesta"
 
+    # Un script sin tiempo (`SIN_SALIDA`): el primer cierre diferido pide su comando igual (el agente
+    # lo corre sin este plazo); en los demas no hay con que comparar y no se reclama nada.
+    pide_igual = diferido and not reentrante
+
+    def lineas_de(salida):
+        if salida == SIN_SALIDA:
+            return [SIN_SALIDA] if pide_igual else []
+        return exigidas(salida, nueva)
+
     def reclamar(etiqueta, lineas, texto_original, orden):
         """Lo que falta: en el primer cierre diferido se pide al final; si no, es un problema, y en
         el reentrante diferido ademas se guarda para ensenarselo al usuario."""
@@ -1210,13 +1297,18 @@ def revisar(ficha):
         problemas.append(pref + "`## Como retomar` de la ficha sigue con su placeholder: Step 8 no corrio.")
     elif sec is not None:
         try:
-            r = subprocess.run([sys.executable, os.path.join(BIN, "print-como-retomar.py"), ficha],
-                               capture_output=True, text=True, timeout=20)
+            # Mismo modo que el agente: en un turno de /checkpoint-3t, Step 8b corre con `--cierre`
+            # (cabecera «🔁 Siguiente sesion»); fuera de el, sin modo (cabecera de consulta).
+            r = correr([sys.executable, os.path.join(BIN, "print-como-retomar.py")]
+                       + (["--cierre"] if por_checkpoint else []) + [ficha], 20)
             salida = r.stdout if r.returncode == 0 else ""
+        except subprocess.TimeoutExpired:
+            salida = SIN_SALIDA
         except Exception:
             salida = ""
-        esperado = exigidas(salida, nueva)
-        cmd = f"`python3 \"{BIN}/print-como-retomar.py\" \"{ficha}\"`"
+        esperado = lineas_de(salida)
+        _modo = "--cierre " if por_checkpoint else ""
+        cmd = f"`python3 \"{BIN}/print-como-retomar.py\" {_modo}\"{ficha}\"`"
         if esperado and (diferido and not reentrante):
             reclamar(f"la salida de {cmd}", esperado, salida, 1)
         elif esperado and diferido and reentrante and not falta(esperado, base):
@@ -1229,7 +1321,7 @@ def revisar(ficha):
                 problemas.append(pref +
                     f"El snippet `Como retomar` no esta en tu respuesta ({n} de {len(esperado)} lineas "
                     "faltan). Solo lo viste tu en la salida de una herramienta. Corre "
-                    f"`python3 \"$JBIN/print-como-retomar.py\" \"{ficha}\"` y pega su salida tal cual.")
+                    f"`python3 \"$JBIN/print-como-retomar.py\" {_modo}\"{ficha}\"` y pega su salida tal cual.")
 
     # 1-bis. El bloque de pendiente (Step 8e): lo que print-pendiente-opcional.py imprime AHORA desde
     # `_pendientes.md` — desde 2.44.0, 🔔 el que vence hoy (la capa ➕ se quito en 2.70.0). Se genera
@@ -1237,14 +1329,15 @@ def revisar(ficha):
     # pegar uno viejo. Solo para fichas desde el corte: una anterior no tenia Step 8e.
     if sec is not None and "<filled in Step 8>" not in sec and m_fecha and m_fecha.group(1) >= "2026-09-23":
         try:
-            r = subprocess.run([sys.executable, os.path.join(BIN, "print-pendiente-opcional.py"), ficha]
-                               + ([] if not tpath else ["--transcript", tpath]),
-                               capture_output=True, text=True, timeout=20)
+            r = correr([sys.executable, os.path.join(BIN, "print-pendiente-opcional.py"), ficha]
+                       + ([] if not tpath else ["--transcript", tpath]), 20)
             salida = r.stdout if r.returncode == 0 else ""
+        except subprocess.TimeoutExpired:
+            salida = SIN_SALIDA
         except Exception:
             salida = ""
         avisos_pendiente.extend(pref + l.strip() for l in salida.splitlines() if l.startswith("⚠"))
-        esperado = exigidas(salida, nueva)
+        esperado = lineas_de(salida)
         cmd8e = f"`python3 \"{BIN}/print-pendiente-opcional.py\" \"{ficha}\"`"
         if esperado and (diferido and not reentrante):
             reclamar(f"la salida de {cmd8e}", esperado, salida, 2)
@@ -1265,12 +1358,13 @@ def revisar(ficha):
     # tiene que citar un pendiente, y checkpoint-audit.py lo mide en `research.recomendaciones`.)
     if seccion(texto, "Recordatorios de calendario"):
         try:
-            r = subprocess.run([sys.executable, os.path.join(BIN, "print-recordatorios.py"), ficha],
-                               capture_output=True, text=True, timeout=20)
+            r = correr([sys.executable, os.path.join(BIN, "print-recordatorios.py"), ficha], 20)
             salida = r.stdout if r.returncode == 0 else ""
+        except subprocess.TimeoutExpired:
+            salida = SIN_SALIDA
         except Exception:
             salida = ""
-        esperado = exigidas(salida, nueva)
+        esperado = lineas_de(salida)
         cmd8c = f"`python3 \"{BIN}/print-recordatorios.py\" \"{ficha}\"`"
         if esperado and (diferido and not reentrante):
             reclamar(f"la salida de {cmd8c}", esperado, salida, 3)
@@ -1327,10 +1421,9 @@ def revisar(ficha):
         extra += ["--encabezados-usuario",
                   json.dumps([e for i in llegaron for e in encab.get(i, [])], ensure_ascii=False)]
     try:
-        r = subprocess.run([sys.executable, os.path.join(BIN, "checkpoint-audit.py"), memory_dir,
-                            "--session-file", ficha, "--solo-snippet", "--json", "--no-git"] + extra
-                           + (["--transcript", tpath] if tpath else []),
-                           capture_output=True, text=True, timeout=60)
+        r = correr([sys.executable, os.path.join(BIN, "checkpoint-audit.py"), memory_dir,
+                    "--session-file", ficha, "--solo-snippet", "--json", "--no-git"] + extra
+                   + (["--transcript", tpath] if tpath else []), 60)
         for x in json.loads(r.stdout or "[]"):
             if x.get("estado") == "SALTADO":
                 detalle = "; ".join(x.get("lineas") or []) or x.get("detalle", "")
@@ -1377,9 +1470,8 @@ def revisar(ficha):
             # nada garantiza que el hook y el Bash del agente la vean igual. Si el hook la viera y
             # el agente no, pediria en cada cierre un SALTADO que el audit del agente no imprime.
             # Ese hallazgo se ve en la corrida de Step 7a; el hook no lo exige.
-            r = subprocess.run([sys.executable, os.path.join(BIN, "checkpoint-audit.py"), memory_dir,
-                                "--session-file", ficha, "--json", "--no-git"],
-                               capture_output=True, text=True, timeout=60,
+            r = correr([sys.executable, os.path.join(BIN, "checkpoint-audit.py"), memory_dir,
+                        "--session-file", ficha, "--json", "--no-git"], 60,
                                env={k: v for k, v in os.environ.items()
                                     if k != "CLAUDE_CODE_SESSION_ID"})
             saltados = [x["clave"] for x in json.loads(r.stdout or "[]")
@@ -1616,8 +1708,11 @@ elif reentrante:
 else:
     partes = []
     if problemas:
-        partes.append("Cierre de /checkpoint-3t incompleto (checkpoint-close-guard.sh). Arreglalo antes "
-                      "de terminar; el usuario solo ve tu texto, no la salida de las herramientas:\n"
+        # «antes de terminar» solo en un turno de /checkpoint-3t: fuera de el, el aviso no cierra la
+        # sesion y el agente sigue con su tarea (2.136.0, d226).
+        cuando = "antes de terminar" if por_checkpoint else "y luego sigue con tu tarea"
+        partes.append("Cierre de /checkpoint-3t incompleto (checkpoint-close-guard.sh). Arreglalo "
+                      f"{cuando}; el usuario solo ve tu texto, no la salida de las herramientas:\n"
                       + cuerpo)
     if pedir_revision:
         partes.append(
@@ -1629,6 +1724,12 @@ else:
             + REVISION_CABECERA + "\n"
             + "\n".join(f"{n}. {t}:" for n, t in enumerate(REVISION_ITEMS, 1))
             + "\nNo cuenta como falta (lo ordena el skill): " + POR_DISENO + ".")
+        if sin_tiempo:
+            partes.append(
+                "Este hook no tuvo tiempo de terminar " + ", ".join(f"`{x}`" for x in dict.fromkeys(sin_tiempo))
+                + " (maquina cargada o transcripts muy grandes): lo que ese script revisa quedo sin "
+                "revisar. Correlo tu sobre la ficha y arregla lo que salga; dilo en la linea "
+                + str(len(REVISION_ITEMS)) + " de la revision.")
         if avisos_marco:
             partes.append(
                 "Avisos del marco del `Proximo paso` (checkpoint-audit.py snippet.marco; no bloquean, "
@@ -1721,13 +1822,14 @@ else:
         n = len(problemas)
         que = [f"{n} problema(s) del cierre"] if n else []
         que += ["la revision del cierre"] if pedir_revision else []
+        fin = "antes de terminar." if por_checkpoint else "y luego sigue con tu tarea."
         reason = (f"/checkpoint-3t: falta {' y '.join(que)}. Lee con Read `{aviso}` y haz lo que "
-                  "dice antes de terminar.")
+                  f"dice {fin}")
         if len(reason) > 300:
             # Una ruta de proyecto muy larga: la forma relativa a la raiz del repo mantiene el aviso
             # corto (adversario externo de 2.59.0: 469 caracteres con una ruta larga).
             reason = (f"/checkpoint-3t: falta {' y '.join(que)}. Lee con Read `{corto}` (relativa "
-                      "a tu directorio de trabajo) y haz lo que dice antes de terminar.")
+                      f"a tu directorio de trabajo) y haz lo que dice {fin}")
     except Exception:
         reason = completo
     print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))

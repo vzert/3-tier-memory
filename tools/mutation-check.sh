@@ -279,7 +279,20 @@ echo "Capas y emojis del cierre (2.44.0): cada pieza, apagada, tumba su aserto"
 caso "➕ ya no sale (2.70.0)" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "un vencido: nada" capa3-vuelve
 caso "🔔 solo _revisar = hoy" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "el que vence hoy" hoy-incluye-vencidos
 caso "🔔 uno cada vez" print-pendiente-opcional.py m_capas_cierre.py test-print-pendiente-opcional.sh "uno solo" hoy-sin-tope
+caso "razon de guardar: aviso" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "POR-DISEÑO pendientes.guardado_sin_razon" guardado-razon-apagado
+caso "razon de guardar: solo nacidos" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "solo el ajeno sin razon" guardado-razon-ajenos
+caso "razon de guardar: tras la decision" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "en el texto del candidato, antes de la decision" guardado-razon-toda-la-linea
+caso "razon de guardar: placeholder" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "_razon: <…>_ -> aviso" guardado-razon-placeholder
+caso "razon de guardar: motivo sin rellenar" checkpoint-audit.py m_capas_cierre.py test-guardado-razon.sh "plantilla literal del motivo -> aviso" guardado-razon-motivo-placeholder
 caso "cabecera 🔁 del snippet" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "empieza con la cabecera" sin-cabecera-retomar
+caso "🔁 solo con --cierre" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "sin --cierre: cabecera de consulta" cabecera-siempre-cierre
+caso "traspaso de OTRO hilo" print-como-retomar.py m_capas_cierre.py test-print-como-retomar.sh "traspaso CON --cierre: sigue siendo de OTRO hilo" traspaso-ignorado
+caso "el hook no exige traspasos" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "incidente f4583cc3" guard-exige-traspaso
+caso "estado fuera del checkpoint avisa" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "turno real fuera del checkpoint: avisa sin bloquear" guard-estado-siempre-bloquea
+caso "aviso de estado sale" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "turno real fuera del checkpoint: avisa sin bloquear" guard-estado-sin-aviso
+caso "sin antes de terminar fuera" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "la plantilla del bloqueo elige el final" guard-antes-de-terminar-siempre
+caso "el hook recalcula con --cierre" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "silencio" guard-sin-modo-cierre
+caso "8b sin ficha pide --cierre" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "8b sin ficha: el comando del bloqueo lleva --cierre" guard-8b-sin-cierre
 caso "🗓️ sin fence" print-recordatorios.py m_capas_cierre.py test-print-recordatorios.sh "sin fences" calendario-con-fence
 caso "el hook exige el emoji" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "reclama el snippet sin emoji" emoji-no-exigido
 caso "cabecera de la revision" checkpoint-close-guard.sh m_capas_cierre.py test-checkpoint-close-guard.sh "la cita no tapa la cabecera" cabecera-rfind
@@ -640,6 +653,11 @@ caso "ajeno: la otra ya cerro"     paso_ajeno.py m_paso_ajeno.py test-paso-ajeno
 caso "ajeno: cierre de la otra"    paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "su turno de cierre nombra el id" ajeno-cierre-otra-cuenta
 caso "ajeno: memoria de la otra"   paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "solo edita memory/" ajeno-memoria-otra-cuenta
 caso "ajeno: otro proyecto"        paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otro proyecto" ajeno-cualquier-proyecto
+caso "ajeno: convierte todo (2.136.1)" paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "2002 lineas, la halla y convierte solo 2" ajeno-convierte-todo
+caso "ajeno: el cierre termina (2.136.1)" paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "vuelve a trabajarlo tras cerrar: si cuenta" ajeno-cierre-no-acaba
+caso "guard con plazo (2.136.1)" checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "script lento: dice cual quedo sin revisar" guard-sin-plazo
+caso "guard dice lo que no reviso (2.136.1)" checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "script lento: dice cual quedo sin revisar" guard-calla-sin-tiempo
+caso "guard pide el comando lento (2.136.1)" checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "script lento: pide tambien el comando que no termino" guard-olvida-lento
 caso "ajeno: extras no cuentan (2.70.0)" paso_ajeno.py m_paso_ajeno.py test-hilo-propio.sh "extra heredado no tocado de paso: SALTADO" ajeno-extras-cuentan
 caso "audit bloquea (2.70.0)"      checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "otra ventana viva corrio comandos con el paso: SALTADO" audit-no-bloquea
 caso "audit no exige lo de otra ventana (2.70.0)" checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "y la salida que pide, ninguno — lo lleva otra sesion, la acepta snippet.hilo" hilo-exige-ocupado
@@ -693,22 +711,36 @@ caso "tomado: sin te lo tomaron"    tomados.py m_tomados.py test-tomado-por.sh "
 caso "tomado: avisa siempre"        tomados.py m_tomados.py test-tomado-por.sh "sale una sola vez" avisa-siempre
 caso "tomado: vida sin pid"         tomados.py m_tomados.py test-tomado-por.sh "12: A recibe el aviso aunque B lleve 3 h" vida-sin-pid
 caso "tomado: muerta sigue viva"    tomados.py m_tomados.py test-tomado-por.sh "muerta: el pid muerto no avisa" muerta-viva
-caso "tomado: temporal marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" temporal-marca
+caso "tomado: temporal marca"       tomados.py m_tomados.py test-tomado-por.sh "no marca: Write en /tmp" temporal-marca
 caso "tomado: update fallido marca" tomados.py m_tomados.py test-tomado-por.sh "7: el update de B que fallo no marca" update-fallido-marca
 caso "tomado: cierre fallido quita" tomados.py m_tomados.py test-tomado-por.sh "session.add que fallo no quita" cierre-fallido-quita
 caso "tomado: el cierre remarca"    tomados.py m_tomados.py test-tomado-por.sh "resolve y session.add en un comando no repite" cierre-remarca
 caso "tomado: checkpoint marca"     tomados.py m_tomados.py test-tomado-por.sh "un update del cierre sobre el id de otra ventana no avisa" checkpoint-marca
-caso "tomado: envuelto marca"       tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" envuelto-marca
+caso "tomado: envuelto marca"       tomados.py m_tomados.py test-tomado-por.sh "no marca: mensaje de un subagente a media frase" envuelto-marca
 # p-f6e7be7f35: el Step 8a2 avisa si otra ventana viva tiene marcado el id del Proximo paso.
 caso "step8: no consulta"           marcar-retomar.py m_step8_tomados.py test-step8-tomados.sh "1: un aviso" no-consulta
 caso "step8: propia avisa"          tomados.py m_step8_tomados.py test-step8-tomados.sh "2: sin aviso" propia-avisa
 caso "step8: muerta avisa"          tomados.py m_step8_tomados.py test-step8-tomados.sh "3: sin aviso" muerta-avisa
 caso "step8: cerrada avisa"         tomados.py m_step8_tomados.py test-step8-tomados.sh "4: sin aviso" cerrada-avisa
+caso "step8: nombre viejo"          tomados.py m_step8_tomados.py test-step8-tomados.sh "1b: nombra la ventana" nombre-viejo
+caso "step8: hora sin dia"          tomados.py m_step8_tomados.py test-step8-tomados.sh "1b: la hora lleva su dia" hora-sin-dia
+caso "step8: hilo exige lo tomado"  checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "marcado por otra ventana viva en .tomados.json" hilo-exige-tomado
+caso "step8: otra cita cuenta"      paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otra ventana, cita: no cuenta" otras-cita-cuenta
+caso "step8: otra temporal cuenta"  paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otra ventana, temporal: no cuenta" otras-temporal-cuenta
 caso "step8: sin sid consulta"      tomados.py m_step8_tomados.py test-step8-tomados.sh "7: sin aviso" sin-sid-consulta
 caso "step8: ruta B mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo B" ruta-b-mal
 caso "step8: ruta A mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo A" ruta-a-mal
-caso "tomado: memoria relativa"     tomados.py m_tomados.py test-tomado-por.sh "temporales e inyectados no marcan" memoria-relativa-marca
+caso "tomado: memoria relativa"     tomados.py m_tomados.py test-tomado-por.sh "no marca: Write en memory/ relativa" memoria-relativa-marca
 caso "tomado: extras marcan"       tomados.py m_tomados.py test-tomado-por.sh "el extra del snippet no se marca" extras-marcan
+caso "tomado: aparcada marca"        tomados.py m_tomados.py test-tomado-por.sh "Tarea principal aparcada: marca solo el paso" aparcada-marca
+caso "tomado: vencida parada"        tomados.py m_tomados.py test-tomado-por.sh "Tarea principal esperando, con la fecha ya cumplida" vencida-parada
+caso "tomado: relevo avisa" tomados.py m_tomados.py test-tomado-por.sh "relevo: la que llega no recibe aviso" relevo-avisa
+caso "tomado: inyectado reabre" tomados.py m_tomados.py test-tomado-por.sh "inyectado: el update del cierre no avisa" inyectado-reabre
+caso "tomado: fork avisa" tomados.py m_tomados.py test-tomado-por.sh "fork: no avisa de su original" fork-avisa
+caso "tomado: fork abierta calla" tomados.py m_tomados.py test-tomado-por.sh "fork: si la original sigue abierta, si avisa" fork-abierta-calla
+caso "tomado: fork no quita" tomados.py m_tomados.py test-tomado-por.sh "fork: su session.add quita" fork-no-quita
+caso "tomado: subagente avisa" tomados.py m_tomados.py test-tomado-por.sh "subagente: dentro no sale" subagente-avisa
+caso "step8: fork original avisa" tomados.py m_step8_tomados.py test-step8-tomados.sh "1c: sin aviso" fork-original-avisa
 
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
 caso "aviso sin comprobar hits"    print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "sin otras ventanas" aviso-siempre
@@ -756,6 +788,9 @@ caso "tamano sin bytes"            print-tier2-tamano.py m_tier2_limites.py test
 caso "puente casa todo"            update-puente.py m_tier2_limites.py test-update-puente.sh "sin salida" puente-casa-todo
 caso "puente sin copia"            update-puente.py m_tier2_limites.py test-update-puente.sh "deja copia identica" puente-sin-copia
 caso "puente dry-run escribe"      update-puente.py m_tier2_limites.py test-update-puente.sh "dry-run: no escribe" puente-dry-escribe
+caso "puente aviso nombra lo que cambio" session-start.sh m_tier2_limites.py test-update-puente.sh "solo Checkpoint: no dice Tier 2" puente-aviso-siempre-tier2
+caso "puente avisa de partida" session-start.sh m_tier2_limites.py test-update-puente.sh "memoria partida" puente-sin-aviso-partida
+caso "puente linea de Checkpoint"  update-puente.py m_tier2_limites.py test-update-puente.sh "solo la linea de Checkpoint: ACTUALIZADO" puente-sin-checkpoint
 # migrar-tier2.py (2.66.0, p-206fd62e68 propuesta f): el texto largo ya escrito pasa a Tier 3 sin perderse.
 caso "migrar dry-run escribe"      migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "dry-run: no escribe nada" dry-escribe
 caso "migrar con pending"          migrar-tier2.py m_migrar_tier2.py test-migrar-tier2.sh "se niega \(rc=1\)" sin-negativa-pending
@@ -1022,6 +1057,15 @@ caso "dedup: sin sesion"         recall-dedup.sh $DD $DDT "sesion C ve sus 4 aun
 caso "dedup: limpia todo"        recall-dedup.sh $DD $DDT "y deja los recientes de otras sesiones" limpia-todo
 caso "dedup: sin reinicio inicio" session-start.sh $DD $DDT "SessionStart borra el estado de su sesion" sin-reinicio-inicio
 caso "dedup: sin reinicio compact" pre-compact.sh $DD $DDT "PreCompact borra el estado" sin-reinicio-compact
+# Pie corto y numero de unidades del recall (2.137.0, apagados por defecto).
+RO=m_recall_opciones.py; ROT=test-recall-opciones.sh
+caso "recall: pie corto ignorado" recall_rank.py $RO $ROT "corto: ningun renglon con el ancla" pie-ignorado
+caso "recall: pie corto siempre"  recall_rank.py $RO $ROT "corto sin reglas: sin pie" pie-siempre
+caso "recall: k ignorado"         recall_rank.py $RO $ROT "K=2: salen las 2 primeras" k-ignorado
+caso "recall: k ignorado, dedup"  recall_rank.py $RO $ROT "K=2 con dedup: salen las 2 primeras" k-ignorado-dedup
+caso "recall: k sin validar"      recall_rank.py $RO $ROT "K=0: igual que apagada" k-sin-validar
+caso "recall: pie sin pasar"      recall.sh $RO $ROT "corto: ningun renglon con el ancla" pie-sin-pasar
+caso "recall: k sin pasar"        recall.sh $RO $ROT "K=2: salen las 2 primeras" k-sin-pasar
 # F2e, learnings-migracion.py --aviso sin senales().
 caso "migracion: aviso calcula"   learnings-migracion.py m_migracion_f2e.py test-learnings-migracion.sh "--aviso: no llama a senales" aviso-calcula
 caso "migracion: estado sin senales" learnings-migracion.py m_migracion_f2e.py test-learnings-migracion.sh "--estado: si la llama, una vez" estado-sin-senales
@@ -1116,6 +1160,13 @@ caso_tools "ns: latido no limpia"      run-tests.sh m_run_tests.py test-run-test
 caso_tools "ns: sin aviso a mano"     run-tests.sh m_run_tests.py test-run-tests.sh "y dice como quitarlo a mano" sin-aviso-a-mano
 caso_tools "ns: suelta sin ns"        run-tests.sh m_run_tests.py test-run-tests.sh "al morir esperando, no borra el candado ajeno" suelta-sin-ns
 caso_tools "ns: sin latido"           run-tests.sh m_run_tests.py test-run-tests.sh "y su latido" sin-latido
+# p-63114252e4: los turnos de la cola llevan su espacio de pids.
+caso_tools "turno ns: no lo guarda" run-tests.sh m_run_tests.py test-run-tests.sh "la corrida que espera guarda su espacio de pids en su turno" turno-ns-sin-escribir
+caso_tools "turno ns: ignorado" run-tests.sh m_run_tests.py test-run-tests.sh "desde un sandbox, el turno vivo de una corrida del anfitrion sigue en la cola" turno-ns-ignorado
+caso_tools "turno ns: el del candado" run-tests.sh m_run_tests.py test-run-tests.sh "el turno vivo de una corrida de un sandbox sigue en la cola del anfitrion" turno-ns-del-candado
+caso_tools "turno ns: muerto frena" run-tests.sh m_run_tests.py test-run-tests.sh "el turno de una corrida muerta de un sandbox no frena al anfitrion" turno-ns-muerto-espera
+caso_tools "turno ns: compara hora" run-tests.sh m_run_tests.py test-run-tests.sh "y el de un sandbox con el /proc del anfitrion" turno-ns-compara-hora
+caso_tools "turno ns: vuelve vacio" run-tests.sh m_run_tests.py test-run-tests.sh "un turno borrado vuelve con su espacio de pids y su hora" turno-vuelve-vacio
 # 2026-10-28: la cola de turnos por orden de llegada y los avisos de quien espera.
 caso_tools "cola: sin cola"         run-tests.sh m_run_tests.py test-run-tests.sh "quien llego despues no toma el candado libre" sin-cola
 caso_tools "cola: muerto frena"     run-tests.sh m_run_tests.py test-run-tests.sh "el turno de una corrida muerta no frena la cola" turno-muerto-vivo

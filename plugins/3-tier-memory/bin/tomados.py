@@ -19,7 +19,9 @@ en 2 s no se hace nada) y con escritura atomica (temporal + os.replace).
 Que marca (lo mismo que cuenta `paso_ajeno.trabajo_propio`: nada desde el turno de `/checkpoint-3t`,
 tecleado o lanzado con Skill, hasta el siguiente prompt):
 - UserPromptSubmit: los ids del prompt. En un snippet `Retomamos:`, solo los de la tarea recibida
-  (`pendientes_afines.recibido(...)["recibidos"]`): los extras y `quedan N` son sugerencias. Un
+  (`pendientes_afines.recibido(...)["recibidos"]`): los extras y `quedan N` son sugerencias. Si su
+  `Tarea principal:` esta aparcada o esperando (sin fecha, o con una futura) o la lleva otra, solo
+  los del `Proximo paso`. Un
   mensaje inyectado (otra sesion, task-notification) no marca.
 - PostToolUse Bash: el id de un `pendiente.update`/`resolve` que salio bien (`paso_ajeno._trabajo_de`)
   y el que un `pendiente.add` imprime solo en su linea. Leer, grep, relate, block, window, retomar,
@@ -33,6 +35,10 @@ Viva: si `~/.claude/sessions/*.json` (archivo interno de Claude Code, no documen
 entrada con su `sessionId`, la sesion vive si ese `pid` vive. Si no la tiene (o en Windows, donde
 `os.kill(pid, 0)` no sirve para mirar), vive si su transcript o su marca se movieron en las
 ultimas 2 h. Una marca de una sesion muerta se ignora y se borra.
+
+No avisa (F4, 2.140.0): de la autora de la ficha que el snippet recibido manda leer (es un relevo: su
+marca sobre lo recibido se quita, y vuelve si lo trabaja otra vez), ni de la sesion original de un fork que
+ya no esta abierta. Un aviso que saldria dentro de un subagente espera al siguiente evento de la sesion.
 
 Limites: no ve otra maquina (el VPS); no ve una sesion que trabaja sin nombrar el id; un pid
 reutilizado por otro proceso hace pasar por viva a una sesion muerta; una sesion cerrada sin
@@ -73,16 +79,69 @@ INYECTADO_PROMPT = re.compile(r"^\s*(?:<<autonomous-loop|<system-reminder>)"
                               r"|<task-notification>")
 
 
-def _ids_prompt(prompt):
-    if not prompt or pa.INYECTADO.match(prompt) or INYECTADO_PROMPT.search(prompt):
+# La `Tarea principal:` que el propio snippet da por parada: hoy se trabaja el `Proximo paso`. F4 del plan
+# (2026-12-27): marcarla igual hacia que cada ventana diera por hecho que la otra la llevaba.
+# Con una fecha que ya llego (`esperando …, revisar <ayer>`) no esta parada: toca hoy, y se marca.
+EN_ESPERA = re.compile(r"\b(?:aparcad[oa]|esperando|l[ao] lleva)\b", re.I)
+FECHA = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+
+
+def _parada(tarea, hoy=None):
+    fechas = FECHA.findall(tarea)
+    return bool(EN_ESPERA.search(tarea)) and not (
+        fechas and max(fechas) <= (hoy or time.strftime("%Y-%m-%d")))
+
+
+def _ids_prompt(prompt, fecha=None):
+    if not prompt or _inyectado(prompt):
         return set()
     if "Retomamos:" in prompt:
         try:
             import pendientes_afines as af
+            hoy = {i for i in af.recibido(prompt)["hoy"] if ID_PEND.fullmatch(i)}
+            if hoy and _parada(af.campo(prompt, "tarea principal:") or "", fecha):
+                return hoy
             return {i for i in af.recibido(prompt)["recibidos"] if ID_PEND.fullmatch(i)}
         except Exception:
             return set()
     return set(ID_PEND.findall(prompt))
+
+
+def _inyectado(prompt):
+    return bool(pa.INYECTADO.match(prompt) or INYECTADO_PROMPT.search(prompt))
+
+
+def _autor_ficha(prompt, memorias):
+    """La sesion que escribio la ficha que un snippet `Retomamos:` manda leer (su `session_id`), o "".
+    Quien recibe ese snippet la releva: la marca de la autora sobre lo recibido ya no vale. Repetido
+    sobre los 122 avisos de F4 (2026-12-27): 10 cumplen esto, los 10 falsos."""
+    if "Retomamos:" not in prompt or _inyectado(prompt):
+        return ""
+    try:
+        import pendientes_afines as af
+        slug = os.path.basename(af.recibido(prompt)["retoma"] or "")
+        for m in memorias if slug else ():
+            ruta = os.path.join(m, "sessions", slug + ".md")
+            if os.path.isfile(ruta):
+                with open(ruta, encoding="utf-8") as f:
+                    return str(af.frontmatter(f.read()).get("session_id") or "").strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _padre_fork(transcript, sesiones):
+    """La sesion de la que esta es un fork (`forkedFrom` en sus primeros registros), o "". Solo si la
+    original no sigue abierta por su cuenta: entonces si es otra ventana."""
+    try:
+        with open(transcript, encoding="utf-8", errors="replace") as f:
+            for _, linea in zip(range(50), f):
+                if '"forkedFrom"' in linea:
+                    padre = str((json.loads(linea).get("forkedFrom") or {}).get("sessionId") or "")
+                    return "" if padre in sesiones and _pid_vivo(sesiones[padre][0]) else padre
+    except Exception:
+        pass
+    return ""
 
 
 # El turno de cierre: `/checkpoint-3t` tecleado (el prompt, o su etiqueta <command-name>) o lanzado
@@ -258,7 +317,19 @@ def _guardar(ruta, datos):
 # --- Avisos -------------------------------------------------------------------------------------
 
 def _hora(t):
-    return time.strftime("%H:%M", time.localtime(float(t)))
+    """`HH:MM`, y con ` del DD/MM` si no es de hoy: medido el 2026-12-27 (F4), 19 de 122 avisos
+    nombraban una marca de otro dia y la hora sola parecia de hoy."""
+    d = time.localtime(float(t))
+    hoy = time.localtime()
+    return time.strftime("%H:%M" if d[:3] == hoy[:3] else "%H:%M del %d/%m", d)
+
+
+def _con_nombre_actual(otra, sesiones):
+    """La marca con el nombre que la ventana tiene AHORA. El de la marca es el de cuando la puso, y
+    Claude Code renombra la sesion despues (`proyecto-dc` pasa a un titulo): quien preguntaba por el
+    nombre viejo no la encontraba y la daba por muerta estando viva (F4, 2026-12-27)."""
+    actual = sesiones.get(str(otra.get("sesion")), (0, ""))[1]
+    return dict(otra, nombre=actual) if actual else otra
 
 
 def aviso_llega(i, otra):
@@ -297,12 +368,12 @@ def aviso_paso(i, otra):
                _hora(otra.get("ultimo") or 0)))
 
 
-def consulta(ids, sid, ruta, dir_sesiones, ahora=None):
-    """Step 8a2 (p-f6e7be7f35): avisos para los `ids` del `Proximo paso` que OTRA sesion viva tiene
-    marcados. Solo lee: no toma el candado ni escribe (el archivo se reemplaza entero con
-    os.replace, asi que se lee completo o el anterior). Sin `sid` no consulta: sin saber cual es la
-    propia, la marca de la sesion que cierra saldria como si fuera de otra. Falla abierto: un error
-    devuelve []. Solo avisa; la eleccion del paso no cambia."""
+def ocupantes(ids, sid, ruta, dir_sesiones, ahora=None):
+    """[(id, marca)] de los `ids` que OTRA sesion viva tiene marcados. Solo lee: no toma el candado
+    ni escribe (el archivo se reemplaza entero con os.replace, asi que se lee completo o el
+    anterior). Sin `sid` no consulta: sin saber cual es la propia, la marca de la sesion que cierra
+    saldria como si fuera de otra. Falla abierto: un error devuelve []. La usan el aviso del Step
+    8a2 y `snippet.hilo` de checkpoint-audit.py, para que los dos digan lo mismo."""
     if not sid or not ids:
         return []
     try:
@@ -310,24 +381,36 @@ def consulta(ids, sid, ruta, dir_sesiones, ahora=None):
         marcas = _cargar(ruta)
         cerradas = _cargar_cerradas(ruta)
         sesiones = leer_sesiones(dir_sesiones)
-        avisos = []
+        # El transcript de la sesion que cierra vive junto a `.tomados.json`.
+        padre = _padre_fork(os.path.join(os.path.dirname(ruta), sid + ".jsonl"), sesiones)
+        hay = []
         for i in ids:
             for otra in marcas.get(i, []):
                 s = str(otra.get("sesion"))
                 if s == sid or s in cerradas or not viva(otra, sesiones, ahora):
                     continue
-                avisos.append(aviso_paso(i, otra))
-        return avisos
+                if s == padre:
+                    continue
+                hay.append((i, _con_nombre_actual(otra, sesiones)))
+        return hay
     except Exception:
         return []
 
 
-def procesar(datos, ruta, dir_sesiones, ahora=None):
+def consulta(ids, sid, ruta, dir_sesiones, ahora=None):
+    """Step 8a2 (p-f6e7be7f35): un aviso por cada marca de `ocupantes` sobre los `ids` del `Proximo
+    paso`. Solo avisa; la eleccion del paso no cambia."""
+    return [aviso_paso(i, otra) for i, otra in ocupantes(ids, sid, ruta, dir_sesiones, ahora)]
+
+
+def procesar(datos, ruta, dir_sesiones, ahora=None, memorias=()):
     """Aplica el evento del hook a la marca y devuelve las lineas de aviso para esta sesion."""
     sid = str(datos.get("session_id") or "")
     if not sid:
         return []
     ids, quitar = eventos(datos)
+    prompt = str(datos.get("prompt") or "") if datos.get("hook_event_name") == "UserPromptSubmit" else ""
+    autora = _autor_ficha(prompt, memorias) if ids else ""
     ahora = ahora if ahora is not None else time.time()
 
     def paso():
@@ -350,7 +433,9 @@ def procesar(datos, ruta, dir_sesiones, ahora=None):
             ids = set()  # turno de /checkpoint-3t
             cerradas[sid] = ahora
             cambia_cerradas = True
-        elif datos.get("hook_event_name") == "UserPromptSubmit" and sid in cerradas:
+        elif prompt and not _inyectado(prompt) and sid in cerradas:
+            # Un mensaje de otra sesion o una task-notification a mitad del cierre no la reabre: lo que
+            # hace despues sigue siendo ordenar (F4: 6 avisos falsos de un update del propio cierre).
             del cerradas[sid]
             cambia_cerradas = True
         elif sid in cerradas:
@@ -364,13 +449,16 @@ def procesar(datos, ruta, dir_sesiones, ahora=None):
             return []
         sesiones = leer_sesiones(dir_sesiones)
         nombre = (sesiones.get(sid, (0, ""))[1]) or sid[:8]
+        padre = _padre_fork(datos.get("transcript_path") or "", sesiones)
         antes = json.dumps(marcas, sort_keys=True)
         # Fuera las marcas de sesiones muertas (la propia esta viva: es la que corre el hook).
         vivas = {}
         for i, lista in marcas.items():
             quedan = [e for e in lista if e["sesion"] == sid or viva(e, sesiones, ahora)]
             if quitar:
-                quedan = [e for e in quedan if e["sesion"] != sid]
+                quedan = [e for e in quedan if e["sesion"] not in (sid, padre)]
+            if i in ids and autora and autora != sid:
+                quedan = [e for e in quedan if e["sesion"] != autora]  # relevo
             if quedan:
                 vivas[i] = quedan
         marcas = vivas
@@ -384,14 +472,19 @@ def procesar(datos, ruta, dir_sesiones, ahora=None):
                 mia["ultimo"] = ahora
                 mia["nombre"] = nombre
         avisos = []
-        for i in sorted(marcas):
+        # Dentro de un subagente el aviso iria a su transcripcion y la sesion no lo veria: se deja para
+        # el siguiente evento de la sesion (`agent_id` solo viene en los hooks de un subagente).
+        for i in sorted(marcas) if not datos.get("agent_id") else ():
             mia = next((e for e in marcas[i] if e["sesion"] == sid), None)
             if mia is None:
                 continue
             for otra in marcas[i]:
                 if otra["sesion"] == sid or otra["sesion"] in mia.get("avisados", []):
                     continue
+                if otra["sesion"] == padre:
+                    continue
                 mia.setdefault("avisados", []).append(otra["sesion"])
+                otra = _con_nombre_actual(otra, sesiones)
                 if float(otra.get("desde") or 0) <= float(mia.get("desde") or 0):
                     avisos.append(aviso_llega(i, otra))
                 else:
@@ -411,7 +504,7 @@ def main():
         ruta = sys.argv[1]
         dir_sesiones = sys.argv[2]
         ahora = float(os.environ["THREET_TOMADOS_AHORA"]) if os.environ.get("THREET_TOMADOS_AHORA") else None
-        avisos = procesar(datos, ruta, dir_sesiones, ahora)
+        avisos = procesar(datos, ruta, dir_sesiones, ahora, sys.argv[3:])
     except Exception:
         return
     if not avisos:

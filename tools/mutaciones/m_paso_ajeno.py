@@ -27,6 +27,12 @@ M = {
     "ajeno-extras-cuentan": [("                    if paso_recibido is not None and k == primero and i not in paso_recibido:",
                               "                    if False:")],
     "audit-no-bloquea": [("            bloquea = fecha_ficha >= DESDE_PASO_PROPIO", "            bloquea = False")],
+    # p-f82fc04951: en otras_ventanas un Edit/Write cuenta solo por su ruta, y no si es un temporal.
+    "otras-cita-cuenta": [('                    if "file_path" in inp or "notebook_path" in inp:', "                    if False:")],
+    "otras-temporal-cuenta": [('                        s = "" if _es_temporal(s) else s', "                        pass")],
+    # F4 de plan-tomado-por: lo que avisa 8a2 no se exige de paso.
+    "hilo-exige-tomado": [('            ocupados |= _tomados_por_otra([p["id"] for p in orden], texto, memory_dir)',
+                           "            pass")],
     "hilo-exige-ocupado": [('            orden = [p for p in orden if p["id"] not in ocupados]', "            pass")],
     "audit-hilo-no-libra": [("for i in ids_paso if propio and not propio[i][0] and i not in del_hilo]",
                              "for i in ids_paso if propio and not propio[i][0]]")],
@@ -36,8 +42,14 @@ M = {
     "audit-sin-otra-ventana": [("            if choques:", "            if False:")],
     # checkpoint-close-guard.sh
     "guard-sin-ajeno": [("        if avisos_ajeno:", "        if False:")],
-    "guard-sin-transcript": [('                           + (["--transcript", tpath] if tpath else []),',
-                              "                           + [],")],
+    "guard-sin-transcript": [('                   + (["--transcript", tpath] if tpath else []), 60)',
+                              "                   + [], 60)")],
+    # 2.136.1: el recorrido rapido y el plazo del hook.
+    "ajeno-convierte-todo": [("                        or marca.search(cruda)):", "                        or True):")],
+    "ajeno-cierre-no-acaba": [("(cierre and b'\"user\"' in cruda)", "False")],
+    "guard-sin-plazo": [("    queda = max(1.0, min(tope, PLAZO_S - (time.monotonic() - _INICIO_RELOJ)))", "    queda = tope")],
+    "guard-calla-sin-tiempo": [("        if sin_tiempo:", "        if False:")],
+    "guard-olvida-lento": [("            return [SIN_SALIDA] if pide_igual else []", "            return []")],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""

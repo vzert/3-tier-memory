@@ -31,5 +31,6 @@ case "$_HOOK_INPUT" in
 esac
 
 mkdir -p "$(dirname "$MARCAS")" 2>/dev/null || exit 0
-printf '%s' "$_HOOK_INPUT" | python3 -I "$(dirname "$0")/tomados.py" "$MARCAS" "$HOME/.claude/sessions" 2>/dev/null
+printf '%s' "$_HOOK_INPUT" | python3 -I "$(dirname "$0")/tomados.py" "$MARCAS" "$HOME/.claude/sessions" \
+  "$MEMORY_PROJECT_DIR/memory" "$HOME/.claude/projects/$ENCODED/memory" 2>/dev/null
 exit 0

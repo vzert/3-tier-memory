@@ -32,6 +32,21 @@ M = {
     "checkpoint-marca": [("        elif cierre:", "        elif False:")],
     # un mensaje de otra sesion o de un subagente que no va al principio del prompt marca (revisor externo)
     "envuelto-marca": [("INYECTADO_PROMPT.search(prompt)", "INYECTADO_PROMPT.match(prompt)")],
+    # una `Tarea principal:` aparcada o en espera marca igual que el paso
+    "aparcada-marca": [("            if hoy and _parada(af.campo(prompt, \"tarea principal:\") or \"\", fecha):",
+                        "            if False:")],
+    # una aparcada cuya fecha ya llego se da por parada
+    "vencida-parada": [("        fechas and max(fechas) <= (hoy or time.strftime(\"%Y-%m-%d\")))", "        False)")],
+    # F4, 2.140.0
+    "relevo-avisa": [("            if i in ids and autora and autora != sid:", "            if False:")],
+    "inyectado-reabre": [("        elif prompt and not _inyectado(prompt) and sid in cerradas:",
+                          "        elif prompt and sid in cerradas:")],
+    "fork-avisa": [("                if otra[\"sesion\"] == padre:", "                if False:")],
+    "fork-abierta-calla": [("                    return \"\" if padre in sesiones and _pid_vivo(sesiones[padre][0]) else padre",
+                            "                    return padre")],
+    "fork-no-quita": [("if e[\"sesion\"] not in (sid, padre)]", "if e[\"sesion\"] != sid]")],
+    "subagente-avisa": [("        for i in sorted(marcas) if not datos.get(\"agent_id\") else ():",
+                         "        for i in sorted(marcas):")],
     # los extras de un snippet marcan
     "extras-marcan": [("            return {i for i in af.recibido(prompt)[\"recibidos\"] if ID_PEND.fullmatch(i)}",
                        "            return set(ID_PEND.findall(prompt))")],

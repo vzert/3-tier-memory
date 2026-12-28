@@ -19,6 +19,13 @@ M = {
     # una sesion que ya cerro con session.add avisa
     "cerrada-avisa": [("if s == sid or s in cerradas or not viva(otra, sesiones, ahora):",
                        "if s == sid or not viva(otra, sesiones, ahora):")],
+    # el aviso usa el nombre viejo de la marca, no el que la ventana tiene ahora
+    "nombre-viejo": [("    return dict(otra, nombre=actual) if actual else otra", "    return otra")],
+    # la hora de una marca de otro dia sale sin su fecha
+    "hora-sin-dia": [("    return time.strftime(\"%H:%M\" if d[:3] == hoy[:3] else \"%H:%M del %d/%m\", d)",
+                      "    return time.strftime(\"%H:%M\", d)")],
+    # la original de un fork, ya cerrada, avisa
+    "fork-original-avisa": [("                if s == padre:", "                if False:")],
     # sin session_id consulta igual (y la marca propia saldria como de otra)
     "sin-sid-consulta": [("    if not sid or not ids:", "    if not ids:")],
     # modelo B: la ruta no es la que escribe el hook

@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.134.2] - 2026-12-23
+## [2.142.0] - 2026-12-28
 El README decia que Claude Code solo deja prender o apagar la compactacion automatica. Ya no es
 asi: el tamano se elige con `/autocompact`, el ajuste `autoCompactWindow` o la variable
 `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (al menos 100000 tokens, o `auto`). Visto en los textos de
@@ -10,6 +10,216 @@ Claude Code 2.1.355.
 - `README.md`, "Checkpoint reminder fires too early": nombra las tres formas de elegir el tamano;
   apagarla sigue como opcion.
 - `bin/context-nudge.sh`: el comentario de cabecera dice lo mismo. No cambia el comportamiento.
+
+## [2.141.0] - 2026-12-27
+Solo pruebas: el comportamiento del plugin no cambia.
+
+### Tests
+- `test-checkpoint-close-guard.sh` exige `--cierre` en el comando que pide `checkpoint-close-guard.sh`
+  cuando Step 8b corrio y el hook no reconoce la ficha. Antes ninguna prueba notaba si se quitaba.
+  Mutacion nueva `guard-8b-sin-cierre` en `m_capas_cierre.py` (p-ced521872b).
+
+## [2.140.0] - 2026-12-27
+El aviso «tomado por» deja de salir en los falsos que 2.139.0 no cubria (F4 de su plan).
+
+### Fixed
+- Un mensaje de otra sesion o una task-notification a mitad de `/checkpoint-3t` reabria la sesion, y los
+  `pendiente.update` del propio cierre la marcaban. Ya no la reabre.
+- Un aviso que salia dentro de un subagente no llegaba a la sesion y quedaba como dado. Ahora espera al
+  siguiente evento de la sesion.
+
+### Changed
+- Relevo: si el snippet recibido manda leer la ficha que escribio la otra ventana, no avisa de ella y le
+  quita la marca sobre lo recibido. Si esa ventana lo vuelve a trabajar, se avisa.
+- Fork: no avisa de la sesion original si ya no esta abierta, y el cierre del fork quita sus marcas.
+
+### Tests
+- Secciones nuevas en `test-tomado-por.sh` y `test-step8-tomados.sh`; 7 mutaciones nuevas.
+
+## [2.139.0] - 2026-12-27
+Ajustes al aviso «tomado por», tras medirlo en uso real del 2026-12-13 al 2026-12-27 (F4 de su plan):
+122 avisos, 72 ciertos, 45 falsos y 5 dudosos; 24 veces una sesion cambio lo que iba a hacer.
+
+### Fixed
+- `checkpoint-audit.py`, `snippet.hilo`: lo que otra ventana viva tiene marcado en `.tomados.json` ya no
+  se exige de paso. El Step 8a2 pedia `Lo lleva otra sesión — …` y la auditoria lo rechazaba: salio en
+  los 12 cierres medidos con aviso de 8a2, y 4 volvieron a poner de paso lo que llevaba otra ventana.
+- `tomados.py`: el aviso nombra la ventana como se llama ahora, no como se llamaba al marcar. Con el
+  nombre viejo, quien preguntaba no la encontraba y la daba por cerrada.
+- `tomados.py`: la hora de una marca de otro dia lleva su fecha (`09:07 del 13/12`).
+
+### Changed
+- Un snippet cuya `Tarea principal:` esta aparcada o esperando (sin fecha, o con una futura) o la lleva
+  otra sesion marca solo los ids del `Proximo paso`. Repetido sobre los 122 avisos: quita 14, de ellos
+  5 falsos, 1 dudoso y 8 ciertos; en 4 de esos 8 el choque lo sigue avisando el id del paso.
+- `paso_ajeno.otras_ventanas`: un Edit/Write de la otra ventana cuenta solo si el id va en la ruta y no
+  es un temporal, como `trabajo_propio` desde 2.77.0. Un Bash cuenta igual que antes.
+
+### Tests
+- `test-tomado-por.sh`: una comprobacion por cada causa de «lo que no marca», y snippets con
+  `Tarea principal:` en seis estados. Casos nuevos en `test-step8-tomados.sh`,
+  `test-hilo-propio.sh` y `test-paso-ajeno.sh`; 7 mutaciones nuevas.
+
+## [2.138.0] - 2026-12-27
+`/checkpoint-3t` ya no empuja a dejar para despues trabajo que cabe en la sesion, y los textos del
+plugin ya no ofrecen `/checkpoint-3t` como cierre de cada tarea. Origen: en otra instalacion el
+agente recomendaba guardar casi siempre y hacer ahora casi nunca, y muchas respuestas terminaban
+ofreciendo «¿Corro /checkpoint-3t?» a mitad de la sesion (decisiones d219, d222, d224).
+
+### Changed
+- Step 3b: la condicion 2 de `Hacerlo ahora` es «ninguno de los bloqueos validos, comprobado», con
+  la lista en la plantilla (espera a otra persona o equipo; espera de tiempo; aprobacion de
+  produccion no dada; permiso o clasificador ya negado en la sesion). La condicion 3 pasa de «Es
+  chico: minutos» a «Cabe en esta sesion»; si es grande, la pregunta dice cuanto y ofrece `Hacerlo
+  ahora` igual. `Hacerlo ahora` es la recomendacion por defecto; `Guardar` solo con razon
+  comprobada. Construir (escribir, probar, PR) se separa de aplicar a produccion. Una decision que
+  el usuario puede tomar en el mismo modal se ofrece ahora. `Ninguno` es correcto si la sesion
+  termino todo lo accionable.
+- La linea `decision: guardado` de `## Candidatos a pendiente` lleva `_razon: <…>_`, tambien cuando
+  `Hacerlo ahora` no se pudo terminar (`_razon: no se pudo hacer ahora: <motivo>_`).
+- `migrate.md` ya no termina ofreciendo `/checkpoint-3t`.
+- Los `corrige` de `snippet.ninguno_defecto` y `snippet.ninguno_plan_activo` dicen primero «si cabe
+  en esta sesion sin bloqueo, hazlo ahora».
+- `context-nudge.sh`, `pre-compact.sh` y el protocolo de `session-start.sh` dicen que el contexto se
+  resume solo y que `/checkpoint-3t` se usa cuando el usuario lo pide o se va, no al terminar cada
+  tarea ni con trabajo sin bloqueo comprobado. `pre-compact.sh` ya no invita a correrlo antes de
+  compactar.
+- El puente (`setup-memory.md`, `migrate.md`) lleva la regla del bloqueo, y su linea de
+  `## Checkpoint` dice cuando no ofrecer `/checkpoint-3t`. `update-puente.py` pone al dia esa linea
+  en los puentes ya instalados si esta exacta (copia `MEMORY.md.pre-2.138.0`); una editada a mano
+  no se toca. `update-puente.py` imprime debajo de `ACTUALIZADO` una linea `SUST <etiqueta> <copia>`
+  por sustitucion aplicada, y `session-start.sh` avisa solo de lo que cambio y nombra la copia que
+  de verdad dejo.
+
+### Added
+- `checkpoint-audit.py`: aviso `pendientes.guardado_sin_razon` (POR-DISENO, no bloquea) para un
+  pendiente nacido en la sesion cuya linea `guardado` no trae `_razon:`; fichas desde 2026-12-13.
+
+### Tests
+- `test-guardado-razon.sh` (nuevo) y `test-update-puente.sh` seccion 5; mutaciones nuevas en
+  `m_capas_cierre.py` y `m_tier2_limites.py` (y las del puente siguen la linea movida).
+
+## [2.137.1] - 2026-12-27
+Dos suites en rojo en `platforms` (macOS y Windows).
+
+### Fixed
+- `checkpoint-close-guard.sh` lee como UTF-8 la salida de los scripts que corre. En Windows Python la
+  leia como cp1252, que no puede con los emojis del cierre.
+- `rule-reinject-count.sh`, `rule-reinject-nudge.sh` y `recall-dedup.sh`: un id de sesion con acentos
+  da el mismo nombre de archivo en macOS que en Linux (`LC_ALL=C tr`).
+
+### Tests
+- `test-checkpoint-close-guard.sh`: un caso leia la salida sin UTF-8 y en Windows cortaba la suite;
+  los casos de detras no corrian alli.
+
+## [2.137.0] - 2026-12-26
+Dos opciones para acortar los recordatorios de memoria de cada mensaje. Apagadas por defecto: sin
+las variables, la salida es la misma de antes.
+
+### Added
+- `THREET_RECALL_PIE=corto`: quita el renglon «↳ si ya no es cierta» de cada regla y cambia la orden
+  final por una linea que manda a `/save-learning`. No cambia que reglas salen. Costo: el agente ya
+  no tiene la orden de retirar delante.
+- `THREET_RECALL_K=1|2|3`: cuantas unidades salen, en vez de 4. Menos unidades pueden dejar fuera la
+  que hacia falta. Medido con 15 casos reales de una instalacion: la regla esperada sale en 7 con 4
+  y en 5 con 2 o con 3. Muestra chica: midelo con `tools/recall-bench` antes de bajarlo.
+- `/save-learning` explica como retirar una regla con `learning.retire`; antes solo lo nombraba.
+
+### Tests
+- `test-recall-opciones.sh` y siete mutaciones en `m_recall_opciones.py`.
+
+## [2.136.1] - 2026-12-26
+El cierre de `/checkpoint-3t` volvia a quedar sin snippet en un proyecto con muchas ventanas. El hook
+de cierre tiene 60 s; con 46 transcripts activos (640 MB) sus scripts tardaban mas, Claude Code lo
+cortaba y nadie avisaba: 8 cortes el 2026-12-26, ninguno antes.
+
+### Fixed
+- `paso_ajeno.otras_ventanas`: ya no convierte de JSON cada linea de cada transcript activo, solo las
+  que pueden contar. Medido en transcripts reales: de 23-27 s a 4-5 s por llamada, con el mismo resultado en
+  240 comparaciones de id.
+- `checkpoint-close-guard.sh`: los scripts que corre comparten un plazo de 40 s. Si uno no termina, el
+  hook pide el cierre igual y dice que quedo sin revisar.
+
+### Tests
+- `test-paso-ajeno.sh` cuenta las lineas convertidas; `test-checkpoint-close-guard.sh` corre el hook
+  con un script lento. Cinco mutaciones nuevas en `m_paso_ajeno.py`.
+
+## [2.136.0] - 2026-12-24
+El hook de cierre ya no frena a mitad del trabajo por cerrar un pendiente que la ficha cita. Caso
+real de otro proyecto (2026-12-13): el agente retomaba desde su propia ficha, cerro con
+`journal-emit.py` el pendiente del `Proximo paso` al terminarlo, sin `/checkpoint-3t` en el turno,
+y el hook le exigio «N problemas del cierre … antes de terminar» (decisiones d225, d226).
+
+### Changed
+- `checkpoint-close-guard.sh`: cerrar, caducar o bloquear un pendiente que cita el `## Como retomar`
+  de una ficha de esta sesion solo dispara la revision del cierre si el turno corrio
+  `/checkpoint-3t` o ya disparaba por otra causa. Si no, deja un aviso de una linea
+  (`systemMessage`, no bloquea): «<ficha> cita p-…, que ya cambiaste de estado (cerrado, caducado
+  o bloqueado); actualiza su «Como retomar» en tu proximo /checkpoint-3t». El aviso de trabajo tras el checkpoint (H6) bloquea y tiene
+  prioridad. Limite: el `systemMessage` lo ve la persona, no el agente.
+- Cuando el hook bloquea sin `/checkpoint-3t` en el turno, su texto dice «y luego sigue con tu
+  tarea» en lugar de «antes de terminar».
+- `checkpoint-3t-step8.md` explica la regla nueva.
+
+### Tests
+- `test-checkpoint-close-guard.sh`: los casos de 2.33.1/2.36.0 pasan a esperar el aviso sin bloqueo;
+  caso nuevo: el mismo cierre dentro de un `/checkpoint-3t` sigue bloqueando; mutaciones nuevas en
+  `m_capas_cierre.py` y `m_guard_una_vez.py` sigue la linea cambiada.
+
+## [2.135.1] - 2026-12-23
+El plugin no cambia de conducta; cambia `tools/run-tests.sh`, el que corre todas las suites.
+
+### Fixed
+- `tools/run-tests.sh`: una corrida dentro de un sandbox ya no borra de la cola el turno vivo de una
+  corrida del anfitrion (`p-63114252e4`, limite escrito en el PR #132). Cada turno guarda, como el
+  candado, el espacio de pids de quien lo saco (`ns`), y se juzga con la misma regla:
+  - Desde el anfitrion, un turno de un sandbox se busca en `/proc` por su espacio y su pid de dentro:
+    si esta, sigue en la cola; si no, se borra. Antes el turno de un sandbox muerto podia quedarse.
+  - Desde un sandbox, un turno de otro espacio, o sin `ns` (de una version vieja), va delante y no se
+    borra nunca. Con el candado libre se salta tras `RUN_TESTS_COLA_PACIENCIA` vueltas, como a uno
+    parado.
+  - Un turno que alguien borro vuelve con su espacio y su hora; antes volvia vacio.
+
+### Tests
+- `tools/test-run-tests.sh`: lector en un sandbox con un turno vivo del anfitrion (con y sin `ns`),
+  lector en el anfitrion con turnos de dos sandboxes (con `/proc` propio y con el del anfitrion), vivos
+  y muertos. Con el `run-tests.sh` de 2.134.1 caen 8 asertos.
+- `tools/mutation-check.sh`: seis mutaciones nuevas; «cola: muerto frena» apunta a la linea nueva.
+
+### Limites
+- Una corrida de una version vieja dentro de un sandbox sigue borrando turnos del anfitrion; el dueno
+  vivo vuelve a crear el suyo en la vuelta siguiente, con su misma llegada.
+- Si solo hay corridas dentro de sandboxes, el turno de un sandbox muerto lo salta cada una tras su
+  paciencia (30 vueltas); lo borra la siguiente corrida del anfitrion.
+
+## [2.135.0] - 2026-12-23
+Un prompt de retomar de OTRO hilo ya no sale al final del turno como si la sesion hubiera cerrado.
+En la sesion f4583cc3 (otro proyecto, 2026-12-09) el agente imprimio con `print-como-retomar.py | head -5`
+la ficha de traspaso de otro hilo, solo para revisarla. El hook de cierre vio el snippet en la
+salida de la herramienta, no en la respuesta, y bloqueo el turno hasta que el agente lo pego al
+final con la cabecera «🔁 Siguiente sesión — copia y pega». el usuario lee esa cabecera como «este
+agente termino»: cerro la sesion con su fase 5 abierta (decisiones d141-d144).
+
+### Fixed
+- `checkpoint-close-guard.sh` ya no exige pegar el snippet de una ficha con `status: traspaso` en
+  el frontmatter, ni el de una ficha sellada con el `session_id` de otra sesion. Una ficha sin sello
+  sigue contando: no se sabe de quien es.
+- `print-como-retomar.py` elige la cabecera por modo: `🔁 Siguiente sesión — copia y pega:` solo con
+  `--cierre`; sin el, `📋 Prompt de retomar (consulta) — esta sesión sigue abierta:`; una ficha de
+  traspaso siempre `↪️ Prompt de OTRO hilo (traspaso) — esta sesión sigue abierta, no la cierres:`.
+  La forma de una linea: `🔁 Como retomar:` solo con `--cierre`; si no, `📋 Prompt de retomar
+  (consulta; esta sesión sigue abierta):` o `↪️ Prompt de OTRO hilo (traspaso; …):`. Fuera del
+  cierre ninguna forma dice «Como retomar» ni «Siguiente sesión»: el supervisor lookout
+  (`retomar.py`) toma esas frases como el bloque de cierre del agente y con el jubila o releva la
+  pestaña. La palabra de estado sigue justo tras los dos puntos.
+- Step 8b de `/checkpoint-3t` corre el script con `--cierre`. El hook recalcula el snippet con el
+  mismo modo (con `--cierre` solo en un turno de `/checkpoint-3t`) y lo pide asi en su aviso.
+
+### Tests
+- `test-print-como-retomar.sh` seccion G: los tres modos, traspaso en una linea, `status:` fuera
+  del frontmatter no cuenta.
+- `test-checkpoint-close-guard.sh`: el incidente (no bloquea), la misma ficha sin traspaso (bloquea),
+  ficha sellada con esta sesion (bloquea) y con otra (no bloquea), y el modo que pide el aviso.
 
 ## [2.134.1] - 2026-12-23
 `/checkpoint-3t` dice cuando poner hora en `_revisar`. La hora se acepta desde 2.123.0, pero la
@@ -750,7 +960,7 @@ otra sesion).
   linea va aparte y sangrada, asi que la plantilla sigue agrupando los motivos igual.
   `/migrar-tier2-3t` explica como usarla.
 - `test-learning-patch.sh` seccion 9, `test-migrar-tier2.sh` seccion 10 (de punta a punta y sin
-  nada fuera de banda) y 6 mutaciones nuevas en `m_learning_patch.py` y `m_migrar_tier2.py`.
+  nada fuera de banda) y 7 mutaciones nuevas en `m_learning_patch.py` y `m_migrar_tier2.py`.
 
 ## [2.77.0] - 2026-12-05
 `hilo_trabajados` (lo que la sesion trabajo, `paso_ajeno.trabajo_propio`) ya no cuenta un pendiente
@@ -1756,7 +1966,7 @@ mismo plan, y B se apago para todo el grupo.
 ### Added
 - Pruebas: 12 asertos nuevos en `test-aviso-hilo-sin-reconciliar.sh` (26 en total), con el par real: un
   hermano actualizado y otro id nombrado sin tocar, en plan, ficha ajena, handoff y Bash. Ids inventados.
-- 6 mutaciones nuevas en `tools/mutaciones/m_avisos_pendiente.py`.
+- 7 mutaciones nuevas en `tools/mutaciones/m_avisos_pendiente.py`.
 
 ## [2.64.2] - 2026-10-26
 Origen: p-6ba77d2ea4. 2.63.47 cambio el puente solo para proyectos nuevos; los ya instalados seguian

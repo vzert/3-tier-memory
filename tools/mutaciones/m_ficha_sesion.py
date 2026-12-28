@@ -25,7 +25,7 @@ M = {
         ('    fichas_sesion.extend(escritas_por_bash(_v) if _tipo == "bash" else [_v])',
          '    fichas_sesion.extend([] if _tipo == "bash" else [_v])')],
     "sin-sello-ignorado": [
-        ("        or next((f for f in _propias if sin_sello_con_retomar(f)), None)", "        or None")],
+        ("        or next((f for f in _propias if sin_sello_con_retomar(f) and not ajena_o_traspaso(f)), None)", "        or None")],
     "sin-sello-sin-retomar": [
         ('    return not re.search(r"(?m)^session_id:", texto[:2000]) and seccion(texto, "Como retomar") is not None',
          '    return not re.search(r"(?m)^session_id:", texto[:2000])')],

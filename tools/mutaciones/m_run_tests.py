@@ -75,8 +75,8 @@ M = {
     "sin-cola": [
         ('  [ -n "$TURNO" ] || return 0', '  return 0')],
     "turno-muerto-vivo": [
-        ('    if ! candado_vivo "$pid" || turno_reusado "$t" "$pid"; then',
-         '    if turno_reusado "$t" "$pid"; then')],
+        ('    if [ "$rc" = 1 ] || { [ "$rc" = 0 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; }; then',
+         '    if [ "$rc" = 1 ] || { [ "$rc" = 0 ] && turno_reusado "$t" "$aqui"; }; then')],
     "turno-reusado-vivo": [
         ('  [ -n "$ahora_t" ] && [ "$ahora_t" != "$antes" ]', '  false')],
     "turno-vivo-borrado": [
@@ -133,6 +133,21 @@ M = {
     "suelta-sin-ns": [
         ('  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] && [ "$(cat "$CANDADO/ns" 2>/dev/null)" = "$(candado_ns)" ] \\',
          '  [ "$(cat "$CANDADO/pid" 2>/dev/null)" = "$$" ] \\')],
+    # p-63114252e4: los turnos de la cola tambien llevan su espacio de pids.
+    "turno-ns-sin-escribir": [
+        ('candado_ns > "$TURNO/ns"; ', '')],
+    "turno-ns-ignorado": [
+        ('    aqui=$(candado_pid_aqui "$pid" "$t"); rc=$?', '    aqui=$pid; rc=0')],
+    "turno-ns-del-candado": [
+        ('    aqui=$(candado_pid_aqui "$pid" "$t"); rc=$?', '    aqui=$(candado_pid_aqui "$pid"); rc=$?')],
+    "turno-ns-muerto-espera": [
+        ('    if [ "$rc" = 1 ] || { [ "$rc" = 0 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; }; then',
+         '    if [ "$rc" = 0 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; then')],
+    "turno-ns-compara-hora": [
+        ('    if [ "$rc" = 1 ] || { [ "$rc" = 0 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; }; then',
+         '    if [ "$rc" = 1 ] || { [ "$rc" != 2 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; }; then')],
+    "turno-vuelve-vacio": [
+        ('mkdir "$TURNO" 2>/dev/null; turno_anota; fi', 'mkdir "$TURNO" 2>/dev/null; fi')],
     # 2026-12-22: TEST_JOBS.
     "par-pierde-fallos": [
         ('    FALLOS=$(( FALLOS + f )); TOTAL=$(( TOTAL + t ))', '    TOTAL=$(( TOTAL + t ))')],

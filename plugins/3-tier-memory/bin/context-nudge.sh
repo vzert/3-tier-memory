@@ -109,7 +109,10 @@ except OSError:
 
 pct = round(100 * usage_total / window)
 msg = (f"CONTEXTO ~{pct}% del window ({usage_total // 1000}k/{window // 1000}k tokens) — "
-       f"considera /checkpoint-3t pronto para no perder progreso de esta conversacion.")
+       f"el contexto se resume solo: no es razon para cerrar la sesion ni para dejar trabajo para "
+       f"despues. Para guardar el progreso, /checkpoint-3t cuando el usuario lo pida o se vaya; "
+       f"no lo ofrezcas mientras quede trabajo sin un bloqueo valido comprobado (espera a otra "
+       f"persona, espera de tiempo, aprobacion de produccion no dada, permiso ya negado).")
 if window == 200000:  # default/unconfigured — hint how to scale to a larger model
     msg += " (Si tu modelo es de 1M, exporta THREET_CONTEXT_WINDOW=1000000 para que el aviso no llegue prematuro.)"
 print(msg)

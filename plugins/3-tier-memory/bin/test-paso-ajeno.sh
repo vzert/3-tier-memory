@@ -95,7 +95,7 @@ if "trabajo-tras-cierre" in modos:  # cerro y luego, en un turno nuevo, volvio a
     bash("ssh host 'grep db " + ID + "'", "k3")
 if "memoria" in modos:  # en un turno normal solo edita un archivo de memory/ con el id
     r.append({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "k4",
-              "name": "Edit", "input": {"file_path": "/x/memory/_pendientes.md", "old_string": "a",
+              "name": "Edit", "input": {"file_path": "/x/memory/research/" + ID + "/notas.md", "old_string": "a",
                                         "new_string": ID}}]}})
 if "checkpoint-relate" in modos:
     u("<command-name>/checkpoint-3t</command-name>")
@@ -163,6 +163,41 @@ done
 armar; tx "$P/propia.jsonl"
 chk "el id no aparece en la sesion" "POR-DISEÑO|p-1c1c1c1c1c: no aparece en ningun comando de la sesion" \
   "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
+
+echo "== p-f82fc04951: en la otra ventana, un Edit/Write cuenta por su ruta, no por citar el id =="
+for modo in cita temporal; do
+  armar; tx "$P/propia.jsonl" checkpoint-relate; tx "$P/otra.jsonl" "$modo"
+  chk "otra ventana, $modo: no cuenta" "HECHO|" "$(estado snippet.paso_otra_ventana --transcript "$P/propia.jsonl")"
+done
+armar; tx "$P/propia.jsonl" checkpoint-relate; tx "$P/otra.jsonl" edita
+chk "otra ventana, edita la carpeta del pendiente: cuenta" "POR-DISEÑO|p-1c1c1c1c1c: otra.jsonl" \
+  "$(estado snippet.paso_otra_ventana --transcript "$P/propia.jsonl")"
+
+echo "== 2.136.1: otras_ventanas no convierte de JSON las lineas que no le sirven =="
+# Con 640 MB de ventanas activas convertirlo todo llevaba el hook de cierre a sus 60 s.
+N=$(python3 - "$BIN" "$T/rapido" <<'PY'
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+import paso_ajeno as pa
+d = os.path.join(sys.argv[2], "-demo"); os.makedirs(d)
+ID = "p-3d3d3d3d3d"
+def u(t): return {"type": "user", "message": {"content": t}}
+def b(c): return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": c}}]}}
+relleno = [b("ls"), u([{"type": "tool_result", "tool_use_id": "x", "content": "nada"}])] * 1000
+regs = [u("la lista de skills trae checkpoint-3t")] + relleno + [b("echo " + ID)]
+open(os.path.join(d, "propia.jsonl"), "w").close()
+with open(os.path.join(d, "otra.jsonl"), "w") as f:
+    f.writelines(json.dumps(x) + "\n" for x in regs)
+n, real = [0], json.loads
+def cuenta(*a, **k):
+    n[0] += 1
+    return real(*a, **k)
+pa.json.loads = cuenta
+out = pa.otras_ventanas(os.path.join(d, "propia.jsonl"), [ID])
+print(out[ID], n[0])
+PY
+)
+chk "2002 lineas, la halla y convierte solo 2" "['otra.jsonl'] 2" "$N"
 
 echo "== 3. otra ventana: lo que no cuenta =="
 armar; tx "$P/propia.jsonl" checkpoint-relate; tx "$P/otra.jsonl" mensaje

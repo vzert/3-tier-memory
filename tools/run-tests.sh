@@ -93,10 +93,10 @@ NS_RAIZ="pid:[4026531836]"
 candado_anidados() {
   grep -sH '^NSpid:' /proc/[0-9]*/status | awk -v n="$1" 'NF > 2 && $NF == n {sub(/\/status:NSpid:.*/, "", $1); print $1}'
 }
-# Pid del dueno <pid del candado> visto desde aqui, en stdout. rc 0: lo imprime. rc 1: murio. rc 2: no
-# se ve desde aqui: vive (el lado seguro: esperar, nunca robar). rc 3: lo
-# encontro por su espacio y su pid de dentro, asi que vive y es el; su hora no se compara: un dueno
-# en un sandbox con el /proc del anfitrion (codex lo permite) guarda la hora de otro proceso, la del
+# Pid del dueno visto desde aqui, en stdout: <pid guardado> [carpeta: un turno de la cola; sin ella, el
+# candado]. rc 0: lo imprime. rc 1: murio. rc 2: no se ve desde aqui: vive (el lado seguro: esperar,
+# nunca robar). rc 3: lo encontro por su espacio y su pid de dentro, asi que vive y es el; su
+# hora no se compara: un dueno en un sandbox con el /proc del anfitrion (codex lo permite) guarda la hora de otro proceso, la del
 # que en el anfitrion tiene su pid de dentro (adversario, ronda 3 de 2.114.0).
 # - Mismo espacio, o sin /proc/self/ns (macOS, Git Bash): el pid tal cual, como siempre.
 # - Desde el espacio raiz, de otro espacio: el proceso de ese espacio con ese pid de dentro; sin el,
@@ -108,8 +108,8 @@ candado_anidados() {
 #   muerto con todo su sandbox se ven igual, y robar al congelado deja dos corridas a la vez (revisor
 #   externo; decision del usuario, d214). Si murio, lo quita la siguiente corrida del anfitrion, o a mano.
 candado_pid_aqui() {
-  local suyo mio f guardada
-  suyo=$(cat "$CANDADO/ns" 2>/dev/null)
+  local suyo mio f guardada de="${2:-$CANDADO}"
+  suyo=$(cat "$de/ns" 2>/dev/null)
   mio=$(candado_ns)
   if [ -z "$mio" ] || [ "$suyo" = "$mio" ]; then echo "$1"; return 0; fi
   if [ "$mio" != "$NS_RAIZ" ]; then
@@ -121,7 +121,7 @@ candado_pid_aqui() {
     done
     return 1
   fi
-  guardada=$(cat "$CANDADO/arranque" 2>/dev/null)
+  guardada=$(cat "$de/arranque" 2>/dev/null)
   if [ -n "$guardada" ]; then
     for f in $(candado_anidados "$1"); do
       [ "$(candado_hora "${f#/proc/}")" = "$guardada" ] && { echo "${f#/proc/}"; return 0; }
@@ -202,12 +202,15 @@ candado_abandonado() {  # <pid visto, vacio si no habia> <motivo>
 # reloj puede desordenar turnos. Si no se puede sacar turno, espera como antes, sin orden.
 COLA="$CANDADO.cola"
 TURNO=""
+# Lo que dice de quien es el turno: su espacio de pids (p-63114252e4: desde el sandbox de codex, el
+# turno vivo de una corrida del anfitrion parecia muerto y se borraba) y su hora de arranque, que dice
+# si ese pid es aun quien lo saco. Los dos archivos quedan aunque no haya nada que guardar (macOS).
+turno_anota() { { candado_ns > "$TURNO/ns"; candado_hora "$$" > "$TURNO/arranque"; } 2>/dev/null; }
 candado_turno_saca() {
   TURNO="$COLA/$(printf '%010d-%010d' "$(date +%s)" "$$")"
   # Sin -p: crear la carpeta madre del candado lo haria creable donde no debe (padre inexistente).
   if { [ -d "$COLA" ] || mkdir "$COLA" 2>/dev/null; } && mkdir "$TURNO" 2>/dev/null; then
-    # Como en el candado: la hora de arranque dice si el pid de un turno es aun quien lo saco.
-    candado_hora "$$" > "$TURNO/arranque" 2>/dev/null
+    turno_anota
     return 0
   fi
   TURNO=""
@@ -224,18 +227,25 @@ turno_reusado() {
 }
 # Imprime los pids con turno vivo delante del suyo, el primero primero, cada uno seguido de un
 # espacio; nada si no tiene a nadie delante o no tiene turno. Borra los turnos muertos (kill -9
-# mientras esperaba) o con el pid reusado: si no, frenaban la cola para siempre.
+# mientras esperaba) o con el pid reusado: si no, frenaban la cola para siempre. Un turno de otro
+# espacio de pids se juzga como el candado (candado_pid_aqui): desde el anfitrion se busca su proceso;
+# desde un sandbox no se ve, y va delante sin borrarlo. Si su dueno murio, RUN_TESTS_COLA_PACIENCIA lo
+# salta y la siguiente corrida del anfitrion lo borra.
 candado_delante() {
-  local t n pid
+  local t n pid aqui rc
   [ -n "$TURNO" ] || return 0
-  [ -d "$TURNO" ] || mkdir "$TURNO" 2>/dev/null   # si alguien lo borro, vuelve con su misma llegada
+  # Si alguien lo borro (entero o a medias), vuelve con su misma llegada, su espacio y su hora.
+  if [ ! -f "$TURNO/ns" ] || [ ! -f "$TURNO/arranque" ]; then mkdir "$TURNO" 2>/dev/null; turno_anota; fi
   for t in "$COLA"/*; do
     [ "$t" = "$TURNO" ] && return 0
     [ -d "$t" ] || continue
     n=${t##*-}
     case "$n" in ''|*[!0-9]*) continue ;; esac
     pid=$(( 10#$n ))
-    if ! candado_vivo "$pid" || turno_reusado "$t" "$pid"; then rm -rf "$t" 2>/dev/null; continue; fi
+    aqui=$(candado_pid_aqui "$pid" "$t"); rc=$?
+    if [ "$rc" = 1 ] || { [ "$rc" = 0 ] && { ! candado_vivo "$aqui" || turno_reusado "$t" "$aqui"; }; }; then
+      rm -rf "$t" 2>/dev/null; continue
+    fi
     printf '%s ' "$pid"
   done
 }

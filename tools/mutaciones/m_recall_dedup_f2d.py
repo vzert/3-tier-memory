@@ -9,10 +9,10 @@ M = {
     # recall_rank.py
     "ventana-mas-uno": [("        vistos = {k: v for k, v in vistos.items() if turno - v < DEDUP_VENTANA}",
                          "        vistos = {k: v for k, v in vistos.items() if turno - v <= DEDUP_VENTANA}")],
-    "sin-filtro": [("    top = [c for c in rank(units, prompt) if dedup_clave(c[3]) not in vistos]", "    top = rank(units, prompt)")],
+    "sin-filtro": [("    top = [c for c in rank(units, prompt, k=k) if dedup_clave(c[3]) not in vistos]", "    top = rank(units, prompt, k=k)")],
     # Con reposicion (la del prototipo): entra la quinta en lugar de una callada. Medido: no ahorra bytes.
-    "con-reposicion": [("    top = [c for c in rank(units, prompt) if dedup_clave(c[3]) not in vistos]",
-                        "    top = [c for c in rank(units, prompt, k=99) if dedup_clave(c[3]) not in vistos][:4]")],
+    "con-reposicion": [("    top = [c for c in rank(units, prompt, k=k) if dedup_clave(c[3]) not in vistos]",
+                        "    top = [c for c in rank(units, prompt, k=99) if dedup_clave(c[3]) not in vistos][:k]")],
     # recall-dedup.sh
     "sin-sesion": [('  RECALL_DEDUP_ESTADO="$1/.3t-sess-$safe"', '  RECALL_DEDUP_ESTADO="$1/.3t-sess-todas"')],
     "limpia-todo": [("-name '.3t-sess-*' -type f -mtime +7 -exec rm -f {} +", "-name '.3t-sess-*' -type f -exec rm -f {} +")],

@@ -253,7 +253,7 @@ echo "== 8. print-como-retomar.py: la palabra de estado justo tras «🔁 Como r
 memoria
 for L in "$APARCADO" "$ESPERANDO" "$OTRA" "$NINGUNO"; do
   ficha "$L"
-  OUT=$(python3 "$BIN/print-como-retomar.py" "$FICHA")
+  OUT=$(python3 "$BIN/print-como-retomar.py" --cierre "$FICHA")
   case "$OUT" in "🔁 Como retomar: ${L:0:20}"*) r=si ;; *) r="$OUT" ;; esac
   chk "«${L:0:20}» sale en una linea con su palabra primera" "si" "$r"
 done

@@ -315,6 +315,16 @@ turnos() { ls "$CAND.cola" 2>/dev/null | wc -l | tr -d ' '; }
 espera_turnos() { local i=0; while [ "$(turnos)" -lt "$1" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$(( i + 1 )); done; }
 # turno <pid> <segundos>: la ruta del turno que sacaria ese pid a esa hora (epoch).
 turno() { printf '%s/%010d-%010d' "$CAND.cola" "$2" "$1"; }
+# turnofalso <pid> <segundos>: ese turno, como lo deja una corrida de hoy de esta maquina: con su hora
+# de arranque y su espacio de pids (sin el, dentro de un sandbox un turno no se juzga: se respeta).
+turnofalso() {
+  local t; t=$(turno "$1" "$2"); mkdir -p "$t"
+  bash "$R/tools/run-tests.sh" --hora-candado "$1" > "$t/arranque"
+  [ -z "$MIO" ] || echo "$MIO" > "$t/ns"
+}
+hay() { [ -d "$1" ] && echo si || echo no; }
+# espera_texto <fichero> <texto>: hasta que salga (tope 10 s).
+espera_texto() { local i=0; while ! grep -q "$2" "$1" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$(( i + 1 )); done; }
 # p-d4a09292da (2026-12-09): el sandbox de codex (bwrap --unshare-pid) comparte /tmp con el
 # anfitrion. Dentro, el pid de una corrida viva del anfitrion no existe: `kill -0` lo dio por muerto,
 # le quito el candado y dejo escrito su propio pid, 2, que en el anfitrion es kthreadd (vivo, otra
@@ -331,6 +341,22 @@ if [ -n "$MIO" ]; then
   rm -rf "$CAND" "$CAND.cola"
 else
   echo "  SKIP aqui no hay /proc/self/ns: la corrida que toma el candado guarda su espacio de pids"
+fi
+# p-63114252e4: el turno de quien espera tambien lo guarda. Y si alguien le borra el turno (una corrida
+# de antes de este cambio, desde un sandbox), al volver lo guarda otra vez.
+if [ -n "$MIO" ]; then
+  sleep 120 & duenot=$!; duenofalso "$duenot"
+  completa "$T/t0"; t0=$LANZADO; espera_turnos 1; espera_texto "$T/t0.err" 'espero a que termine'
+  chk "la corrida que espera guarda su espacio de pids en su turno" "$MIO" "$(cat "$CAND.cola"/*/ns 2>/dev/null)"
+  rm -rf "$CAND.cola"/*; i=0
+  while [ ! -s "$(echo "$CAND.cola"/*/arranque)" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$(( i + 1 )); done
+  chk "un turno borrado vuelve con su espacio de pids y su hora" "$MIO $(bash "$R/tools/run-tests.sh" --hora-candado "$t0")" \
+    "$(cat "$CAND.cola"/*/ns 2>/dev/null) $(cat "$CAND.cola"/*/arranque 2>/dev/null)"
+  kill "$t0" 2>/dev/null; termina "$t0" 10 >/dev/null
+  kill "$duenot" 2>/dev/null; wait "$duenot" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
+else
+  echo "  SKIP aqui no hay /proc/self/ns: la corrida que espera guarda su espacio de pids en su turno"
+  echo "  SKIP aqui no hay /proc/self/ns: un turno borrado vuelve con su espacio de pids y su hora"
 fi
 # ENPID_NP: igual, pero sin montar un /proc propio (dentro se ve el del anfitrion; codex lo permite).
 ENPID=""; ENPID_NP=""
@@ -353,6 +379,9 @@ if [ -z "$ENPID" ]; then
   echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox, un latido viejo de otro espacio no quita el candado"
   echo "  SKIP aqui no puedo crear otro espacio de pids: un dueno muerto con kill -9: su latido quita el candado"
   echo "  SKIP aqui no puedo crear otro espacio de pids: una corrida de otro espacio con el mismo pid, al morir esperando, no borra el candado ajeno"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox, el turno vivo de una corrida del anfitrion sigue en la cola"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: desde un sandbox, un turno sin ns sigue en la cola"
+  echo "  SKIP aqui no puedo crear otro espacio de pids: un turno que el sandbox no ve no lo frena para siempre"
 fi
 # Los casos 2-4 miran desde el anfitrion: solo valen en el espacio raiz (no dentro del sandbox de un
 # revisor, donde la implementacion no ve los otros espacios y espera, que es lo que debe hacer).
@@ -361,6 +390,8 @@ if [ -n "$ENPID" ] && [ "$MIO" != "pid:[4026531836]" ]; then
   echo "  SKIP aqui no es el espacio de pids raiz: el candado de un dueno muerto de otro espacio de pids no bloquea"
   echo "  SKIP aqui no es el espacio de pids raiz: el candado sin ns de un dueno vivo dentro de un sandbox se respeta"
   echo "  SKIP aqui no es el espacio de pids raiz: un dueno vivo en un sandbox con el /proc del anfitrion se respeta"
+  echo "  SKIP aqui no es el espacio de pids raiz: el turno vivo de una corrida de un sandbox sigue en la cola del anfitrion"
+  echo "  SKIP aqui no es el espacio de pids raiz: el turno de una corrida muerta de un sandbox no frena al anfitrion"
 fi
 if [ -n "$ENPID" ]; then
   # El pid que tiene dentro una corrida lanzada detras de un bash intermedio (3 con bwrap, 2 con
@@ -397,7 +428,9 @@ if [ -n "$ENPID" ]; then
   chk "el candado sigue siendo del dueno" "$duenons" "$(cat "$CAND/pid" 2>/dev/null)"
   # 1b. Igual, con un candado de antes de 2.114.0 (sin ns): la suite #123, robada desde codex el
   # 2026-12-11 por la primera version de este arreglo.
-  rm -f "$CAND/ns"; : > "$T/registro"
+  # Sin la cola del caso 1: su lector murio con todo su sandbox y su turno queda. Este lo respetaria mas
+  # de los 5 s, y el aserto pasaria tambien con un run-tests que roba (medido: 2 de 3 veces).
+  rm -rf "$CAND/ns" "$CAND.cola"; : > "$T/registro"
   enpid "$T/n1b" bash "$R/tools/run-tests.sh"; n1b=$LANZADO
   chk "desde un sandbox no se roba el candado sin ns de un dueno vivo: espera" "1" "$(termina_g "$n1b" 5; echo $?)"
   chk "y no corre su suite con ese candado sin ns" "" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
@@ -446,7 +479,53 @@ if [ -n "$ENPID" ]; then
   chk "un dueno muerto con kill -9: su latido quita el candado y el sandbox corre sin esperar a que envejezca" "0" "$(termina_g "$n1e" 15; echo $?)"
   chk "y corre su suite tras la muerte del dueno" "ini fin" "$(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
   rm -rf "$CAND" "$CAND.cola"
+  # 1f. La cola (p-63114252e4): una corrida del anfitrion espera su turno y otra, en un sandbox, llega
+  # detras. Dentro, el pid de la primera no existe: `kill -0` la daba por muerta y le borraba el turno.
+  # El que espera es un sleep con su hora: no vuelve a crear su turno, asi el borrado se ve.
+  sleep 120 & duenof=$!; duenofalso "$duenof"
+  sleep 120 & cola1=$!; turnofalso "$cola1" 1; tf=$(turno "$cola1" 1)
+  enpid "$T/n1f" bash "$R/tools/run-tests.sh"; n1f=$LANZADO
+  espera_texto "$T/n1f.err" 'espero a que termine'; sleep 1
+  chk "desde un sandbox, el turno vivo de una corrida del anfitrion sigue en la cola" "si" "$(hay "$tf")"
+  chk "y el del sandbox va detras" "2" "$(turnos)"
+  # Igual con un turno de antes de este cambio, sin ns.
+  mkdir -p "$tf"; bash "$R/tools/run-tests.sh" --hora-candado "$cola1" > "$tf/arranque"; rm -f "$tf/ns"; sleep 2
+  chk "desde un sandbox, un turno sin ns sigue en la cola" "si" "$(hay "$tf")"
+  termina_g "$n1f" 0 >/dev/null; rm -rf "$CAND" "$CAND.cola"
+  # 1g. Con el candado libre, un turno que no ve (vivo o muerto, no lo sabe) lo salta tras PACIENCIA
+  # vueltas, como a uno parado: no lo borra y no se queda sin fin detras.
+  turnofalso "$cola1" 1; : > "$T/registro"
+  ENPID_ENV="RUN_TESTS_COLA_PACIENCIA=5" enpid "$T/n1g" bash "$R/tools/run-tests.sh"; n1g=$LANZADO
+  chk "un turno que el sandbox no ve no lo frena para siempre" "0 ini fin" \
+    "$(termina_g "$n1g" 20; echo $?) $(tr '\n' ' ' < "$T/registro" | sed 's/ $//')"
+  chk "y lo salta sin borrarlo" "1 si" "$(grep -c 'no toma el candado libre' "$T/n1g.err") $(hay "$tf")"
+  kill "$duenof" "$cola1" 2>/dev/null; wait "$duenof" "$cola1" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
   if [ "$MIO" = "pid:[4026531836]" ]; then
+    # 1h. Al reves: quien espera vive en un sandbox; su pid de dentro, en el anfitrion, es de otro
+    # proceso (con otra hora: «reusado») o de nadie. El anfitrion lo busca por su espacio y no le borra el
+    # turno. Dos sandboxes: con /proc propio, y con el del anfitrion, donde su hora guardada es la del
+    # proceso que aqui tiene ese numero (no se compara, y muerto el sandbox tampoco lo salva).
+    # turnodentro.sh <run-tests> <cola> <segundos>: saca su turno y espera, sin volver a crearlo.
+    cat > "$T/turnodentro.sh" <<'DENTRO'
+t=$(printf '%s/%010d-%010d' "$2" "$3" "$$"); mkdir "$t"
+readlink /proc/self/ns/pid > "$t/ns"; bash "$1" --hora-candado $$ > "$t/arranque"; exec sleep 120
+DENTRO
+    sleep 120 & duenoh=$!; duenofalso "$duenoh"; mkdir -p "$CAND.cola"
+    enpid "$T/n1hp" bash -c 'bash "$@"; exit $?' _ "$T/turnodentro.sh" "$R/tools/run-tests.sh" "$CAND.cola" 1; n1hp=$LANZADO
+    ENPID_G="$ENPID"; ENPID="$ENPID_NP"
+    enpid "$T/n1hs" bash -c 'bash "$@"; exit $?' _ "$T/turnodentro.sh" "$R/tools/run-tests.sh" "$CAND.cola" 2; n1hs=$LANZADO
+    ENPID="$ENPID_G"
+    i=0; while [ "$(cat "$CAND.cola"/*/arranque 2>/dev/null | wc -l | tr -d ' ')" -lt 2 ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$(( i + 1 )); done
+    # hayde <segundos>: si sigue en la cola el turno de esa llegada.
+    hayde() { ls "$CAND.cola" 2>/dev/null | grep -q "^$(printf '%010d' "$1")-" && echo si || echo no; }
+    completa "$T/n1h"; n1h=$LANZADO; espera_texto "$T/n1h.err" 'espero a que termine'; sleep 1
+    chk "el turno vivo de una corrida de un sandbox sigue en la cola del anfitrion" "si" "$(hayde 1)"
+    chk "y el de un sandbox con el /proc del anfitrion" "si" "$(hayde 2)"
+    # Mueren con todo su sandbox: el anfitrion si lo sabe, y saca sus turnos.
+    kill -- "-$n1hp" "-$n1hs" 2>/dev/null; wait "$n1hp" "$n1hs" 2>/dev/null; sleep 1.5
+    chk "el turno de una corrida muerta de un sandbox no frena al anfitrion: lo borra" "no no 1" "$(hayde 1) $(hayde 2) $(turnos)"
+    kill "$n1h" 2>/dev/null; termina "$n1h" 10 >/dev/null
+    kill "$duenoh" 2>/dev/null; wait "$duenoh" 2>/dev/null; rm -rf "$CAND" "$CAND.cola"
     # 2. Al reves: el dueno vive dentro de un sandbox (su pid alli es pequeno); el anfitrion no lo
     # confunde con el proceso que aqui tiene ese numero.
     mkdir "$CAND"
@@ -512,7 +591,7 @@ termina "$a" 30 >/dev/null
 
 # El turno de una corrida muerta (kill -9 en la cola) no frena a las de detras.
 bash -c 'exit 0' & muerto=$!; wait "$muerto"
-mkdir -p "$(turno "$muerto" 1)"; : > "$T/registro"
+turnofalso "$muerto" 1; : > "$T/registro"
 PACIENCIA=1000; completa "$T/x"; x=$LANZADO; PACIENCIA=
 chk "el turno de una corrida muerta no frena la cola" "0" "$(termina "$x" 20; echo $?)"
 chk "y su turno se borra" "no" "$([ -e "$(turno "$muerto" 1)" ] && echo si || echo no)"
@@ -520,7 +599,7 @@ chk "y su turno se borra" "no" "$([ -e "$(turno "$muerto" 1)" ] && echo si || ec
 # Un turno vivo delante, pero parado (Ctrl-Z): tras PACIENCIA vueltas con el candado libre, la
 # siguiente lo salta. Y no le borra el turno: sigue vivo y con su hora.
 sleep 60 & parado=$!; tp=$(turno "$parado" 2)
-mkdir -p "$tp"; bash "$R/tools/run-tests.sh" --hora-candado "$parado" > "$tp/arranque"; : > "$T/registro"
+turnofalso "$parado" 2; : > "$T/registro"
 PACIENCIA=5; completa "$T/y"; y=$LANZADO; PACIENCIA=
 chk "un turno vivo que no toma el candado libre no frena la cola para siempre" "0" "$(termina "$y" 20; echo $?)"
 chk "y dice que salta su turno" "1" "$(grep -c 'no toma el candado libre' "$T/y.err")"
@@ -566,7 +645,7 @@ rm -rf "$CAND" "$CAND.cola"
 # Un turno con su pid reusado por otro proceso vivo (otra hora de arranque) no es de quien lo saco.
 sleep 60 & otro=$!
 if [ -n "$(bash "$R/tools/run-tests.sh" --hora-candado "$otro")" ]; then
-  tr_=$(turno "$otro" 3); mkdir -p "$tr_"; echo "otra hora" > "$tr_/arranque"; : > "$T/registro"
+  tr_=$(turno "$otro" 3); turnofalso "$otro" 3; echo "otra hora" > "$tr_/arranque"; : > "$T/registro"
   PACIENCIA=1000; completa "$T/r"; rr=$LANZADO; PACIENCIA=
   chk "un turno con el pid reusado no frena la cola" "0" "$(termina "$rr" 20; echo $?)"
   chk "y se borra" "no" "$([ -e "$tr_" ] && echo si || echo no)"

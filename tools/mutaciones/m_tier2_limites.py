@@ -26,9 +26,13 @@ M = {
     "tamano-sin-largas": [("(n > grande or k)", "(n > grande)")],
     "tamano-sin-bytes": [("(n > grande or k)", "(k)")],
     # update-puente.py
-    # 2.134.0: la guarda pasa a `== 1` (el par viejo) con una rama para el texto de memoria partida.
-    "puente-casa-todo": [("        if texto.count(VIEJO) == 1:", "        if True:")],
-    "puente-sin-copia": [("        if not os.path.exists(copia):", "        if False:")],
+    # 2.134.0/2.138.0: las sustituciones se arman en sustituciones(): el par viejo (con rama para memoria
+    # partida) y la linea vieja de ## Checkpoint (2.138.0).
+    "puente-casa-todo": [("    if texto.count(VIEJO) == 1:", "    if True:")],
+    "puente-sin-copia": [("            if not os.path.exists(copia):", "            if False:")],
+    "puente-aviso-siempre-tier2": [("    if printf '%s\\n' \"$_PUENTE_OUT\" | grep -q '^SUST tier2 '; then", "    if true; then")],
+    "puente-sin-checkpoint": [("    if texto.count(VIEJO_CK) == 1:", "    if False:")],
+    "puente-sin-aviso-partida": [("    if printf '%s\\n' \"$_PUENTE_OUT\" | grep -q '^SUST partida '; then", "    if false; then")],
     "puente-dry-escribe": [("        if dry:", "        if False:")],
 }
 
