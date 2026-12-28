@@ -26,6 +26,8 @@ M = {
     # checkpoint-close-guard.sh
     "guard-exige-traspaso": [("fichas = [f for f in fichas if not ajena_o_traspaso(f)]", "fichas = list(fichas)")],
     "guard-sin-modo-cierre": [('+ (["--cierre"] if por_checkpoint else []) + [ficha],', '+ [ficha],')],
+    # El otro --cierre del hook: el del comando que pide cuando 8b corrio y no reconoce la ficha.
+    "guard-8b-sin-cierre": [('"--cierre <ruta absoluta de tu ficha>`', '"<ruta absoluta de tu ficha>`')],
     # print-recordatorios.py
     "calendario-con-fence": [
         ("if not FENCE_LINEA.match(l) and not LEGADO.match(l)]", "if not LEGADO.match(l)]")],
