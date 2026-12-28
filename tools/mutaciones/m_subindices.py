@@ -23,7 +23,8 @@ M = {
     "juntar-filas-duplica": [("                         and re.search(r\"\\[\\[learnings/([^\\]|#]+)\", l).group(1) not in hay]",
                               "                         ]")],
     # update-puente.py y su llamada en session-start.sh
-    "puente-ignora-partida": [("        elif partida and texto.count(NUEVO) == 1:", "        elif False:")],
+    # 2.138.0: la rama partida vive en sustituciones() (4 espacios).
+    "puente-ignora-partida": [("    elif partida and texto.count(NUEVO) == 1:", "    elif False:")],
     "arranque-sin-partida": [('  _PARTIDA=""; [ -f "${MEMORY_DIR:-}/_learnings/quick-reference.md" ] && _PARTIDA="--partida"', '  _PARTIDA=""')],
     # session-start.sh
     "reglas-hasta-related": [("  LEARNINGS_COUNT=$(awk 'tolower($0) ~ /^## quick reference/ {d=1; next} /^## / {d=0} d && /^([0-9]+\\.|[-*] )/ {n++} END {print n+0}' \"$f\" 2>/dev/null)",

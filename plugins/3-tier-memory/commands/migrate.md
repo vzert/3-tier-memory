@@ -301,11 +301,12 @@ Since v2.12.0 the shared indexes are written ONLY through journal events (`bin/j
 `bin/journal-compact.py`), never by editing them directly while other agents may be writing:
 - New learning → `learning.add` event (`/checkpoint-3t` Step 4 or `/save-learning`): the compactor numbers the rule in `memory/learnings/<topic>.md` and updates `memory/_learnings.md`
 - New pendiente → `pendiente.add` event (`/checkpoint-3t` Step 3b): the compactor writes `memory/_pendientes.md` (with `_origen:`, `_creado:`, `_id:`) and `memory/pendientes/YYYY-MM.md`
+- Before leaving work as a pendiente or proposing to end the session: name each item's blocker and check it. Only these count: waiting on another person or team; waiting for time to pass; a production approval the user has not given; a permission or the classifier already denied it this session. Without a checked blocker, do it now (if it is big, say how big and ask "do it now?"); build, test and open the PR now, only the production step waits.
 - Executing a plan → write `memory/plans/plan-<slug>.md` directly + `plan.upsert` event for the row in `memory/_plans-index.md` (`/checkpoint-3t` Step 5)
 - New research → write `memory/research/{slug}.md` directly + `research.upsert` event for the row in `memory/_research-index.md` (`/checkpoint-3t` Step 5)
 
 ## Checkpoint
-Use /checkpoint-3t to save progress. It will update session log, extract pendientes, update indexes, and git commit.
+Use /checkpoint-3t to save progress when the user asks for it or is leaving. Do not offer it at the end of every task, nor while work remains without a checked blocker (waiting on another person or team, waiting for time to pass, a production approval not given, a permission already denied). It updates the session log, extracts pendientes, updates indexes, and commits.
 
 ## Index
 - `memory/MEMORY.md` — lean index
@@ -485,5 +486,5 @@ AUDIT RESULTS:
 JSONL HISTORY: N files detected — run /backfill-3t to import past sessions
 (If JSONL_COUNT is 0, omit this line)
 
-Next: use /checkpoint-3t to save progress, /status-3t for overview, /audit-3t to verify.
+Next: /status-3t for overview, /audit-3t to verify; /checkpoint-3t saves progress when the user asks for it or is leaving.
 ```

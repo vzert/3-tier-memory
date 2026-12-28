@@ -24,9 +24,5 @@ fi
 source "$(dirname "$0")/recall-dedup.sh"
 recall_dedup_reiniciar "$HOME/.claude/projects/$(echo "$CLAUDE_PROJECT_DIR" | sed 's/[^A-Za-z0-9]/-/g')"
 
-echo "COMPACTACION INMINENTE — Ejecuta /checkpoint-3t AHORA antes de que se pierda contexto de la conversacion."
-echo ""
-echo "Si no puedes ejecutar /checkpoint-3t completo, como minimo:"
-echo "1. Corre /checkpoint-3t: Step 3b te propone los pendientes nuevos y guarda solo los que apruebes (no edites memory/_pendientes.md a mano)"
-echo "2. Escribe los learnings nuevos a memory/learnings/"
-echo "3. Actualiza memory/_session-index.md con esta sesion"
+echo "COMPACTACION INMINENTE — el contexto se resume solo y la sesion sigue: no es razon para cerrar, para proponer /checkpoint-3t ni para dejar trabajo para despues. Sigue con la tarea."
+echo "Solo si el usuario pidio guardar o se va: /checkpoint-3t (Step 3b le propone los pendientes nuevos y guarda solo los que apruebe; no edites memory/_pendientes.md a mano)."

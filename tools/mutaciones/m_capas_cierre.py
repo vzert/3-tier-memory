@@ -41,6 +41,12 @@ M = {
     # checkpoint-audit.py
     "reco-sin-dueno-pasa": [
         ('pendientes_reco.append((r, "sin pendiente que la lleve", l.strip()))', "pass")],
+    # checkpoint-audit.py, 2.138.0: la razon de guardar un pendiente nuevo.
+    "guardado-razon-apagado": [("            if sin_razon:", "            if False:")],
+    "guardado-razon-ajenos": [("                if not set(ID_PENDIENTE.findall(s_l)) & set(nacidos):", "                if False:")],
+    "guardado-razon-toda-la-linea": [("                cola = s_l[m_d.end():]", "                cola = s_l")],
+    "guardado-razon-placeholder": [('                if not [r for r in razones if not RAZON_VACIA.fullmatch(r)]:', '                if not [r for r in razones if r]:')],
+    "guardado-razon-motivo-placeholder": [('(?:no se pudo hacer ahora:?)?\\s*(?:<[^>]*>)?', '(?:<[^>]*>)?')],
     # checkpoint-close-guard.sh, 2.136.0 (d226): fuera de un /checkpoint-3t, cerrar un pendiente citado avisa.
     "guard-estado-siempre-bloquea": [("    if viejas and (por_checkpoint or disparo):", "    if viejas:")],
     "guard-estado-sin-aviso": [("    if aviso_estado and not hablo:", "    if False:")],
