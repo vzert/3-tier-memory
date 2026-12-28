@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.140.0] - 2026-12-27
+El aviso «tomado por» deja de salir en los falsos que 2.139.0 no cubria (F4 de su plan).
+
+### Fixed
+- Un mensaje de otra sesion o una task-notification a mitad de `/checkpoint-3t` reabria la sesion, y los
+  `pendiente.update` del propio cierre la marcaban. Ya no la reabre.
+- Un aviso que salia dentro de un subagente no llegaba a la sesion y quedaba como dado. Ahora espera al
+  siguiente evento de la sesion.
+
+### Changed
+- Relevo: si el snippet recibido manda leer la ficha que escribio la otra ventana, no avisa de ella y le
+  quita la marca sobre lo recibido. Si esa ventana lo vuelve a trabajar, se avisa.
+- Fork: no avisa de la sesion original si ya no esta abierta, y el cierre del fork quita sus marcas.
+
+### Tests
+- Secciones nuevas en `test-tomado-por.sh` y `test-step8-tomados.sh`; 7 mutaciones nuevas.
+
 ## [2.139.0] - 2026-12-27
 Ajustes al aviso «tomado por», tras medirlo en uso real del 2026-12-13 al 2026-12-27 (F4 de su plan):
 122 avisos, 72 ciertos, 45 falsos y 5 dudosos; 24 veces una sesion cambio lo que iba a hacer.

@@ -733,6 +733,13 @@ caso "tomado: memoria relativa"     tomados.py m_tomados.py test-tomado-por.sh "
 caso "tomado: extras marcan"       tomados.py m_tomados.py test-tomado-por.sh "el extra del snippet no se marca" extras-marcan
 caso "tomado: aparcada marca"        tomados.py m_tomados.py test-tomado-por.sh "Tarea principal aparcada: marca solo el paso" aparcada-marca
 caso "tomado: vencida parada"        tomados.py m_tomados.py test-tomado-por.sh "Tarea principal esperando, con la fecha ya cumplida" vencida-parada
+caso "tomado: relevo avisa" tomados.py m_tomados.py test-tomado-por.sh "relevo: la que llega no recibe aviso" relevo-avisa
+caso "tomado: inyectado reabre" tomados.py m_tomados.py test-tomado-por.sh "inyectado: el update del cierre no avisa" inyectado-reabre
+caso "tomado: fork avisa" tomados.py m_tomados.py test-tomado-por.sh "fork: no avisa de su original" fork-avisa
+caso "tomado: fork abierta calla" tomados.py m_tomados.py test-tomado-por.sh "fork: si la original sigue abierta, si avisa" fork-abierta-calla
+caso "tomado: fork no quita" tomados.py m_tomados.py test-tomado-por.sh "fork: su session.add quita" fork-no-quita
+caso "tomado: subagente avisa" tomados.py m_tomados.py test-tomado-por.sh "subagente: dentro no sale" subagente-avisa
+caso "step8: fork original avisa" tomados.py m_step8_tomados.py test-step8-tomados.sh "1c: sin aviso" fork-original-avisa
 
 # 2.64.0: cuatro avisos del pendiente con texto falso (incidente real del 2026-10-24).
 caso "aviso sin comprobar hits"    print-pendiente-opcional.py m_avisos_pendiente.py test-aviso-pendiente-otra-ventana.sh "sin otras ventanas" aviso-siempre

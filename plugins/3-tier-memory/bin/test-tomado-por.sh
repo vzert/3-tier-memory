@@ -232,6 +232,52 @@ armar; tx sy >/dev/null
 corre sy 0 "$(bash_ev "$EMIT --type pendiente.add --text 'nuevo' --prio media" "p-6666666666")" >/dev/null
 chk "un pendiente.add marca el id que imprime solo en su linea" si "$(tiene x "$(cat "$MARCAS")" p-6666666666)"
 
+echo "== relevo: el snippet manda leer la ficha que escribio la otra ventana (F4) =="
+relevo() { printf 'Retomamos: demo.\n\nLee memory/sessions/%s.md para el contexto completo.\n\nProximo paso: arreglar el pool (%s).\n\nAntes de actuar, dime en 3 lineas donde quedamos.' "$1" "$2"; }
+armar; I=p-2323232323; mkdir -p "$P/memory/sessions"
+printf -- '---\ntype: session\nsession_id: rel1\n---\n# x\n' > "$P/memory/sessions/2026-12-01-ficha.md"
+for s in rel1 rel2 rel3; do tx $s >/dev/null; pid $s $VIVO ventana-$s; done
+corre rel1 0 "$(prompt "trabaja $I")" >/dev/null
+o=$(corre rel2 10 "$(prompt "$(relevo 2026-12-01-ficha $I)")")
+chk "relevo: la que llega no recibe aviso de la autora" "" "$o"
+chk "relevo: y la marca de la autora se quita" no "$(marca rel1)"
+o=$(corre rel3 20 "$(prompt "$(relevo 2026-12-01-ficha $I)")")
+chk "relevo: dos ventanas con el mismo snippet si se avisan" si "$(tiene x "$o" "ventana «ventana-rel2»")"
+o=$(corre rel1 30 "$(bash_ev "$EMIT --type pendiente.update --id $I --text x" "")" | contexto)
+chk "relevo: si la autora lo vuelve a trabajar, se avisa" si "$(tiene x "$o" "ventana «ventana-rel2»")"
+
+echo "== un mensaje inyectado a mitad del cierre no la reabre (F4) =="
+armar; I=p-2424242424; tx iny1 >/dev/null; tx iny2 >/dev/null; pid iny1 $VIVO ventana-iny1; pid iny2 $VIVO ventana-iny2
+corre iny2 0 "$(prompt "trabaja $I")" >/dev/null
+corre iny1 5 "$(prompt "/checkpoint-3t")" >/dev/null
+corre iny1 6 "$(prompt "<cross-session-message from=\"x\">hola</cross-session-message>")" >/dev/null
+corre iny1 7 "$(prompt "<task-notification>listo</task-notification>")" >/dev/null
+o=$(corre iny1 8 "$(bash_ev "$EMIT --type pendiente.update --id $I --text x" "")" | contexto)
+chk "inyectado: el update del cierre no avisa" "" "$o"
+chk "inyectado: ni marca" no "$(marca iny1)"
+
+echo "== fork: la original ya no esta abierta (F4) =="
+armar; I=p-2525252525; tx orig >/dev/null; tx hija >/dev/null; pid hija $VIVO ventana-hija
+printf '{"type":"user","forkedFrom":{"sessionId":"orig","messageUuid":"u"}}\n' > "$T/tx-hija.jsonl"
+corre orig 0 "$(prompt "trabaja $I")" >/dev/null
+o=$(corre hija 10 "$(prompt "sigue con $I")")
+chk "fork: no avisa de su original" "" "$o"
+corre hija 20 "$(bash_ev "$EMIT --type session.add --slug s" "s-x")" >/dev/null
+chk "fork: su session.add quita tambien la marca de la original" no "$(marca orig)"
+armar; tx orig >/dev/null; pid hija $VIVO ventana-hija; pid orig $VIVO ventana-orig
+corre orig 0 "$(prompt "trabaja $I")" >/dev/null
+o=$(corre hija 10 "$(prompt "sigue con $I")")
+chk_pid "fork: si la original sigue abierta, si avisa" si "$(tiene x "$o" "ventana «ventana-orig»")"
+
+echo "== subagente: el aviso espera a la sesion (F4) =="
+armar; I=p-2626262626; tx su1 >/dev/null; tx su2 >/dev/null; pid su1 $VIVO ventana-su1; pid su2 $VIVO ventana-su2
+corre su1 0 "$(prompt "trabaja $I")" >/dev/null
+corre su2 5 "$(prompt "trabaja $I")" >/dev/null
+o=$(corre su1 10 "$(read_ev | sed 's/^{/{"agent_id":"a1",/')" | contexto)
+chk "subagente: dentro no sale" "" "$o"
+o=$(corre su1 20 "$(read_ev)" | contexto)
+chk "subagente: sale en el siguiente evento de la sesion" si "$(tiene x "$o" "te lo tomaron: la ventana «ventana-su2»")"
+
 echo "== falla abierto =="
 armar
 o=$(printf 'esto no es json' | CLAUDE_PROJECT_DIR="$P" bash "$BIN/tomado-por.sh"; echo "rc=$?")

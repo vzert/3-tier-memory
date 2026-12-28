@@ -96,6 +96,12 @@ chk "1b: la hora lleva su dia" 1 "$(printf '%s\n' "$out" | grep '⚠ tomado por'
 fi
 chk "1b: una marca de hoy no lleva dia" 0 "$(fixture; sesion "$OTRA" "$VIVO" "v"; marca "$A" "$OTRA" "v"; ficha "$YO" "seguir ($A)."; marcar 2>&1 | grep '⚠ tomado por' | grep -c ' del ' || true)"
 
+echo "1c. la otra es la original de este fork, ya cerrada: no avisa"
+fixture; marca "$A" "$OTRA" "original"
+printf '{"type":"user","forkedFrom":{"sessionId":"%s"}}\n' "$OTRA" > "$(dirname "$MARCAS")/$YO.jsonl"
+ficha "$YO" "seguir con el aviso ($A)."
+chk "1c: sin aviso" 0 "$(avisos "$(marcar 2>&1)")"
+
 echo "2. la marca es de la propia sesion que cierra: no avisa"
 fixture; sesion "$YO" "$VIVO" "yo"; marca "$A" "$YO" "yo"
 ficha "$YO" "seguir con el aviso ($A)."
