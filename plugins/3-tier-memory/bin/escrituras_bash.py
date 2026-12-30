@@ -23,6 +23,9 @@ heredocs y redirecciones. Cuenta como escrito:
 Regla de diseno: ante la duda, no cuenta. Un valor que no se puede saber (`$(…)`, `$1`, un bucle, una
 reasignacion condicional) queda como DESCONOCIDO y nunca casa; un comando que no se sabe leer
 (comillas sin cerrar) no da ninguna escritura.
+
+`ordenes_de(comando)` da ese mismo recorrido como lista de ordenes simples, para quien necesita saber
+que orden nombra una ruta (paso_ajeno._bash_escribe_plan: `grep … plan` no es escribir el plan).
 """
 # sella-huellas: no (solo analiza texto, no escribe nada)
 import ast
@@ -71,14 +74,20 @@ class _Orden:
 
     def __init__(self):
         self.palabras, self.asigna, self.entorno = [], [], None
+        self.destinos, self.cuerpos = [], []    # lo que va tras `>`/`<<<`, y los heredocs
+        self.script = None      # (cuerpo, argv, environ) de un `python3 - <<X` o `python3 -c`
+
+    def texto(self):
+        return " ".join([v for _, v in self.asigna] + self.palabras + self.destinos + self.cuerpos)
 
 
 class _Lector:
-    def __init__(self, texto, entorno, escritas, prof=0):
+    def __init__(self, texto, entorno, escritas, prof=0, ordenes=None):
         if prof > 8:
             raise Incierto("demasiado anidado")
         self.t, self.i, self.n = texto, 0, len(texto)
         self.escritas, self.prof = escritas, prof
+        self.ordenes = [] if ordenes is None else ordenes
         self.heredocs = []          # [(delimitador, quita_tabs, citado, orden)] a la espera de su cuerpo
         self.entorno = entorno
 
@@ -138,7 +147,7 @@ class _Lector:
             raise Incierto("acento sin cerrar")
         dentro = self.t[self.i + 1:fin].replace("\\`", "`")
         self.i = fin + 1
-        _Lector(dentro, _Entorno(self.entorno), self.escritas, self.prof + 1).todo()
+        _Lector(dentro, _Entorno(self.entorno), self.escritas, self.prof + 1, self.ordenes).todo()
         return DESCONOCIDO
 
     def _dobles(self):
@@ -227,7 +236,8 @@ class _Lector:
                 if linea.rstrip("\r") == delim:
                     break
                 lineas.append(linea)
-            self._python(orden, "\n".join(lineas), citado)
+            orden.cuerpos.append("\n".join(lineas))
+            self._python(orden, orden.cuerpos[-1], citado)
 
     def _python(self, orden, cuerpo=None, citado=True):
         """El script de `python3 - <<X` (cuerpo) o de `python3 -c '…'` (cuerpo None)."""
@@ -253,11 +263,12 @@ class _Lector:
                             lambda m: v.get(m.group(1) or m.group(2), DESCONOCIDO), cuerpo)
         cuerpo = cuerpo.replace(DESCONOCIDO, _MARCA)
         e = orden.entorno
-        self.escritas.extend(_creadas_por_python(
-            cuerpo, ["-"] + args, {k: e.valores[k] for k in e.exportadas if k in e.valores}))
+        orden.script = (cuerpo, ["-"] + args, {k: e.valores[k] for k in e.exportadas if k in e.valores})
+        self.escritas.extend(_creadas_por_python(*orden.script))
 
     def _cierra(self, orden, entorno, condicional):
         """Fin de un comando simple: aplica sus asignaciones y mira si escribe."""
+        self.ordenes.append(orden)
         p = orden.palabras
         while p and p[0] == "sudo":
             p = orden.palabras = p[1:]
@@ -357,6 +368,8 @@ class _Lector:
                     self.heredocs.append((delim, op == "<<-", citado, orden))
                 elif ">" in op and op != "<>":
                     self.escritas.append(destino)
+                if op not in ("<", "<<", "<<-", "<&"):
+                    orden.destinos.append(destino)
                 continue
             m = _ASIGNA.match(t, self.i)
             if m and not orden.palabras:
@@ -583,3 +596,64 @@ def escritas_por_bash(comando):
     except (Incierto, RecursionError):
         return []
     return [r.replace("\\", "/") for r in escritas]
+
+
+def ordenes_de(comando):
+    """Las ordenes simples del comando (`_Orden`: palabras, asigna, destinos, cuerpos), con las
+    variables puestas, incluidas las de `$(…)`. None si no se sabe leer."""
+    ordenes = []
+    try:
+        _Lector(comando or "", _Entorno(), [], ordenes=ordenes).todo()
+    except (Incierto, RecursionError):
+        return None
+    return ordenes
+
+
+# Llamadas que pueden escribir un fichero por otro camino que `open`/`write_text`.
+_OTRA_VIA = ("system", "popen", "Popen", "run", "call", "check_call", "check_output", "exec", "eval",
+             "copy", "copy2", "copyfile", "move", "rename", "FileInput", "input")
+
+
+class _Destinos(_Python):
+    """A donde escribe un script: `destinos` lleva cada ruta, o None si no se sabe."""
+
+    def __init__(self, argv, environ):
+        super().__init__(argv, environ)
+        self.destinos = []
+
+    def visit_Call(self, n):
+        antes = len(self.creadas), len(self.leidas)
+        super().visit_Call(n)
+        nombre = self._nombre(n.func)
+        nuevas = self.creadas[antes[0]:] + self.leidas[antes[1]:]
+        if nombre in ("open", "write_text", "write_bytes"):
+            # Un `open` de lectura con ruta desconocida tampoco se sabe: su modo no quedo anotado.
+            self.destinos.append(nuevas[-1][1] if nuevas else None)
+        elif nombre in _OTRA_VIA or (
+                nombre == "replace" and isinstance(n.func, ast.Attribute) and self._nombre(n.func.value) == "os"):
+            self.destinos.append(None)
+
+
+def solo_cita(orden, fichero):
+    """True si la orden es un script de Python que nombra `fichero` solo dentro de un texto mas largo
+    (la ficha que se escribe cita el plan) y abre unicamente ficheros que se saben y son otros. Ante
+    la duda, False."""
+    # Si no lo nombra, sigue siendo la escritura de otra orden: `scp host:plan copia; python3 - copia <<E`
+    # edita la copia que luego vuelve al plan.
+    if orden.script is None or fichero not in orden.script[0]:
+        return False
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            arbol = ast.parse(orden.script[0])
+        v = _Destinos(orden.script[1], orden.script[2])
+        v.visit(arbol)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+    if any(fichero in a for a in orden.script[1]) or any(
+            isinstance(n, ast.Constant) and isinstance(n.value, str)
+            and n.value.strip().endswith(fichero) and not re.search(r"\s", n.value.strip())
+            for n in ast.walk(arbol)):
+        return False
+    return bool(v.destinos) and all(
+        d and DESCONOCIDO not in d and not d.endswith(fichero) for d in v.destinos)

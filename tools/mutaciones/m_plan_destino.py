@@ -11,7 +11,18 @@ M = {
     "plan-sin-tee": [(r'or re.search(r"\btee\b', r'or re.search(r"\bNADA\b')],
     "plan-sin-copia": [(r'r"\b(?:cp|mv|scp|rsync|install)\b', r'r"\b(?:NADA)\b')],
     "plan-sin-variable": [("    if variables:", "    if False:")],
-    "plan-sin-destino-no-cuenta": [("    if ESCRIBE_SIN_DESTINO.search(cmd):", "    if False:")],
+    "plan-sin-destino-no-cuenta": [("    if _escribe_sin_destino(cmd, plan):", "    if False:")],
+    # 2.143.0
+    "plan-open-lectura": [("or _abre_para_escribir(texto)))", "or 'open(' in texto))")],
+    "plan-lector-cuenta": [("if not _solo_lee(o) and not", "if not")],
+    "plan-cita-cuenta": [(" and not _escrituras().solo_cita(o, plan + \".md\"))", ")")],
+    "plan-modo-variable": [("            elif n == 1 and not", "            elif False and not")],
+    "plan-grep-l-lee": [("return not set(cortas) & set(\"lL\") and", "return")],
+    "plan-heredoc-lee": [("    if not p or orden.cuerpos:", "    if not p:")],
+    "plan-ilegible-no-cuenta": [("    texto = cmd if ordenes is None else", "    texto = '' if ordenes is None else")],
+    # escrituras_bash.py
+    "cita-copia-editada": [("if orden.script is None or fichero not in orden.script[0]:", "if orden.script is None:")],
+    "cita-ruta-entera": [("    if any(fichero in a for a in orden.script[1]) or any(", "    if False and any(")],
 }
 
 p, nombre = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""

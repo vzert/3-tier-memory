@@ -529,17 +529,114 @@ def planes_editados(transcript):
 
 
 # Formas de escritura cuyo destino no se lee del comando: la ruta puede ir en una variable
-# (`p="memory/plans/x.md"; open(p, "w")`) o lejos del verbo. Con ellas el plan nombrado cuenta.
-ESCRIBE_SIN_DESTINO = re.compile(r"sed\s+-i|\bopen\(|\.write")
+# (`p="memory/plans/x.md"; open(p, "w")`) o lejos del verbo. `open(` se mira aparte (`_abre_para_escribir`).
+ESCRIBE_SIN_DESTINO = re.compile(r"sed\s+-i|(?<!stdout)(?<!stderr)(?<!stdout\.buffer)\.write")
+ABRE = re.compile(r"(?:(\w*)(\.))?\bopen\(")
+ABRE_MODULO = ("io", "codecs", "gzip", "bz2", "lzma", "os")   # su primer argumento es la ruta, no el modo
+MODO = re.compile(r"""^(?:mode\s*=\s*)?[rbu]?(['"])([rwaxbtU+]{1,4})\1$""")
+# Ordenes que solo leen los ficheros que nombran. Fuera a proposito las que imprimen rutas (`ls`, `find`,
+# `echo`, `grep -l`): `grep -l x plan | xargs sed -i …` si lo escribe.
+LECTORES = ("grep", "egrep", "fgrep", "rg", "cat", "head", "tail", "wc", "cut", "nl", "diff", "stat",
+            "less", "more", "md5sum", "sha256sum", "sed", "awk")
+
+
+def _escrituras():
+    """escrituras_bash.py, cargado la primera vez que hace falta."""
+    global _ESCRITURAS
+    if _ESCRITURAS is None:
+        import importlib.util
+        ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "escrituras_bash.py")
+        spec = importlib.util.spec_from_file_location("escrituras_bash", ruta)
+        _ESCRITURAS = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_ESCRITURAS)
+    return _ESCRITURAS
+
+
+_ESCRITURAS = None
+
+
+def _abre_para_escribir(texto):
+    """True si algun `open(` del texto puede escribir: su modo lleva w, a, x o +, o no es un literal
+    (`open(p, modo)`), o el parentesis no cierra. Sin modo es lectura."""
+    for m in ABRE.finditer(texto):
+        args, prof, comilla, k = [""], 1, None, m.end()
+        while k < len(texto) and prof:
+            c = texto[k]
+            if comilla:
+                if c == "\\":
+                    args[-1] += c
+                    k += 1
+                    c = texto[k:k + 1]
+                elif c == comilla:
+                    comilla = None
+            elif c in "'\"":
+                comilla = c
+            elif c in "([{":
+                prof += 1
+            elif c in ")]}":
+                prof -= 1
+            elif c == "," and prof == 1:
+                args.append("")
+                k += 1
+                continue
+            if prof:
+                args[-1] += c
+            k += 1
+        if prof:
+            return True
+        args = [a.strip() for a in args]
+        # `open(ruta, modo)`; `Path(p).open(modo)` lo lleva primero, `io.open(ruta, modo)` segundo.
+        de_path = bool(m.group(2)) and m.group(1) not in ABRE_MODULO
+        if de_path and re.match(r"\w+$", args[0]):
+            return True
+        for n, a in enumerate(args):
+            lit = MODO.match(a)
+            if lit:
+                if (n or de_path) and set(lit.group(2)) & set("wax+"):
+                    return True
+            elif n == 1 and not re.match(r"\w+\s*=(?!=)", a) and a or re.match(r"mode\s*=", a):
+                return True
+    return False
+
+
+def _solo_lee(orden):
+    """True si la orden (escrituras_bash._Orden) solo lee los ficheros que nombra."""
+    p = orden.palabras
+    if not p or orden.cuerpos:      # `cat > x.py <<E`: el cuerpo puede ser el script que escribe
+        return False
+    cmd, opciones = p[0].rsplit("/", 1)[-1], [a for a in p[1:] if a.startswith("-")]
+    if cmd not in LECTORES:
+        return False
+    cortas = "".join(a[1:] for a in opciones if not a.startswith("--"))
+    if cmd in ("sed", "awk"):
+        return "i" not in cortas and not any(a.startswith("--in") for a in opciones)
+    if cmd in ("grep", "egrep", "fgrep", "rg"):
+        return not set(cortas) & set("lL") and not any(a.startswith("--files") for a in opciones)
+    return True
+
+
+def _escribe_sin_destino(cmd, plan):
+    """True si el comando trae una escritura cuyo destino no se lee y nombra el plan en una orden que no
+    sea de solo lectura ni un script de Python que solo lo cita en el texto que escribe en otro
+    fichero (`solo_cita`). De mas, nunca de menos: si el comando no se sabe leer, o la ruta va dentro de
+    `${X:-…}`, basta con que lo nombre."""
+    ordenes = None
+    if not re.search(r"\$\{[^}\n]*memory/plans/", cmd):
+        ordenes = _escrituras().ordenes_de(cmd)
+    texto = cmd if ordenes is None else "\n".join(o.texto() for o in ordenes
+                                              if not _solo_lee(o) and not _escrituras().solo_cita(o, plan + ".md"))
+    return bool(re.search(r"memory/plans/" + re.escape(plan) + r"\.md", texto)
+                and (ESCRIBE_SIN_DESTINO.search(texto) or _abre_para_escribir(texto)))
 
 
 def _bash_escribe_plan(cmd, plan):
     """True si el Bash `cmd` escribe `memory/plans/<plan>.md` (2.74.2, p-c5754b857b). Con `>`, `>>`,
     `tee`, o como ultimo argumento de `cp`/`mv`/`scp`/`rsync`, el destino se lee: el plan cuenta solo
     si es ese destino, y `cat plan > /tmp/x` o `grep … plan | tee /tmp/y` (leer el plan) ya no lo
-    meten en el hilo. Con `sed -i`, `open(` o `.write` sigue contando si el comando lo nombra (de
-    mas, nunca de menos)."""
-    if ESCRIBE_SIN_DESTINO.search(cmd):
+    meten en el hilo. Con `sed -i`, `.write` o un `open(` que no sea de lectura cuenta si lo nombra
+    una orden que no sea de solo lectura (2.143.0). Caso real: un `python3 - <<E` que abria un .env para
+    leerlo y, en otra linea, `grep … plan | cut` metia en el hilo un plan que la sesion solo leyo."""
+    if _escribe_sin_destino(cmd, plan):
         return True
     ruta = r"""['"]?[^\s'"|;&<>]*memory/plans/""" + re.escape(plan) + r"\.md"
     # La ruta guardada en una variable de shell (`P=memory/plans/x.md; echo >> "$P"`): el destino
@@ -589,7 +686,7 @@ def hilos_sin_reconciliar(transcript, pendientes, ficha_propia=None):
                 if ALTA.search(cmd):
                     altas.append(cmd)
                 for pl in BASH_PLAN.findall(cmd):
-                    if ESCRIBE.search(cmd):
+                    if ESCRIBE.search(cmd) and _bash_escribe_plan(cmd, pl):
                         rutas.append("/memory/plans/" + pl + ".md")
                         if not BASH_FICHA.search(cmd):
                             nombrados.append(("/memory/plans/" + pl + ".md", set(ID_PEND.findall(cmd))))

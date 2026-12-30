@@ -177,8 +177,8 @@ FM=$(sed -n '1,/^---$/p' "$M/sessions/$F.md" | sed -n '2,$p')
 chk "pero escribe lo que el usuario pidio y el plan editado" "1|1" "$(printf '%s\n' "$FM" | grep -c '^hilo_trabajados: p-a000000004$')|$(printf '%s\n' "$FM" | grep -c '^hilo_planes: plan-otro$')"
 
 echo "== 3b. hilo_planes: un Bash que solo LEE el plan no lo mete (p-c5754b857b, 2.74.2) =="
-# Con `>`/`>>`/`tee`/`cp` el plan cuenta solo si es el destino; con `sed -i`, `open(` o `.write` el
-# destino no se lee del comando y nombrarlo basta (de mas, nunca de menos).
+# Con `>`/`>>`/`tee`/`cp` el plan cuenta solo si es el destino; con `sed -i`, `.write` o un `open(` de
+# escritura el destino no se lee y basta con que lo nombre una orden que no sea de solo lectura.
 planes() {  # planes CMD... -> valor de hilo_planes tras sellar una transcripcion con esos Bash
   local a=() c; for c in "$@"; do a+=("bash:$c"); done
   caso; ficha "Proximo paso: x."
@@ -202,6 +202,43 @@ chk "python con la ruta en una variable: cuenta" "plan-consolidacion" "$(planes 
 p = '$PL'
 s = open(p).read(); open(p, 'w').write(s)
 EOF")"
+# 2.143.0. Caso real (2026-12-30): el unico Bash que nombraba el plan lo leia con grep, y un `open(` de
+# lectura de otro fichero lo metia en el hilo.
+chk "open( de lectura de otro fichero y grep del plan: nada" "" "$(planes "python3 - <<'E'
+import os
+K=[l for l in open(os.path.expanduser('~/.secrets/x.env')) if 'KEY=' in l][0]
+E
+grep -n 'BRAIN' $PL | cut -c1-300")"
+chk "open( de lectura del propio plan: nada" "" "$(planes "python3 -c \"print(open('$PL', encoding='utf-8').read())\"")"
+chk "sed -i de otro fichero y grep del plan: nada" "" "$(planes "sed -i s/a/b/ README.md; grep -n x $PL")"
+chk "open(otro, 'w') y sed -n del plan: nada" "" "$(planes "python3 - <<'E'
+open('README.md', 'w').write('x')
+E
+sed -n 1,20p $PL")"
+chk "la ficha que se escribe cita el plan: nada" "" "$(planes "python3 - <<'E'
+p = 'memory/sessions/2026-11-11-x.md'; s = open(p).read()
+open(p, 'w').write(s + 'Lee la ficha, y $PL para el resto de las fases.')
+E")"
+chk "modo por nombre (mode='a'): cuenta" "plan-consolidacion" "$(planes "python3 -c \"print('x', file=open('$PL', mode='a'))\"")"
+chk "Path(plan).open('w'): cuenta" "plan-consolidacion" "$(planes "python3 -c \"import pathlib; print('x', file=pathlib.Path('$PL').open('w'))\"")"
+chk "modo en una variable: cuenta" "plan-consolidacion" "$(planes "python3 -c \"m = 'w'; print('x', file=open('$PL', m))\"")"
+chk "ruta por argumento a un script que escribe: cuenta" "plan-consolidacion" "$(planes "python3 - $PL <<'E'
+import sys
+p = sys.argv[1]; s = open(p).read(); open(p, 'w').write(s)
+E")"
+chk "un script creado con cat <<E y corrido con el plan: cuenta" "plan-consolidacion" "$(planes "cat > /tmp/e.py <<'E'
+import sys; open(sys.argv[1], 'w').write('x')
+E
+python3 /tmp/e.py $PL")"
+chk "grep -l plan | xargs sed -i: cuenta" "plan-consolidacion" "$(planes "grep -l x $PL | xargs sed -i s/a/b/")"
+chk "una copia del plan editada por argumento: cuenta" "plan-consolidacion" "$(planes "scp -q h:$PL /tmp/c.md && python3 - /tmp/c.md <<'E'
+import sys; open(sys.argv[1], 'w').write('x')
+E")"
+chk "escribe otro fichero y el plan lo escribe un ayudante: cuenta" "plan-consolidacion" "$(planes "python3 - <<'E'
+import ayuda
+open('README.md', 'w').write('x'); ayuda.escribe('$PL')
+E")"
+chk "comando que no se sabe leer: cuenta" "plan-consolidacion" "$(planes "sed -i 's/a/b/ $PL")"
 
 echo "== 3c. hilo_trabajados: de un update/resolve cuenta su --id si no fallo, no un id citado (p-547f1cfa5d, 2.74.5) =="
 trabajados() {  # trabajados MODO... -> valor de hilo_trabajados tras sellar una transcripcion

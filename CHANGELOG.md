@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.143.0] - 2026-12-30
+`hilo_planes` contaba como editado un plan que la sesion solo leyo o cito, y el cierre pedia trabajo
+ajeno por eso. Bastaba un `open(`, un `sed -i` o un `.write` en cualquier parte del comando que lo nombrara.
+
+### Fixed
+- `paso_ajeno._bash_escribe_plan`: un `open(` sin modo de escritura no es escribir; un plan que solo
+  aparece en una orden de lectura (`grep`, `cat`, `sed -n`, `head`...) no cuenta; y tampoco si un script
+  de Python solo lo cita dentro del texto que escribe en otro fichero (la ficha de la sesion). Con el
+  modo o la ruta en una variable, o un comando que no se sabe leer, sigue contando.
+- El aviso `pendientes.hilo_sin_reconciliar` usa la misma regla (p-37d47632b0).
+
+### Tests
+- Casos nuevos en `test-hilo-propio.sh` (3b) y `test-aviso-hilo-sin-reconciliar.sh`; 10 mutaciones nuevas.
+- `test-checkpoint-commit.sh` ordena con `LC_ALL=C`: fallaba en una maquina con otro orden de idioma.
+
 ## [2.142.0] - 2026-12-28
 El README decia que Claude Code solo deja prender o apagar la compactacion automatica. Ya no es
 asi: el tamano se elige con `/autocompact`, el ajuste `autoCompactWindow` o la variable
