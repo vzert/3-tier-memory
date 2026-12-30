@@ -44,6 +44,8 @@ for m in modos:
     if m == "alta": bash("python3 journal-emit.py --type pendiente.add --text demo --relacionado plan-demo-fusion", "8")
     if m == "alta-suelta": bash("python3 journal-emit.py --type pendiente.add --text demo", "9")
     if m == "bash-plan": bash("python3 - <<EOF\nopen('/p/memory/plans/plan-demo-fusion.md','w').write('x')\nEOF", "10")
+    if m == "bash-lee-y-escribe-otro": bash("cat /p/memory/plans/plan-demo-fusion.md; sed -i s/a/b/ /p/README.md", "20")
+    if m == "bash-escribe-los-dos": bash("sed -i s/p-6f6f6f6f6f/x/ /p/memory/sessions/2026-10-24-demo.md /p/memory/plans/plan-demo-fusion.md", "21")
     if m == "bash-lee": bash("cat /p/memory/plans/plan-demo-fusion.md | head", "11")
     # 2.65.0, par real: la edicion nombra un pendiente del grupo y la sesion toca OTRO del mismo grupo
     if m == "plan-nombra": edit("/p/memory/plans/plan-demo-fusion.md", "12", "Ya se hizo; falta darlo por estable (`p-6f6f6f6f6f`)")
@@ -89,6 +91,8 @@ armar; tx "$T/t.jsonl" bash-plan
 chk "un plan escrito por Bash tambien avisa" "1" "$(estado --transcript "$T/t.jsonl" | grep -c 'plan plan-demo-fusion: p-6f6f6f6f6f')"
 armar; tx "$T/t.jsonl" bash-lee
 chk "un plan solo leido por Bash no avisa" "HECHO" "$(estado --transcript "$T/t.jsonl" | cut -d'|' -f1)"
+armar; tx "$T/t.jsonl" bash-lee-y-escribe-otro
+chk "un plan leido en un Bash que escribe otro fichero no avisa" "HECHO" "$(estado --transcript "$T/t.jsonl" | cut -d'|' -f1)"
 armar; tx "$T/t.jsonl" ficha-propia
 chk "solo edito su propia ficha" "HECHO" "$(estado --transcript "$T/t.jsonl" | cut -d'|' -f1)"
 armar; tx "$T/t.jsonl" codigo
@@ -126,6 +130,8 @@ armar; tx "$T/t.jsonl" plan-nombra block update-hermano
 chk "el nombrado bloqueado no sale" "HECHO" "$(estado --transcript "$T/t.jsonl" | cut -d'|' -f1)"
 armar; tx "$T/t.jsonl" bash-plan-y-ficha update-hermano
 chk "un Bash que escribe una ficha no nombra por el plan" "HECHO" "$(estado --transcript "$T/t.jsonl" | cut -d'|' -f1)"
+armar; tx "$T/t.jsonl" bash-escribe-los-dos update-hermano
+chk "un Bash que escribe el plan y una ficha no nombra por el plan" "HECHO" "$(estado --transcript "$T/t.jsonl" | cut -d'|' -f1)"
 armar; tx "$T/t.jsonl" plan update-hermano
 chk "edicion sin id nombrado y hermano tocado: no sale" "HECHO" "$(estado --transcript "$T/t.jsonl" | cut -d'|' -f1)"
 armar; tx "$T/t.jsonl" ficha-write update-hermano

@@ -686,6 +686,16 @@ caso "plan: sin tee"               paso_ajeno.py m_plan_destino.py test-hilo-pro
 caso "plan: sin copia"             paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "scp al plan" plan-sin-copia
 caso "plan: sin variable"          paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "ruta en variable de shell y >>" plan-sin-variable
 caso "plan: sin destino no cuenta" paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "python con la ruta en una variable: cuenta" plan-sin-destino-no-cuenta
+# 2.143.0: con `open(`/`sed -i`/`.write`, leer o citar el plan no lo mete.
+caso "plan: open de lectura"        paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "de lectura del propio plan: nada" plan-open-lectura
+caso "plan: grep cuenta"             paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "sed -i de otro fichero y grep del plan: nada" plan-lector-cuenta
+caso "plan: la cita cuenta"          paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "la ficha que se escribe cita el plan: nada" plan-cita-cuenta
+caso "plan: modo en variable"        paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "modo en una variable: cuenta" plan-modo-variable
+caso "plan: grep -l lee"             paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "grep -l plan | xargs sed -i: cuenta" plan-grep-l-lee
+caso "plan: ilegible no cuenta"      paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "comando que no se sabe leer: cuenta" plan-ilegible-no-cuenta
+caso "plan: heredoc de un lector"    paso_ajeno.py m_plan_destino.py test-hilo-propio.sh "un script creado con cat <<E y corrido con el plan: cuenta" plan-heredoc-lee
+caso "plan: copia editada"           escrituras_bash.py m_plan_destino.py test-hilo-propio.sh "una copia del plan editada por argumento: cuenta" cita-copia-editada
+caso "plan: ruta entera"             escrituras_bash.py m_plan_destino.py test-hilo-propio.sh "el plan lo escribe un ayudante: cuenta" cita-ruta-entera
 caso "trabajo: cualquier cita"     paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "update que salio bien y cita un tercero" trabajo-cualquier-cita
 caso "trabajo: sin fallo"           paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "resolve que fallo" trabajo-sin-fallo
 caso "trabajo: solo linea del id"   paso_ajeno.py m_trabajo_id.py test-hilo-propio.sh "stdout a /dev/null" trabajo-solo-linea
@@ -753,13 +763,14 @@ caso "hilo cuenta el update"       paso_ajeno.py m_avisos_pendiente.py test-avis
 caso "hilo cuenta el alta"         paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "creo uno nuevo que nombra" hilo-sin-alta
 caso "hilo alta suelta"            paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "pendiente.add suelto no apaga" hilo-alta-suelta
 caso "hilo sin Bash"               paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "plan escrito por Bash" hilo-sin-bash
+caso "hilo plan leido"            paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "un plan leido en un Bash que escribe otro fichero" hilo-plan-leido
 caso "hilo y su propia ficha"      paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "solo edito su propia ficha" hilo-ficha-propia
 caso "hilo sin id nombrado"        paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "plan: el nombrado sale aunque" hilo-sin-id-nombrado
 caso "hilo id sin texto del Edit"  paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "handoff: el nombrado sale aunque" hilo-id-sin-texto-edit
 caso "hilo id sin Bash"            paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "plan escrito por Bash: el nombrado sale" hilo-id-sin-bash
 caso "hilo id sin bloqueo"         paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "el nombrado bloqueado no sale" hilo-id-sin-bloqueo
 caso "hilo id con Write"          paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "un Write del archivo entero" hilo-id-con-write
-caso "hilo id Bash con ficha"      paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "un Bash que escribe una ficha" hilo-id-bash-ficha
+caso "hilo id Bash con ficha"      paso_ajeno.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "un Bash que escribe el plan y una ficha" hilo-id-bash-ficha
 caso "audit sin hilo"              checkpoint-audit.py m_avisos_pendiente.py test-aviso-hilo-sin-reconciliar.sh "plan editado: aviso" audit-sin-hilo
 caso "solape sin aviso"            journal-emit.py m_avisos_pendiente.py test-aviso-solape-pendiente.sh "mismo fichero que un pendiente abierto" solape-sin-aviso
 caso "solape con plan completado"  journal-emit.py m_avisos_pendiente.py test-aviso-solape-pendiente.sh "un plan completado no avisa" solape-plan-completado

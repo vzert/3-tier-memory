@@ -22,7 +22,8 @@ M = {
     "hilo-sin-update": [("        if ids and not nombra and not (set(ids) & tocados_ids):", "        if ids and not nombra:")],
     "hilo-sin-alta": [("        if ids and not nombra and not (set(ids) & tocados_ids):", "        if ids and not (set(ids) & tocados_ids):")],
     "hilo-alta-suelta": [("        nombra = any(k in cmd for cmd in altas for k in claves)", "        nombra = bool(altas)")],
-    "hilo-sin-bash": [("                    if ESCRIBE.search(cmd):", "                    if False:")],
+    "hilo-sin-bash": [("                    if ESCRIBE.search(cmd) and _bash_escribe_plan(cmd, pl):", "                    if False:")],
+    "hilo-plan-leido": [("if ESCRIBE.search(cmd) and _bash_escribe_plan(cmd, pl):", "if ESCRIBE.search(cmd):")],
     "hilo-ficha-propia": [("        if m and m.group(1) != propia:", "        if m:")],
     # 2.65.0: id nombrado en la edicion (par real del incidente)
     "hilo-sin-id-nombrado": [("        if sueltos:", "        if False:")],

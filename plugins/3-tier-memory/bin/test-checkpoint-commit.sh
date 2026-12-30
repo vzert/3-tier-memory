@@ -19,7 +19,7 @@ has() { case "$2" in *"$3"*) ok "$1" ;; *) bad "$1 (no aparece '$3' en: ${2:0:40
 hasnt() { case "$2" in *"$3"*) bad "$1 (aparece '$3')" ;; *) ok "$1" ;; esac; }
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t.invalid
 CC() { python3 "$BIN/checkpoint-commit.py" "$@"; }
-files() { git -C "$1" show --name-only --format= HEAD | sort | tr '\n' ' '; }
+files() { git -C "$1" show --name-only --format= HEAD | LC_ALL=C sort | tr '\n' ' '; }
 
 nuevo_repo() {
   R="$1"; mkdir -p "$R/memory/sessions" "$R/memory/plans" "$R/memory/research" "$R/memory/learnings" \
