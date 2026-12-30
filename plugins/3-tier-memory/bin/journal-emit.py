@@ -17,7 +17,7 @@ Tipos de evento:
                     [--titulo TT]   (2.63.47, p-206fd62e68) Tier 2 lleva SOLO TT (<=200 caracteres)
                     y --text va entero a la fila mensual (Tier 3) como detalle. El id es el hash de
                     TT. Sin --titulo y con --text de mas de 200 caracteres avisa por stderr.
-                    [--revisar "YYYY-MM-DD[ HH:MM]"]   (ventana declarada; la lee expire-pendientes.py)
+                    [--revisar "YYYY-MM-DD[ HH:MM]"]   (dia en que toca mirarlo)
                     [--bloqueado-por "QUE"]  (espera a algo FUERA de la sesion: otra
                     instalacion, un peer, un PR ajeno; nunca una decision del usuario,
                     que va en el `Proximo paso`; checkpoint-audit.py rechaza un

@@ -1115,6 +1115,23 @@ caso "triage: estado ignorado"     triage-aviso.py $TA $TAT "con estado de hace 
 caso "triage: sin inicio"          triage-aviso.py $TA $TAT "y apunta el inicio" sin-inicio
 caso "triage: compact gasta"       session-start.sh $TA $TAT "compact: no hay linea" arranque-sin-persona
 
+# 2.145.0: fecha para lo que /triage-3t deja abierto, y caducar solo lo que se nombra.
+FP=m_fechas_pendientes.py; FPT=test-fechas-pendientes.sh
+caso "fechas: dia ya cargado"         fechas-pendientes.py $FP $FPT "el mas viejo, el primer dia vacio" carga-ignora-memoria
+caso "fechas: suma el lote"           fechas-pendientes.py $FP $FPT "con carga igual, uno por dia" carga-ignora-lote
+caso "fechas: respeta la fecha viva"  fechas-pendientes.py $FP $FPT "_revisar futuro: se queda" pisa-la-fecha-viva
+caso "fechas: hoy no es fecha"        fechas-pendientes.py $FP $FPT "fecha de hoy: recibe otra" hoy-cuenta-como-fecha
+caso "fechas: bloqueado a hoy+5"      fechas-pendientes.py $FP $FPT "bloqueado: hoy+5 es sabado" bloqueado-al-reparto
+caso "fechas: cerca con tope"         fechas-pendientes.py $FP $FPT "--cerca: al dia siguiente con sitio" cerca-sin-tope
+caso "fechas: fija avisa"             fechas-pendientes.py $FP $FPT "--fija avisa de la carga" fija-sin-aviso
+caso "fechas: no se cuenta a si"      fechas-pendientes.py $FP $FPT "el que ya estaba ese dia no se cuenta" se-cuenta-a-si-mismo
+caso "fechas: rango lleno"            fechas-pendientes.py $FP $FPT "rango lleno: sigue adelante" rango-lleno-se-queda
+caso "fechas: evitar festivo"         fechas-pendientes.py $FP $FPT "--evitar salta el dia" sin-evitar
+caso "fechas: fin de semana"          fechas-pendientes.py $FP $FPT "bloqueado: hoy+5 es sabado" con-sabados
+caso "fechas: comprobar sale 1"       fechas-pendientes.py $FP $FPT "sale 1" comprobar-siempre-0
+caso "expire: --apply sin --ids"    expire-pendientes.py $FP test-expire-reopen.sh "la vencida sigue abierta" apply-sin-ids
+caso "expire: --ids no filtra"      expire-pendientes.py $FP test-expire-reopen.sh "una vencida que no se nombra sigue" ids-no-filtra
+
 # F1a, compactador rapido: filas por id, _colkey con cache y primer bloque calculado una vez.
 caso "solo: prefijo de linea"   journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-solo-prefijo
 caso "solo: exige _id: pid"     journal-compact.py      m_compact_rapido.py  test-monthly-rows-solo.sh   "monthly_rows.solo=pid. = filas de la referencia" solo-exige-forma

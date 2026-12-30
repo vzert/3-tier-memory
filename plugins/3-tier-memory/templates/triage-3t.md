@@ -71,7 +71,8 @@ Seis destinos:
   El silencio NO es evidencia (8.6% de precision, medido). Sin cita, no es `resolved`.
 - **abandoned** — ya no aplica: el objeto no existe, la decision se supero, el proyecto cambio.
   Cita que lo dejo sin efecto.
-- **still-open** — sigue siendo un compromiso. **Es el destino mas comun y no es un fracaso.**
+- **still-open** — sigue siendo un compromiso. **Es el destino mas comun y no es un fracaso.** Sale
+  con fecha (Step 2b).
 - **necesita ventana** — es una verificacion con su fecha escrita en prosa (`revisar el 2026-10-01`,
   `target ≤14d`). No se cierra: se le pone el campo. Va al Step 4b.
 - **no es un compromiso** — el registro de algo ya hecho, una regla permanente disfrazada de
@@ -79,13 +80,48 @@ Seis destinos:
   vale la pena, a un learning con `/save-learning`.
 - **corregir** — sigue abierto, pero su texto quedo falso (el alcance cambio, cita algo que ya no
   existe) o su prioridad ya no es la real. **Cita la frase que lo hace falso** y escribe el texto o
-  la prioridad nuevos en la propuesta: el usuario aprueba el texto exacto, no la idea. Va al Step 4c.
+  la prioridad nuevos en la propuesta: el usuario aprueba el texto exacto, no la idea. Va al Step 4c,
+  y sale con fecha igual que un still-open.
 
 Si el texto no alcanza para decidir, es **still-open**. El sesgo va contra cerrar.
 
+## Step 2b — Fecha para todo lo que sigue abierto
+
+**Ningun pendiente del lote queda abierto sin fecha (2.145.0).** El cursor del barrido no vuelve
+atras: un pendiente leido, abierto y sin `_revisar` no vuelve a salir. Medido el 2026-12-30 en un
+proyecto: 113 pendientes ya barridos y sin fecha, 33 de ellos Alta. Pasa por aqui los `still-open`,
+los `corregir` y los `necesita ventana`; el script cuenta cuantos vencen ya cada dia, reparte y no
+escribe nada:
+
+```bash
+python3 "$JBIN/fechas-pendientes.py" --memory-dir "$MEMORY_DIR" \
+  --ids p-xxxxxxxxxx p-yyyyyyyyyy \
+  --cerca p-zzzzzzzzzz=2026-10-01 \
+  --fija "p-wwwwwwwwww=2026-10-03 09:00"
+```
+
+- **`--ids`** — no hay un dia natural. La fecha es **el dia en que se decide si se hace**. El script
+  busca el dia habil menos cargado: Alta de 3 a 14 dias, Media de 15 a 30, Baja de 31 a 60. El que ya
+  tiene `_revisar` futuro o `_retomar` se queda como esta.
+- **`--cerca`** — hay un dia natural, pero puede ser unos dias despues (una medicion, un `target`). Si
+  ese dia ya tiene 10 o mas, o no es habil, propone el siguiente con sitio. Nunca uno anterior.
+- **`--fija`** — la fecha la impone el trabajo (una ventana, un vencimiento). No se mueve; si el dia
+  esta cargado, el script lo avisa y la tabla lo dice.
+
+**Una sola llamada con el lote entero**: las fechas que asigna cuentan para las siguientes, y dos
+llamadas antes de emitir no se ven entre si. El limite de 10 se cambia con `--tope N`, y los festivos
+se saltan con `--evitar FECHA`.
+
+Un `corregir` que cambia de prioridad se reparte con la vieja. Si la nueva es Alta y la fecha cae
+lejos, pasalo con `--cerca` y un dia cercano.
+
+**Efecto que hay que decir al usuario si pregunta**: un pendiente con `_revisar` futuro no se propone
+como `Proximo paso` ni en el hilo hasta ese dia. El que se vaya a hacer ya, mejor con fecha cercana.
+
 ## Step 3 — Tabla al usuario, y esperar
 
-Imprime la propuesta **antes de emitir nada**, con la cita que sostiene cada cierre:
+Imprime la propuesta **antes de emitir nada**, con la cita que sostiene cada cierre y la fecha de cada
+uno que sigue abierto (la del Step 2b): el usuario aprueba tambien las fechas.
 
 ```
 BARRIDO — lote 1-25 de 576
@@ -94,13 +130,13 @@ BARRIDO — lote 1-25 de 576
       "Probar /migrate en proyecto con Model A"
       evidencia: [[sessions/2026-06-21-scale-consolidation]] "migrate probado en los 3 proyectos"
 
-  p-yyyyyyyyyy  161d  Media  -> still-open
+  p-yyyyyyyyyy  161d  Media  -> still-open  revisar 2026-10-05
       "Test installation en maquina limpia" — nadie lo ha hecho; sigue aplicando
 
-  p-zzzzzzzzzz  108d  Media  -> necesita ventana 2026-10-01
+  p-zzzzzzzzzz  108d  Media  -> necesita ventana 2026-10-02  (el 2026-10-01 ya tiene 12)
       "Re-evaluar el floor despues de 3 reactivaciones (target 2026-10-01)"
 
-  p-wwwwwwwwww   95d  Alta   -> corregir  prioridad Media
+  p-wwwwwwwwww   95d  Alta   -> corregir  prioridad Media  revisar 2026-10-06
       "Migrar el cron al VPS nuevo" — [[sessions/2026-07-02-vps]] "el VPS viejo sigue, sin fecha"
       texto nuevo: (sin cambio)
 
@@ -119,7 +155,9 @@ python3 "$JBIN/journal-emit.py" --type pendiente.resolve --id p-xxxxxxxxxx \
   --estado resolved|abandoned --sesion "[[sessions/DATE-SLUG]]" --nota "<la cita que lo sostiene>"
 ```
 
-**4b. Ventanas** — el item se queda abierto pero gana su campo:
+**4b. Fechas** — uno por cada item que sigue abierto, con la fecha que el usuario aprobo:
+`necesita ventana`, `still-open` y tambien los `corregir`, ademas de su evento del 4c. No para los que
+el Step 2b dejo como estaban: `pendiente.window` con fecha futura les quitaria el `_retomar`.
 
 ```bash
 python3 "$JBIN/journal-emit.py" --type pendiente.window --id p-xxxxxxxxxx --revisar "YYYY-MM-DD"
@@ -165,10 +203,11 @@ uses `pendiente.add` con el `--creado` original para reproducir el id. No invent
 **Por evento, nunca editando la linea a mano.** Con `journal_strict=1` en
 `memory/.memory-config`, el hook `journal-guard.sh` deniega precisamente ese `Edit` sobre
 `memory/_*.md` — o sea que la instruccion manual era inaplicable justo en la configuracion que el
-plugin recomienda. Desde que el campo existe, `expire-pendientes.py --modo revisar` caduca el item
-solo cuando la fecha pase. Un `_bloqueado` nunca se caduca (2.63.32): su fecha dice cuando mirar si
-ya llego lo que espera. Un `_bloqueado` sin `_revisar` se fecha aqui con `pendiente.window` (la
-fecha dicha, o hoy+5), o se desbloquea si lo que espera es una decision o un comando del usuario.
+plugin recomienda. **La fecha dice cuando mirarlo, no cuando caduca**: pasada la fecha el item sigue
+abierto, y `expire-pendientes.py` solo archiva los ids que le nombras (`--apply --ids p-…`, 2.145.0).
+En un `_bloqueado` (2.63.32) la fecha dice cuando mirar si ya llego lo que espera; sin `_revisar` se
+fecha aqui (la fecha dicha con `--cerca`, o hoy+5 con `--ids`), o se desbloquea si lo que espera es una
+decision o un comando del usuario.
 
 **4d. Compactar**:
 
@@ -178,6 +217,16 @@ python3 "$JBIN/journal-compact.py" --memory-dir "$MEMORY_DIR"
 
 Debe imprimir `quarantined=0`. Si no, abre cada `memory/.journal/quarantine/*.reason` y arreglalo
 antes de seguir con el lote siguiente.
+
+**4e. Comprobar que nada quedo sin fecha** — con TODOS los ids del lote, cerrados incluidos:
+
+```bash
+python3 "$JBIN/fechas-pendientes.py" --memory-dir "$MEMORY_DIR" --comprobar p-xxxxxxxxxx p-yyyyyyyyyy
+```
+
+Debe decir `sin fecha: 0`. Si lista alguno, avisa al usuario con su id y proponle la fecha del Step
+2b; si prefiere dejarlo sin fecha, dilo en el reporte del Step 5. Un item sin `_id` no se puede fechar:
+adoptalo antes (`pendiente.adopt`, Step 5).
 
 ## Step 4b — Registra el barrido
 
@@ -240,7 +289,8 @@ clave `SIN`.
 Pregunta al usuario si sigue.
 
 Al terminar la sesion, reporta: cuantos lotes, cuantos cerrados por destino, y **cuantos siguen
-abiertos** — esa ultima cifra es la util, porque es el trabajo real que queda.
+abiertos** — esa ultima cifra es la util, porque es el trabajo real que queda. Si alguno del barrido
+quedo abierto sin fecha (4e), di cuales.
 
 Si el usuario corre `/checkpoint-3t` despues, el Step 3a no tiene que repetir este trabajo: dile
 que el barrido ya reconcilio los items del lote.
@@ -248,4 +298,4 @@ que el barrido ya reconcilio los items del lote.
 ## Related
 - `memory/plans/plan-pendientes-diferidos-v2.13.0.md` — el plan padre (este comando es su M5)
 - `memory/plans/plan-caducidad-por-edad-v2.13.0.md` — por que el cierre automatico no entra
-- `bin/expire-pendientes.py` — caducidad por ventana declarada, complementaria a este barrido
+- `bin/expire-pendientes.py` — lista los de fecha pasada y archiva solo los que le nombras

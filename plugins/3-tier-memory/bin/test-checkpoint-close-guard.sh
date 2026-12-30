@@ -467,7 +467,7 @@ PYV
 EXP="python3 \"\$JBIN/expire-pendientes.py\" --apply"
 printf '%s\n' "$EXP" > "$T/cmd-exp.txt"
 viejo; vence p-6071ea6987
-python3 "$BIN/expire-pendientes.py" --memory-dir "$M" --apply > "$T/exp-out.txt"
+python3 "$BIN/expire-pendientes.py" --memory-dir "$M" --apply --ids p-6071ea6987 > "$T/exp-out.txt"
 chk "el script caduco el id citado (evento en el journal)" "1" "$(grep -l 'p-6071ea6987' "$M"/.journal/pending/* 2>/dev/null | wc -l | tr -d ' ')"
 tx2 "$T/t.jsonl" "$T/cmd-exp.txt" "$T/listo.txt" "$T/exp-out.txt"
 O=$(corre "$T/t.jsonl" false -)
@@ -477,7 +477,7 @@ chk "con la salida en bloques text tambien" "1 0" "$(tx2 "$T/t.jsonl" "$T/cmd-ex
 
 echo "== control: expire-pendientes.py --apply caduca un id que la ficha NO cita =="
 viejo; vence p-014255373e
-python3 "$BIN/expire-pendientes.py" --memory-dir "$M" --apply > "$T/exp-out.txt"
+python3 "$BIN/expire-pendientes.py" --memory-dir "$M" --apply --ids p-014255373e > "$T/exp-out.txt"
 tx2 "$T/t.jsonl" "$T/cmd-exp.txt" "$T/listo.txt" "$T/exp-out.txt"
 chk "silencio" "" "$(corre "$T/t.jsonl" false -)"
 
@@ -507,7 +507,7 @@ echo "== adversario de 2.36.0: un bucle corre --apply sobre DOS memorias; el id 
 viejo; vence p-6071ea6987
 M2="$T/memory-otra"; mkdir -p "$M2/pendientes"
 printf '# Pendientes\n\n## Media prioridad\n\n- [ ] otro — _origen: [[sessions/x]]_ — _creado: 2026-09-01_ — _id: p-0123456789_ — _revisar: 2026-01-01_\n' > "$M2/_pendientes.md"
-for d in "$M2" "$M"; do python3 "$BIN/expire-pendientes.py" --memory-dir "$d" --apply; done > "$T/exp-out.txt"
+for d in "$M2" "$M"; do python3 "$BIN/expire-pendientes.py" --memory-dir "$d" --apply --ids p-6071ea6987 p-0123456789; done > "$T/exp-out.txt"
 chk "la salida trae dos lineas EXPIRE ids" "2" "$(grep -c '^EXPIRE ids:' "$T/exp-out.txt")"
 printf 'for d in "$A" "$B"; do python3 "$JBIN/expire-pendientes.py" --memory-dir "$d" --apply; done\n' > "$T/cmd-loop.txt"
 tx2 "$T/t.jsonl" "$T/cmd-loop.txt" "$T/listo.txt" "$T/exp-out.txt"
@@ -529,7 +529,7 @@ chk "avisa sin bloquear" "1 0" "$(avisa "$(corre "$T/t.jsonl" false -)")"
 
 echo "== control: dos --apply en un comando, las dos lineas legibles y ninguna con un id citado =="
 viejo; vence p-014255373e
-for d in "$M2" "$M"; do python3 "$BIN/expire-pendientes.py" --memory-dir "$d" --apply; done > "$T/exp-out.txt"
+for d in "$M2" "$M"; do python3 "$BIN/expire-pendientes.py" --memory-dir "$d" --apply --ids p-014255373e p-0123456789; done > "$T/exp-out.txt"
 tx2 "$T/t.jsonl" "$T/cmd-loop.txt" "$T/listo.txt" "$T/exp-out.txt"
 chk "silencio" "" "$(corre "$T/t.jsonl" false -)"
 

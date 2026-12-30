@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.145.0] - 2026-12-30
+`/triage-3t` dejaba abiertos pendientes sin fecha, y no volvian a salir: el cursor del barrido no vuelve
+atras. Medido en un proyecto: 113 ya barridos y sin fecha, 33 de ellos Alta. Es el hueco que 2.63.32 cerro
+solo para los bloqueados.
+
+### Added
+- `/triage-3t`, Step 2b: todo lo que sigue abierto (`still-open`, `corregir`, `necesita ventana`) sale con
+  `_revisar`. La tabla del Step 3 muestra la fecha para que el usuario la apruebe, y el Step 4e avisa si
+  alguno quedo sin ella.
+- `bin/fechas-pendientes.py`: propone esas fechas sin escribir nada. Cuenta los pendientes que ya vencen
+  cada dia y los que asigna en la misma llamada; reparte por prioridad (Alta 3 a 14 dias, Media 15 a 30,
+  Baja 31 a 60) y corre a un dia posterior lo que caeria en uno con 10 o mas (`--tope`). Una fecha que
+  impone el trabajo (`--fija`) no se mueve: solo avisa de la carga. `--comprobar` lista los abiertos sin
+  fecha.
+
+### Changed
+- **`expire-pendientes.py --apply` exige `--ids`** en su modo por defecto. Antes archivaba todo pendiente no
+  bloqueado con `_revisar` pasada; con fecha en todos, eso archivaria trabajo vivo. Sin `--ids` sale con
+  error y no toca nada; sin `--apply` sigue listando los vencidos. `--modo edad` no cambia.
+
+### Nota
+- Un pendiente con `_revisar` futuro no se propone como `Proximo paso` ni en el hilo hasta ese dia. Ya era
+  asi; ahora alcanza a todo lo que pasa por el triage.
+
 ## [2.143.0] - 2026-12-30
 `hilo_planes` contaba como editado un plan que la sesion solo leyo o cito, y el cierre pedia trabajo
 ajeno por eso. Bastaba un `open(`, un `sed -i` o un `.write` en cualquier parte del comando que lo nombrara.
