@@ -82,6 +82,15 @@ for m in modos:
                   "name": "SendMessage", "input": {"to": "x", "message": "lleva " + ID}}]}})
     if m == "accion":
         bash("ssh host 'grep db " + ID + "'", "t5")
+    if m in ("resumen", "resumen-marca"):  # la compactacion: `user` sin isMeta que cita el id
+        marca = "<command-name>/checkpoint-3t</command-name> " if m == "resumen-marca" else ""
+        r.append({"type": "user", "isCompactSummary": True, "isVisibleInTranscriptOnly": True,
+                  "message": {"role": "user", "content": "This session is being continued from a previous "
+                              "conversation. " + marca + "Pending: " + ID}})
+if "cierre-compactado" in modos:  # la compactacion cae a mitad del turno del /checkpoint-3t
+    u("<command-name>/checkpoint-3t</command-name>")
+    r.append({"type": "user", "isCompactSummary": True, "message": {"role": "user", "content": "resumen"}})
+    bash("python3 journal-emit.py --type pendiente.update --id " + ID + " --text y", "c9")
 if "cerro" in modos:
     u("<command-name>/checkpoint-3t</command-name>")
 if "cierre-escribe" in modos:  # su cierre escribe la ficha y corre un evento con el id
@@ -162,6 +171,20 @@ for modo in cita temporal; do
 done
 armar; tx "$P/propia.jsonl"
 chk "el id no aparece en la sesion" "POR-DISEÑO|p-1c1c1c1c1c: no aparece en ningun comando de la sesion" \
+  "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
+
+echo "== 2.144.0: el resumen de una compactacion no es un pedido del usuario =="
+armar; tx "$P/propia.jsonl" resumen
+chk "resumen que cita el id: no cuenta" "POR-DISEÑO|p-1c1c1c1c1c: no aparece en ningun comando de la sesion" \
+  "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
+armar; tx "$P/propia.jsonl" prompt resumen
+chk "pedido antes de compactar: cuenta por su mensaje original" "HECHO|" \
+  "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
+armar; tx "$P/propia.jsonl" cierre-compactado
+chk "compactar a mitad del cierre no abre turno" "POR-DISEÑO|p-1c1c1c1c1c: solo update en el cierre" \
+  "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
+armar; tx "$P/propia.jsonl" resumen-marca update-fuera
+chk "resumen con la marca del checkpoint: no es un cierre" "HECHO|" \
   "$(estado snippet.paso_no_trabajado --transcript "$P/propia.jsonl")"
 
 echo "== p-f82fc04951: en la otra ventana, un Edit/Write cuenta por su ruta, no por citar el id =="

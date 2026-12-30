@@ -132,8 +132,9 @@ INYECTADO = re.compile(r"^\s*(?:Another Claude session sent a message|<teammate-
 def es_prompt_real(r):
     """Mensaje que abre un turno: lo escribio el usuario (string o bloque `text`), no un
     tool_result, ni una expansion de skill (`isMeta`, que va DENTRO del turno), ni un mensaje
-    inyectado por el harness (INYECTADO)."""
-    if r.get("type") != "user" or r.get("isMeta"):
+    inyectado por el harness (INYECTADO), ni el resumen de una compactacion (`isCompactSummary`: el
+    turno sigue despues de el, 2.144.0)."""
+    if r.get("type") != "user" or r.get("isMeta") or r.get("isCompactSummary"):
         return False
     c = (r.get("message") or {}).get("content")
     if isinstance(c, str):
@@ -539,7 +540,10 @@ def registrar_pregunta(b):
 
 
 def es_checkpoint(r):
-    """La invocacion de /checkpoint-3t: la llamada `Skill` o el comando tecleado."""
+    """La invocacion de /checkpoint-3t: la llamada `Skill` o el comando tecleado. El resumen de una
+    compactacion puede copiar la marca del comando: no lo es."""
+    if r.get("isCompactSummary"):
+        return False
     c = (r.get("message") or {}).get("content")
     if r.get("type") == "user":
         txt = c if isinstance(c, str) else " ".join(
@@ -578,7 +582,7 @@ for _k, r in enumerate(turno):
         # `/checkpoint-3t` tecleado como comando: la marca va en el prompt del usuario.
         txt = c if isinstance(c, str) else " ".join(
             b.get("text", "") for b in (c or []) if isinstance(b, dict) and b.get("type") == "text")
-        if TAG_CHECKPOINT.search(txt):
+        if TAG_CHECKPOINT.search(txt) and not r.get("isCompactSummary"):
             disparo = por_checkpoint = True
             ult_disparo = inicio + _k
         continue

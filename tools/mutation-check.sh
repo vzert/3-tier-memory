@@ -737,6 +737,11 @@ caso "step8: hora sin dia"          tomados.py m_step8_tomados.py test-step8-tom
 caso "step8: hilo exige lo tomado"  checkpoint-audit.py m_paso_ajeno.py test-hilo-propio.sh "marcado por otra ventana viva en .tomados.json" hilo-exige-tomado
 caso "step8: otra cita cuenta"      paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otra ventana, cita: no cuenta" otras-cita-cuenta
 caso "step8: otra temporal cuenta"  paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "otra ventana, temporal: no cuenta" otras-temporal-cuenta
+caso "resumen: es pedido"           paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "resumen que cita el id: no cuenta" resumen-es-pedido
+caso "resumen: abre turno"          paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "compactar a mitad del cierre no abre turno" resumen-abre-turno
+caso "resumen: es cierre"           paso_ajeno.py m_paso_ajeno.py test-paso-ajeno.sh "resumen con la marca del checkpoint: no es un cierre" resumen-es-cierre
+caso "resumen: guard abre turno"    checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "compactar a mitad del cierre: sigue bloqueando" guard-resumen-abre-turno
+caso "resumen: guard dispara"       checkpoint-close-guard.sh m_paso_ajeno.py test-checkpoint-close-guard.sh "resumen que copia la marca del comando: silencio" guard-resumen-dispara
 caso "step8: sin sid consulta"      tomados.py m_step8_tomados.py test-step8-tomados.sh "7: sin aviso" sin-sid-consulta
 caso "step8: ruta B mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo B" ruta-b-mal
 caso "step8: ruta A mal"            tomados.py m_step8_tomados.py test-step8-tomados.sh "ruta modelo A" ruta-a-mal
