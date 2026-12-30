@@ -15,6 +15,7 @@ M = {
     "rango-lleno-se-queda": [("            if d is None or carga[d.isoformat()] >= a.tope:", "            if d is None:")],
     "sin-evitar": [("        return d.weekday() < 5 and d not in evitar", "        return d.weekday() < 5")],
     "con-sabados": [("        return d.weekday() < 5 and d not in evitar", "        return d not in evitar")],
+    "prioridad-ignorada": [('            items[pid]["prio"] = p', "            pass")],
     "comprobar-siempre-0": [("        return 1 if faltan else 0", "        return 0")],
     # expire-pendientes.py
     "apply-sin-ids": [('    if a.apply and a.modo == "revisar" and not a.ids:', "    if False:")],

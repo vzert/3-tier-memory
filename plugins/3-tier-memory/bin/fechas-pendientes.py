@@ -15,6 +15,7 @@ USO
     fechas-pendientes.py [--memory-dir DIR] --ids p-… p-…        sin dia natural: las reparte
                          [--cerca p-…=AAAA-MM-DD]                con dia natural que puede correrse
                          [--fija "p-…=AAAA-MM-DD[ HH:MM]"]       la fecha la impone el trabajo
+                         [--prioridad p-…=Alta]                  la nueva, si el triage la cambia
                          [--evitar AAAA-MM-DD …] [--tope 10]
     fechas-pendientes.py [--memory-dir DIR] --comprobar p-… p-…  cuales siguen abiertos sin fecha
 
@@ -129,6 +130,7 @@ def main():
     ap.add_argument("--ids", nargs="+", action="extend", default=[], metavar="ID")
     ap.add_argument("--cerca", nargs="+", action="extend", default=[], metavar="ID=FECHA")
     ap.add_argument("--fija", nargs="+", action="extend", default=[], metavar="ID=FECHA")
+    ap.add_argument("--prioridad", nargs="+", action="extend", default=[], metavar="ID=PRIORIDAD")
     ap.add_argument("--comprobar", nargs="+", action="extend", default=[], metavar="ID")
     ap.add_argument("--evitar", nargs="+", action="extend", default=[], metavar="FECHA")
     ap.add_argument("--tope", type=int, default=TOPE,
@@ -142,7 +144,7 @@ def main():
     items, carga = leer(memhome.normaliza(a.memory_dir))
 
     if a.comprobar:
-        if a.ids or a.cerca or a.fija:
+        if a.ids or a.cerca or a.fija or a.prioridad:
             error("--comprobar va solo")
         pedidos = list(dict.fromkeys(a.comprobar))
         for pid in pedidos:
@@ -169,6 +171,14 @@ def main():
         if not ID.match(pid):
             error(f"'{pid}' no es un id p-<10 hex>; un pendiente sin id se adopta antes "
                   "(journal-emit.py --type pendiente.adopt)")
+    for v in a.prioridad:
+        pid, _, p = v.partition("=")
+        if p not in RANGO:
+            error(f"--prioridad {v}: tiene que ser p-…=Alta, Media o Baja")
+        if pid not in todos:
+            error(f"--prioridad {pid}: ese id no va en --ids, --cerca ni --fija")
+        if pid in items:
+            items[pid]["prio"] = p
     evitar = {fecha(f) for f in a.evitar}
 
     def habil(d):

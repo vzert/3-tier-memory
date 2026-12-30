@@ -72,6 +72,14 @@ O=$(f --tope 2 --ids p-0000000001); chk "rango lleno: sigue adelante" "2027-03-1
 O=$(f --ids p-0000000001); chk "con el tope de siempre cabe en el rango" "2027-03-04" "$(de 1)"
 O=$(f --evitar 2027-03-04 --ids p-0000000001); chk "--evitar salta el dia" "2027-03-05" "$(de 1)"
 
+echo "== 4b. --prioridad: reparte con la nueva (2.146.0) =="
+memoria "" "$(item 1 2027-02-01; item 2 2027-02-01)"
+O=$(f --ids p-0000000001 p-0000000002 --prioridad p-0000000001=Alta)
+chk "el que sube a Alta va al rango de Alta" "2027-03-04" "$(de 1)"
+chk "el otro sigue en el de Media" "2027-03-16" "$(de 2)"
+chk "prioridad que no existe" "1" "$(rc --ids p-0000000001 --prioridad p-0000000001=Urgente)"
+chk "prioridad de un id que no se fecha" "1" "$(rc --ids p-0000000001 --prioridad p-0000000002=Alta)"
+
 echo "== 5. --comprobar =="
 memoria "$(item 1 2027-02-01; item 2 2027-02-01 '_revisar: 2027-03-20_'; item 3 2027-02-01 '_revisar: 2027-02-20_')" ""
 O=$(f --comprobar p-0000000001 p-0000000002 p-0000000003 p-00000000ff)

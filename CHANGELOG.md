@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.146.0] - 2026-12-30
+### Added
+- `bin/fechas-pendientes.py --prioridad p-…=Alta`: un pendiente al que el triage le cambia la prioridad
+  recibe la fecha que toca por la nueva. En 2.145.0 se repartia con la vieja, y uno que subia a Alta podia
+  quedar a 30 dias si nadie lo corregia a mano. `/triage-3t` Step 2b lo pide.
+
 ## [2.145.0] - 2026-12-30
 `/triage-3t` dejaba abiertos pendientes sin fecha, y no volvian a salir: el cursor del barrido no vuelve
 atras. Medido en un proyecto: 113 ya barridos y sin fecha, 33 de ellos Alta. Es el hueco que 2.63.32 cerro

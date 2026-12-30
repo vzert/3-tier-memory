@@ -1134,6 +1134,7 @@ caso "fechas: rango lleno"            fechas-pendientes.py $FP $FPT "rango lleno
 caso "fechas: evitar festivo"         fechas-pendientes.py $FP $FPT "--evitar salta el dia" sin-evitar
 caso "fechas: fin de semana"          fechas-pendientes.py $FP $FPT "es sabado, pasa al lunes" con-sabados
 caso "fechas: comprobar sale 1"       fechas-pendientes.py $FP $FPT "sale 1" comprobar-siempre-0
+caso "fechas: prioridad nueva"         fechas-pendientes.py $FP $FPT "el que sube a Alta va al rango de Alta" prioridad-ignorada
 caso "expire: --apply sin --ids"    expire-pendientes.py $FP test-expire-reopen.sh "la vencida sigue abierta" apply-sin-ids
 caso "expire: --ids no filtra"      expire-pendientes.py $FP test-expire-reopen.sh "una vencida que no se nombra sigue" ids-no-filtra
 

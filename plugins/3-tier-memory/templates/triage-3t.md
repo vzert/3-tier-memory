@@ -112,8 +112,8 @@ python3 "$JBIN/fechas-pendientes.py" --memory-dir "$MEMORY_DIR" \
 llamadas antes de emitir no se ven entre si. El limite de 10 se cambia con `--tope N`, y los festivos
 se saltan con `--evitar FECHA`.
 
-Un `corregir` que cambia de prioridad se reparte con la vieja. Si la nueva es Alta y la fecha cae
-lejos, pasalo con `--cerca` y un dia cercano.
+Un `corregir` que cambia de prioridad se reparte con la **nueva** si se la dices:
+`--prioridad p-xxxxxxxxxx=Alta`, ademas de su id en `--ids` (2.146.0). Sin eso usa la que tiene hoy.
 
 **Efecto que hay que decir al usuario si pregunta**: un pendiente con `_revisar` futuro no se propone
 como `Proximo paso` ni en el hilo hasta ese dia. El que se vaya a hacer ya, mejor con fecha cercana.
