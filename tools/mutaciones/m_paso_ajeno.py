@@ -36,6 +36,12 @@ M = {
     "hilo-exige-ocupado": [('            orden = [p for p in orden if p["id"] not in ocupados]', "            pass")],
     "audit-hilo-no-libra": [("for i in ids_paso if propio and not propio[i][0] and i not in del_hilo]",
                              "for i in ids_paso if propio and not propio[i][0]]")],
+    # 2.144.0: el resumen de una compactacion.
+    "resumen-es-pedido": [(' and not r.get("isMeta") and not _es_resumen(r):', ' and not r.get("isMeta"):')],
+    "resumen-abre-turno": [('r.get("isMeta") or _es_resumen(r):', 'r.get("isMeta"):')],
+    "resumen-es-cierre": [("    if _es_resumen(r):", "    if False:")],
+    "guard-resumen-abre-turno": [(' or r.get("isMeta") or r.get("isCompactSummary"):', ' or r.get("isMeta"):')],
+    "guard-resumen-dispara": [(' and not r.get("isCompactSummary"):', ':')],
     # checkpoint-audit.py
     "audit-sin-paso-no-trabajado": [("            elif ajenos:", "            elif False:")],
     "audit-ilegible-afirma": [("            if propio is None:", "            if False:")],

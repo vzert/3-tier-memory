@@ -280,6 +280,32 @@ open(p, "w", encoding="utf-8").write("\n".join(L) + "\n")
 PYT
 chk "sigue bloqueando" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
 
+echo "== 2.144.0: el resumen de una compactacion no abre turno ni es un /checkpoint-3t =="
+tx "$T/t.jsonl" print "$F" "$FX/respuesta-turno-2129.txt" -
+python3 - "$T/t.jsonl" <<'PYT'
+import json, sys
+p = sys.argv[1]; L = open(p, encoding="utf-8").read().splitlines()
+L.insert(len(L) - 1, json.dumps({"type": "user", "isCompactSummary": True, "message": {"role": "user",
+         "content": "This session is being continued from a previous conversation."}}))
+open(p, "w", encoding="utf-8").write("\n".join(L) + "\n")
+PYT
+chk "compactar a mitad del cierre: sigue bloqueando" "1" "$(bloquea "$(corre "$T/t.jsonl" false -)")"
+# Un turno sin checkpoint cuyo resumen copia la marca del comando. El control, con la marca
+# en un mensaje del usuario, si dispara: sin el, «silencio» no probaria nada.
+for es in True False; do
+  tx "$T/t.jsonl" write "$F" "$FX/respuesta-turno-2129.txt" -
+  python3 - "$T/t.jsonl" "$es" <<'PYT'
+import json, sys
+p = sys.argv[1]; L = open(p, encoding="utf-8").read().splitlines()
+L.insert(3, json.dumps({"type": "user", "isCompactSummary": sys.argv[2] == "True", "message": {"role": "user",
+         "content": "resumen: <command-name>/checkpoint-3t</command-name>"}}))
+open(p, "w", encoding="utf-8").write("\n".join(L) + "\n")
+PYT
+  O=$(corre "$T/t.jsonl" false -)
+  if [ "$es" = True ]; then chk "resumen que copia la marca del comando: silencio" "" "$O"
+  else chk "control: la misma marca escrita por el usuario dispara" "1" "$(bloquea "$O")"; fi
+done
+
 echo "== ronda 1: dos fichas cerradas en el turno — la segunda no tapa a la primera =="
 M2="$T/memory2"; armar "$M2" "$FX/snippet-2120.txt"
 F2="$M2/sessions/2026-09-22-demo.md"

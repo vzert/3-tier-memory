@@ -201,6 +201,10 @@ def main():
         humano["origin"] = {"kind": "human"}
         transcripcion("avisos", [aviso, u("Another Claude session sent a message: p-6666666666"),  # sin origin: lo delata la cabecera
                                  humano], hace=120)
+        # El resumen de una compactacion llega como `user` sin isMeta y cita pendientes de toda la sesion.
+        resumen = u("This session is being continued from a previous conversation. Pending: p-6666666666")
+        resumen["isCompactSummary"] = True
+        transcripcion("compactada", [u("sigamos"), resumen], hace=60)
         dc = correr(mem, lib, "--session-id", "esta", "--projects-root", raiz, "--max", "20")
         ec = {i["id"]: i["en_curso"] for i in dc["items"] + dc["resto"]}
         check("en curso: commit tras la ficha", ec.get("p-4444444444") == {"donde": "commits", "n": 1})
@@ -211,6 +215,7 @@ def main():
         check("no cuentan: los extras de un Retomamos", ec.get("p-0000000000") is None)
         check("no cuentan: avisos de tareas ni mensajes de otros agentes",
               (ec.get("p-4444444444") or {}).get("donde") == "commits" and ec.get("p-6666666666") is None)
+        check("no cuenta: el resumen de una compactacion", ec.get("p-6666666666") is None)
         check("no cuentan: tool_result, meta, sesion vieja, commit anterior a la ficha",
               all(ec.get(i) is None for i in ("p-9999999999", "p-0000000000", "p-6666666666")))
         sin = correr(mem, lib, "--projects-root", os.path.join(tmp, "nada"))
