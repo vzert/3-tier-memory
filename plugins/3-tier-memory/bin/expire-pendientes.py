@@ -3,6 +3,10 @@
 
 DOS MODOS, Y EL BUENO ES EL PRIMERO
     --modo revisar (DEFECTO)  el item declaro su ventana con `_revisar: FECHA` y la fecha paso.
+                              Desde 2.145.0 sin --ids solo LISTA: `_revisar` quiere decir "miralo
+                              ese dia", y /triage-3t la pone a todo lo que deja abierto. Una fecha
+                              pasada es trabajo por mirar, no caduco. --apply archiva solo los ids
+                              que se nombran.
     --modo edad               el item lleva mas de --days dias. **MEDIDO Y DESCARTADO**: sobre una
                               muestra leida de 30 candidatos a N=90, **29 de 30 (97%)** seguian
                               siendo compromisos vivos bajo la rubrica congelada — 19 de 30 solo
@@ -39,7 +43,7 @@ LO QUE ESTE SCRIPT NO PUEDE DECIDIR
 
 USO
     expire-pendientes.py [--memory-dir DIR] [--days 90]      # dry-run: no escribe nada
-    expire-pendientes.py --apply
+    expire-pendientes.py --apply --ids p-xxxxxxxxxx …       # archiva SOLO esos
     expire-pendientes.py --revertir p-xxxxxxxxxx [--apply]
 
     Emite eventos al journal; NUNCA edita memory/ directamente (regla de un solo escritor).
@@ -184,6 +188,8 @@ def main():
                     help="edad en dias por encima de la cual el item deja de ser compromiso (90)")
     ap.add_argument("--apply", action="store_true",
                     help="emite los eventos; sin esto es dry-run y no escribe nada")
+    ap.add_argument("--ids", nargs="+", metavar="ID", default=[],
+                    help="solo estos; con --modo revisar, --apply lo exige (2.145.0)")
     ap.add_argument("--revertir", metavar="ID",
                     help="devuelve un pendiente caducado a _pendientes.md, verbatim")
     ap.add_argument("--limit", type=int, default=0,
@@ -205,7 +211,22 @@ def main():
         print(f"REOPEN emitido para {a.revertir}. Corre journal-compact.py para aplicarlo.")
         return
 
+    for i in a.ids:
+        if not re.match(r"^p-[0-9a-f]{10}$", i):
+            sys.exit(f"expire-pendientes: --ids: '{i}' no es un id p-<10 hex>")
+    if a.apply and a.modo == "revisar" and not a.ids:
+        # La linea va tambien aqui: sin ella checkpoint-close-guard.sh asume que caduco cualquiera.
+        print("EXPIRE ids: ninguno")
+        sys.exit("expire-pendientes: --apply necesita --ids p-… con los que ya no son un compromiso. "
+                 "Una fecha `_revisar` pasada significa que toca mirarlo, no que caduco. Sin --apply "
+                 "sale la lista de vencidos.")
+
     cands, excl = scan(mem, a.days, hoy, a.modo)
+    if a.ids:
+        cands = [c for c in cands if c[0] in a.ids]
+        fuera = [i for i in a.ids if i not in {c[0] for c in cands}]
+        if fuera:
+            print(f"no se tocan (no estan abiertos, o el modo {a.modo} los excluye): {' '.join(fuera)}")
     cands.sort(key=lambda c: -c[1])
     if a.limit:
         cands = cands[:a.limit]
@@ -237,7 +258,8 @@ def main():
 
     if not a.apply:
         print()
-        print(f"DRY-RUN. Nada escrito. Para aplicarlo: --apply --modo {a.modo}")
+        ids = "" if a.modo == "edad" else " --ids <los que ya no son un compromiso>"
+        print(f"DRY-RUN. Nada escrito. Para aplicarlo: --apply --modo {a.modo}{ids}")
         return
 
     emitidos = []

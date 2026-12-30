@@ -882,7 +882,7 @@ Si dice que si, el pendiente espera al usuario y no a un tercero: `pendiente.blo
 compactador anade `— _revisar: YYYY-MM-DD_` a la linea de Tier 2. Sin el campo la fecha no la lee
 nadie — medido 2026-09-11: **395 de 996 pendientes abiertos llevan una fecha ya vencida escrita en
 prosa y ningun codigo la miro nunca**. Con el campo tiene dos consumidores: `expire-pendientes.py`
-(no toca un item cuya ventana no ha vencido; caduca el que si) y el Step 8c, que imprime el
+(lista los que ya vencieron; desde 2.145.0 no archiva ninguno que no le nombres) y el Step 8c, que imprime el
 recordatorio de calendario. `--revisar` no cambia el `_id`: la ventana no es parte de la identidad.
 
 **Hora en `--revisar`: ponla solo si importa.** Si revisar antes de cierta hora no sirve (despues de

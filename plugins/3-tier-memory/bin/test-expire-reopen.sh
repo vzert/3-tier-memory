@@ -123,7 +123,19 @@ python3 "$BIN/journal-emit.py" --memory-dir "$MEM3" --type pendiente.add --text 
   --prioridad Media --origen "[[sessions/2026-01-01-y]]" --creado 2026-01-01 >/dev/null
 python3 "$BIN/journal-compact.py" --memory-dir "$MEM3" --quiet >/dev/null 2>&1
 chk "el campo _revisar se escribe" "2" "$(grep -c '_revisar:' "$MEM3/_pendientes.md")"
-python3 "$BIN/expire-pendientes.py" --memory-dir "$MEM3" --apply >/dev/null 2>&1
+VENC=$(sed -n 's/.*ventana vencida.*_id: \(p-[0-9a-f]*\)_.*/\1/p' "$MEM3/_pendientes.md")
+FUT=$(sed -n 's/.*ventana futura.*_id: \(p-[0-9a-f]*\)_.*/\1/p' "$MEM3/_pendientes.md")
+# 2.145.0: /triage-3t pone fecha a todo lo que deja abierto. Una fecha pasada es trabajo por mirar:
+# --apply sin ids no puede archivarla.
+S=$(python3 "$BIN/expire-pendientes.py" --memory-dir "$MEM3" --apply 2>/dev/null); RC=$?
+python3 "$BIN/journal-compact.py" --memory-dir "$MEM3" --quiet >/dev/null 2>&1
+chk "--apply sin --ids sale con error" "1" "$RC"
+chk "y dice que no caduco ninguno (la lee el hook)" "EXPIRE ids: ninguno" "$(printf '%s' "$S" | tr -d '\r')"
+chk "la vencida sigue abierta" "1" "$(grep -c 'ventana vencida' "$MEM3/_pendientes.md")"
+python3 "$BIN/expire-pendientes.py" --memory-dir "$MEM3" --apply --ids "$FUT" >/dev/null 2>&1
+python3 "$BIN/journal-compact.py" --memory-dir "$MEM3" --quiet >/dev/null 2>&1
+chk "una vencida que no se nombra sigue" "1" "$(grep -c 'ventana vencida' "$MEM3/_pendientes.md")"
+python3 "$BIN/expire-pendientes.py" --memory-dir "$MEM3" --apply --ids "$VENC" "$FUT" >/dev/null 2>&1
 python3 "$BIN/journal-compact.py" --memory-dir "$MEM3" --quiet >/dev/null 2>&1
 chk "caduca SOLO la ventana vencida" "1" "$(grep -c '^- \[ \]' "$MEM3/pendientes/_caducados.md" 2>/dev/null || true)"
 chk "la futura sigue abierta"        "1" "$(grep -c 'ventana futura' "$MEM3/_pendientes.md")"

@@ -815,7 +815,8 @@ recordatorio, el prefijo esta mal puesto o se perdio.
 **Ademas, el pendiente nace con la fecha como campo**, no solo en prosa:
 `journal-emit.py --type pendiente.add … --revisar "YYYY-MM-DD[ HH:MM]"` (la hora, solo si importa: Step 3b). El compactador escribe
 `— _revisar: YYYY-MM-DD_` en la linea de Tier 2. Ese campo tiene dos consumidores reales:
-`expire-pendientes.py` (no caduca un item cuya ventana aun no vence) y el propio barrido manual.
+`expire-pendientes.py` (lista los que ya vencieron; no archiva ninguno que no le nombres) y el propio
+barrido manual.
 
 **8c-2. Persistir los recordatorios en el session file**:
 

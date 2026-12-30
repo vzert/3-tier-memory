@@ -486,7 +486,7 @@ If the draft has pendientes AND this session is within the 5 most recent:
    es demasiado vaga para dar una fecha** (`mas adelante`, `cuando se pueda`), no inventes una: no
    emitas `--revisar`. Una ventana inventada es peor que ninguna, porque `expire-pendientes.py`
    la trata como un compromiso declarado por ti. Es el mismo campo que emite `/checkpoint-3t`, y tiene dos
-   consumidores reales: `expire-pendientes.py` (no caduca un item cuya ventana aun no vence) y el
+   consumidores reales: `expire-pendientes.py` (lista los que ya vencieron) y el
    barrido manual de `/triage-3t`. Sin el, un pendiente reconstruido con ventana declarada queda
    indistinguible de uno sin ventana. **Compara contra hoy, no contra `--creado`**: lo que decide
    es si la fecha sigue viva ahora, no si era futura cuando se escribio.
