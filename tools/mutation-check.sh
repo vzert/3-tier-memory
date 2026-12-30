@@ -1121,13 +1121,13 @@ caso "fechas: dia ya cargado"         fechas-pendientes.py $FP $FPT "el mas viej
 caso "fechas: suma el lote"           fechas-pendientes.py $FP $FPT "con carga igual, uno por dia" carga-ignora-lote
 caso "fechas: respeta la fecha viva"  fechas-pendientes.py $FP $FPT "_revisar futuro: se queda" pisa-la-fecha-viva
 caso "fechas: hoy no es fecha"        fechas-pendientes.py $FP $FPT "fecha de hoy: recibe otra" hoy-cuenta-como-fecha
-caso "fechas: bloqueado a hoy+5"      fechas-pendientes.py $FP $FPT "bloqueado: hoy+5 es sabado" bloqueado-al-reparto
+caso "fechas: bloqueado a hoy+5"      fechas-pendientes.py $FP $FPT "es sabado, pasa al lunes" bloqueado-al-reparto
 caso "fechas: cerca con tope"         fechas-pendientes.py $FP $FPT "--cerca: al dia siguiente con sitio" cerca-sin-tope
 caso "fechas: fija avisa"             fechas-pendientes.py $FP $FPT "--fija avisa de la carga" fija-sin-aviso
 caso "fechas: no se cuenta a si"      fechas-pendientes.py $FP $FPT "el que ya estaba ese dia no se cuenta" se-cuenta-a-si-mismo
 caso "fechas: rango lleno"            fechas-pendientes.py $FP $FPT "rango lleno: sigue adelante" rango-lleno-se-queda
 caso "fechas: evitar festivo"         fechas-pendientes.py $FP $FPT "--evitar salta el dia" sin-evitar
-caso "fechas: fin de semana"          fechas-pendientes.py $FP $FPT "bloqueado: hoy+5 es sabado" con-sabados
+caso "fechas: fin de semana"          fechas-pendientes.py $FP $FPT "es sabado, pasa al lunes" con-sabados
 caso "fechas: comprobar sale 1"       fechas-pendientes.py $FP $FPT "sale 1" comprobar-siempre-0
 caso "expire: --apply sin --ids"    expire-pendientes.py $FP test-expire-reopen.sh "la vencida sigue abierta" apply-sin-ids
 caso "expire: --ids no filtra"      expire-pendientes.py $FP test-expire-reopen.sh "una vencida que no se nombra sigue" ids-no-filtra
