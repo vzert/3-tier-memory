@@ -132,9 +132,16 @@ def _es_temporal(ruta):
     return bool(TEMPORAL.search((ruta or "").replace("\\", "/")))
 
 
+def _es_resumen(r):
+    """El resumen que Claude Code escribe al compactar: llega como `user` sin `isMeta`, pero no lo
+    escribio nadie. Cita los pendientes de toda la sesion, asi que no es un pedido, ni abre turno, ni
+    es un /checkpoint-3t aunque copie su marca (2.144.0)."""
+    return bool(r.get("isCompactSummary"))
+
+
 def _es_prompt_real(r):
     """Mensaje que abre un turno (misma regla que es_prompt_real de checkpoint-close-guard.sh)."""
-    if r.get("type") != "user" or r.get("isMeta"):
+    if r.get("type") != "user" or r.get("isMeta") or _es_resumen(r):
         return False
     partes = [b.get("text", "") for b in _bloques(r) if b.get("type") == "text"]
     return bool(partes) and not any(b.get("type") == "tool_result" for b in _bloques(r)) \
@@ -142,6 +149,8 @@ def _es_prompt_real(r):
 
 
 def _es_checkpoint(r):
+    if _es_resumen(r):
+        return False
     if r.get("type") == "user":
         return any(TAG_CHECKPOINT.search(b.get("text", "")) for b in _bloques(r) if b.get("type") == "text")
     return r.get("type") == "assistant" and any(
@@ -325,7 +334,7 @@ def trabajo_propio(transcript, ids, paso_recibido=None):
                 for i in ids:
                     if paso_recibido is not None and k == primero and i not in paso_recibido:
                         continue  # vino en los extras o en `quedan N` del snippet: no es la tarea
-                    if i in b.get("text", "") and not r.get("isMeta"):
+                    if i in b.get("text", "") and not r.get("isMeta") and not _es_resumen(r):
                         res[i][0] = True
                         res[i][1].append("lo recibio o lo pidio el usuario")
             elif tipo == "user" and bt == "tool_result":

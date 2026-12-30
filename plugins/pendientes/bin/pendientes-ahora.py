@@ -408,7 +408,8 @@ def textos_de_persona(ruta):
             d = json.loads(linea)
         except ValueError:
             continue
-        if d.get("type") != "user" or d.get("isMeta"):
+        # `isCompactSummary`: el resumen de una compactacion cita pendientes de toda la sesion.
+        if d.get("type") != "user" or d.get("isMeta") or d.get("isCompactSummary"):
             continue
         # Solo lo que escribio la persona. Las filas nuevas lo dicen en origin.kind ("human" frente
         # a "task-notification"); las viejas no traen origin, y ahi los avisos de tareas y los

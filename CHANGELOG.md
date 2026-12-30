@@ -24,6 +24,22 @@ solo para los bloqueados.
 - Un pendiente con `_revisar` futuro no se propone como `Proximo paso` ni en el hilo hasta ese dia. Ya era
   asi; ahora alcanza a todo lo que pasa por el triage.
 
+## [2.144.0] - 2026-12-30
+El resumen que Claude Code escribe al compactar llega a la transcripcion como un mensaje de usuario
+(`isCompactSummary`, sin `isMeta`). El plugin lo leia como un pedido: cada pendiente abierto que citaba
+el resumen quedaba en `hilo_trabajados`, y el cierre exigia trabajo que la sesion no hizo.
+
+### Fixed
+- `paso_ajeno.py`: el resumen no es un pedido, no abre turno y no es un `/checkpoint-3t` aunque copie su
+  marca. Lo que el usuario pidio antes de compactar sigue contando por su mensaje original.
+- `checkpoint-close-guard.sh`: la misma regla. Una compactacion a mitad del cierre dejaba fuera de la
+  revision lo que el turno hizo antes de ella.
+- mod `pendientes` 0.3.4: un pendiente citado solo en un resumen ya no sale «en curso» en otra sesion.
+
+### Tests
+- Casos nuevos en `test-paso-ajeno.sh`, `test-checkpoint-close-guard.sh` y `test_pendientes_ahora.py`;
+  5 mutaciones nuevas.
+
 ## [2.143.0] - 2026-12-30
 `hilo_planes` contaba como editado un plan que la sesion solo leyo o cito, y el cierre pedia trabajo
 ajeno por eso. Bastaba un `open(`, un `sed -i` o un `.write` en cualquier parte del comando que lo nombrara.
