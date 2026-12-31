@@ -9,6 +9,8 @@ import io, sys
 # cabecera-siempre-cierre lleva un "\n"; en CRLF calza 0 veces y sale SIN PROBAR, nunca en falso.
 # Cada sustitucion tiene que calzar EXACTAMENTE una vez; si no, imprime 0 -> SIN PROBAR.
 M = {
+    # checkpoint-audit.py, 2.147.0: con vencidos mencionados no dice que ninguno vence.
+    "vencidos-niega": [("todos mencionados en la ficha\" if n_venc else", "todos mencionados en la ficha\" if False else")],
     # print-pendiente-opcional.py
     # 2.70.0: la capa ➕ ya no sale; apagar la salida temprana la vuelve a imprimir (su cabecera).
     "capa3-vuelve": [("    if not hoy_:", "    if False:")],

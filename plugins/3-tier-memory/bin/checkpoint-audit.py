@@ -956,7 +956,9 @@ def auditar(memory_dir, session_file, repo_root, usar_git, hoy, solo_snippet=Fal
                           f"{len(vencidos)} pendiente(s) con revisar<={hoy} que esta ficha no menciona",
                           [f"{p[0] or '(sin id)'} (revisar {p[2]}) — {p[1][:90]}" for p in vencidos]))
     else:
-        h.append(Hallazgo(HECHO, "pendientes.vencidos", f"ninguno vence el {hoy} o antes"))
+        n_venc = sum(1 for p in abiertos if p[2] and p[2] <= hoy)
+        texto_venc = f"{n_venc} con revisar<={hoy}, todos mencionados en la ficha" if n_venc else f"ninguno vence el {hoy} o antes"
+        h.append(Hallazgo(HECHO, "pendientes.vencidos", texto_venc))
 
     # 4/5. Planes enlazados: bloque `## Estado` y fila del indice apuntando a ESTA sesion
     sec_plans = seccion_por_prefijo(secs, "Plans") or ""

@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.147.0] - 2026-12-30
+### Fixed
+- `checkpoint-audit.py`: `pendientes.vencidos` decia «ninguno vence hoy o antes» aunque hubiera vencidos,
+  si la ficha los mencionaba todos. Ahora dice cuantos hay. No cambia cuando avisa.
+
 ## [2.146.0] - 2026-12-30
 ### Added
 - `bin/fechas-pendientes.py --prioridad p-…=Alta`: un pendiente al que el triage le cambia la prioridad
