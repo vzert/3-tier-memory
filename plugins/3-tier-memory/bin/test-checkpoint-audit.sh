@@ -566,6 +566,10 @@ O=$($AUD "$M6" --session-file "$S8" --no-git --hoy $HOY 2>&1)
 chk "la linea de lista si cuenta" "1" "$(printf '%s' "$O" | grep -c 'HECHO .*pendientes.3a')"
 chk "y ya no sale vencido" "1" "$(printf '%s' "$O" | grep -c 'HECHO .*pendientes.vencidos')"
 
+chk "vencido mencionado: dice cuantos hay, no que no hay" "1" "$(printf '%s' "$O" | grep -c 'pendientes.vencidos .*1 con revisar<=.*todos mencionados')"
+O=$($AUD "$M6" --session-file "$S8" --no-git --hoy 2026-08-01 2>&1)
+chk "sin vencidos: dice que ninguno vence" "1" "$(printf '%s' "$O" | grep -c 'pendientes.vencidos .*ninguno vence el 2026-08-01')"
+
 echo "== un id aparcado en Recordatorios SIN bloque real no cuenta =="
 python3 - "$S8" <<'PYFIN'
 import sys

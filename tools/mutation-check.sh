@@ -301,6 +301,7 @@ caso "fence dentro de una cita" checkpoint-close-guard.sh m_capas_cierre.py test
 # 2.63.27 (p-091714b9cf): la prueba no depende de la hora. Sin el parche de la fecha, el 8e del fixture
 # sale vacio porque el hook y el script vuelven a leer el dia real.
 caso "prueba con fecha fija" test-checkpoint-close-guard.sh m_hoy_fijo.py test-checkpoint-close-guard.sh "el fixture trae un 8e con contenido" sin-parche
+caso "vencidos mencionados" checkpoint-audit.py m_capas_cierre.py test-checkpoint-audit.sh "vencido mencionado: dice cuantos hay" vencidos-niega
 caso "recomendacion con dueno" checkpoint-audit.py m_capas_cierre.py test-checkpoint-audit.sh "avisa del research" reco-sin-dueno-pasa
 T=test-pendiente-relacionado.sh
 caso "_relacionado en la linea" journal-compact.py m_relacionado.py $T "la linea lleva _relacionado: plan-foo_" linea-sin-campo
